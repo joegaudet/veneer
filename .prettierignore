@@ -1,0 +1,16 @@
+dist/
+pnpm-lock.yaml
+.changeset/*.md
+coverage/
+.claude/
+tmp/
+# The skillsaw CLI writes these pages and their assets. The HTML is the source of each page.
+docs/index.html
+docs/one-pagers/
+.skillsaw/
+# The kits are copies. A formatter that changes a copy makes its check fail.
+scripts/release-kit/
+scripts/workbench-footer/
+.github/workflows/release.yml
+docs/site/workbench-footer.css
+docs/site/docs/

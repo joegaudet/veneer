@@ -1,0 +1,77 @@
+# Veneer
+
+Veneer is a downstream distribution of Ember. It adds server rendering, array and object literals
+in templates, typed query params and context providers to stock Ember, without a fork. The plan
+and each decision are in the one-pager `docs/one-pagers/2026-12-05-veneer/index.html`. Work
+proceeds one release step at a time, test first. Do not reopen a decision that the one-pager
+records without a question to Joe. If a spike shows that a decision is wrong, say so, and record
+the change in the one-pager (see "Plans and decisions").
+
+## The gate
+
+Use Node 24. The default Node 22 of some machines stops ESLint with `ERR_REQUIRE_CYCLE_MODULE`.
+
+```bash
+volta run --node 24.11.1 pnpm install
+volta run --node 24.11.1 pnpm gate
+```
+
+`pnpm gate` runs each check that CI runs, in the same order: format, build, lint, typecheck,
+unit tests, the docs check (skillsaw) and the site (`pnpm site:gate`, as `pages.yml` builds it).
+CI runs `pnpm gate` and nothing else. `pnpm gate --from <step>` starts at a later step.
+
+## The packages
+
+- `@veneer-ts/ssr`: the render contract (`RenderRequest`, `RenderResult`, `Render`) and
+  `parseRenderRequest`, the trust boundary for each request that a host sends. Later, the Vite
+  SSR runner and the render sidecar.
+- `@veneer-ts/test-support`: builders for tests, such as `renderRequest()`.
+
+Each package is plain TypeScript. `tsc --build` writes the declarations and `tsup` writes the
+JavaScript. Each package is a reference of the root `tsconfig.json`. The unit tests are
+`packages/<name>/tests/**/*.test.ts`. Vitest runs them from the root (`pnpm test`).
+`@veneer-ts/<name>` resolves to `packages/<name>/src/index.ts` in a test.
+
+The planned packages are `compiler`, `query-params` and `ember-source`, and the host adapters in
+`ruby/veneer-rails` and `python/veneer-django`. Add each one in its release step.
+
+## Rules
+
+- Write the test first, and see it fail. Then write the code.
+- No suppression: no `@ts-ignore`, no `eslint-disable`, no skipped tests, no wider types.
+- Each patch to Ember names the upstream RFC or PR that makes it unnecessary. Use the highest
+  layer that can make a change: a plugin on stock Ember, then a shim pinned to a version, then a
+  patch to `ember-source`.
+- Do not write an Ember API from memory. Read the Ember source or the API docs, and put the URL
+  next to the code.
+- `@veneer-ts/ssr` has no runtime dependency. The contract is JSON, so a Ruby or Python host can
+  send it.
+- Commit on each gate pass. Stage explicit paths. Do not merge, tag or publish: Joe runs the
+  release command.
+- Write all prose in ASD-STE100 Simplified Technical English.
+
+## Shared files
+
+`scripts/release-kit/` and `scripts/workbench-footer/` are copies of the Ember Workbench kits.
+Do not edit them. To update a kit, run `node scripts/release-kit/release-kit.mjs --from <url>` or
+`node scripts/workbench-footer/footer.mjs --from <url>`, with the folder of the kit in Ember
+Workbench or its raw URL. The footer of `docs/site/index.html` comes from `workbench-footer.json`:
+run `node scripts/workbench-footer/footer.mjs` after a change to that file.
+
+## Plans and decisions
+
+The one-pager is a skillsaw page: one HTML file, and the HTML is the source. `docs/index.html` is
+the knowledge base. Do not write a new plan in Markdown.
+
+- After you edit a page: `npx @skillsaw/cli one-pager build <file>`, then
+  `npx @skillsaw/cli tree build`. Do not edit `docs/one-pagers/index.html` or `docs/index.html`:
+  the CLI writes them.
+- `docs/tree.json` places the pages in the knowledge base. Its `up` link goes to the Ember
+  Workbench knowledge base.
+
+## The site
+
+`docs/site/` is the marketing page at https://joegaudet.com/veneer/. It follows the Ember
+Workbench brand rules: https://ember-workbench.dev/BRAND.md. Read them before a change to the
+site. `pnpm site:build` copies the knowledge base into `docs/site/docs/`. After a change to the
+headline, render `docs/site/social-card.png` again from `docs/site/social-card.html`.

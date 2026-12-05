@@ -17,3 +17,6 @@ packages/*/LICENSE
 # skillsaw: the publish copies, and the portable copy of a page (build --inline)
 .skillsaw/publish/
 docs/**/index.inline.html
+
+# Copied in by `pnpm site:build`: the knowledge base on the site.
+docs/site/docs/

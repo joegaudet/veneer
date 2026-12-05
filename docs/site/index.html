@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Veneer: render your Ember app from Rails, Django or Node</title>
+    <meta
+      name="description"
+      content="Veneer is a downstream distribution of Ember. It adds a render contract that a Rails, Django or Node server can call, array and object literals in templates, typed query params and context providers. It does not fork Ember."
+    />
+    <link rel="canonical" href="https://joegaudet.com/veneer/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Veneer" />
+    <meta property="og:title" content="Veneer: render your Ember app from Rails, Django or Node" />
+    <meta
+      property="og:description"
+      content="A downstream distribution of Ember: server rendering, template literals, typed query params and context providers."
+    />
+    <meta property="og:url" content="https://joegaudet.com/veneer/" />
+    <meta property="og:image" content="https://joegaudet.com/veneer/social-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Veneer: render your Ember app from Rails, Django or Node."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0b0b14" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+    />
+    <link rel="stylesheet" href="site.css" />
+    <link rel="stylesheet" href="workbench-footer.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <nav class="site-nav" aria-label="Site">
+      <div class="container">
+        <a href="index.html" class="brand-link"
+          ><img src="logo.svg" alt="" width="28" height="28" />Veneer</a
+        >
+        <ul>
+          <li class="wide-only"><a href="#adds">What it adds</a></li>
+          <li class="wide-only"><a href="#layers">Layers</a></li>
+          <li><a href="docs/index.html">Plan</a></li>
+          <li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <header class="hero-band">
+      <div class="wood" aria-hidden="true"></div>
+      <script>
+        // A new wood grain on each load: a random seed and grain size.
+        ;(() => {
+          const wood = document.currentScript.previousElementSibling
+          const s = Math.floor(Math.random() * 10000)
+          const f = `${(0.0004 + Math.random() * 0.0004).toFixed(5)} ${(0.007 + Math.random() * 0.005).toFixed(4)}`
+          const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900' preserveAspectRatio='none'><filter id='g' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='${f}' numOctaves='2' seed='${s}'/><feColorMatrix type='matrix' values='0 0 0 0 1  0 0 0 0 0.83  0 0 0 0 0.64  1 0 0 0 0'/><feComponentTransfer><feFuncA type='table' tableValues='0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0'/></feComponentTransfer></filter><rect width='1600' height='900' filter='url(#g)'/></svg>`
+          wood.style.backgroundImage = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`
+        })()
+      </script>
+      <div class="container hero">
+        <div class="hero-copy">
+          <p class="eyebrow">A downstream distribution of Ember 6.8 and later</p>
+          <h1>
+            Render your Ember app from <span class="gradient-text">Rails, Django or Node</span>.
+          </h1>
+          <p class="hero-sub">
+            Veneer is a set of packages on top of stock Ember. The first package,
+            <code>@veneer-ts/ssr</code>, has one render contract that a Rails, Django or Node server
+            can call. Later packages add array and object literals in templates, typed query params
+            and context providers. Veneer is on the bench: the plan is ready and the code has
+            started.
+          </p>
+          <div class="hero-actions">
+            <a class="button" href="docs/index.html">Read the plan</a>
+            <a class="button ghost" href="https://github.com/joegaudet/veneer">GitHub</a>
+          </div>
+          <p class="install">
+            <span aria-hidden="true">$</span><code>pnpm add @veneer-ts/ssr</code
+            ><span class="note">Not on npm yet</span>
+          </p>
+        </div>
+
+        <figure class="hero-art">
+          <div
+            class="contract"
+            role="img"
+            aria-label="A Rails server sends a RenderRequest for /posts/42 to the render sidecar. The sidecar sends back a RenderResult with status 200 and the HTML of the post Ship the spike."
+          >
+            <div class="contract-bar">
+              <span class="dots"><i></i><i></i><i></i></span>
+              <strong>render contract</strong>
+              <span>@veneer-ts/ssr</span>
+            </div>
+            <div class="hosts">
+              <span class="chip on">Rails</span>
+              <span class="chip">Django</span>
+              <span class="chip">Node</span>
+              <span class="arrow">&rarr;</span>
+              <span class="chip">render sidecar</span>
+            </div>
+            <div class="panes">
+              <div class="pane">
+                <div class="pane-title">RenderRequest</div>
+                <pre>{
+  <span class="k">"url"</span>: <span class="s">"/posts/42"</span>,
+  <span class="k">"headers"</span>: {
+    <span class="k">"accept-language"</span>: <span class="s">"en"</span>
+  },
+  <span class="k">"props"</span>: {
+    <span class="k">"post"</span>: {
+      <span class="k">"id"</span>: <span class="n">42</span>,
+      <span class="k">"title"</span>: <span class="s">"Ship the spike"</span>
+    }
+  }
+}</pre>
+              </div>
+              <div class="pane">
+                <div class="pane-title">RenderResult</div>
+                <pre>{
+  <span class="k">"status"</span>: <span class="n">200</span>,
+  <span class="k">"head"</span>: <span class="s">"&lt;title&gt;Ship the
+    spike&lt;/title&gt;"</span>,
+  <span class="k">"body"</span>: <span class="s">"&lt;article&gt;
+    &lt;h1&gt;Ship the spike&lt;/h1&gt;
+    &hellip;&lt;/article&gt;"</span>,
+  <span class="k">"state"</span>: {}
+}</pre>
+              </div>
+            </div>
+            <div class="page">
+              <div class="page-bar">
+                <span class="url">example.com/posts/42</span>
+                <span class="status">200</span>
+              </div>
+              <div class="page-body">
+                <h4>Ship the spike</h4>
+                <p>HTML from the render sidecar, before the Ember app loads.</p>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            A drawing of the render contract in <code>@veneer-ts/ssr</code>: a host sends a
+            <code>RenderRequest</code> and gets a <code>RenderResult</code>. There is no live demo
+            yet. <a href="docs/index.html">Read the plan</a>.
+          </figcaption>
+        </figure>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="section" id="adds" aria-labelledby="adds-title">
+        <div class="container">
+          <p class="eyebrow">What it adds</p>
+          <h2 id="adds-title">Four changes to Ember</h2>
+          <p class="lead">
+            Each change ships in its own release step, and you can use each one alone. Server
+            rendering comes first.
+          </p>
+          <ul class="cards">
+            <li class="card">
+              <h3>Server rendering from Rails, Django or Node <span class="tag">First</span></h3>
+              <p>
+                A host server sends a request to a render sidecar and gets the HTML of the page. The
+                host gives the data, so the Ember app does not fetch it again on the server. A small
+                app can embed the renderer with mini_racer or py_mini_racer.
+              </p>
+              <pre>
+render({ url, headers, props })
+// =&gt; { status, head, body, state }</pre>
+            </li>
+            <li class="card">
+              <h3>Array and object literals in templates <span class="tag">Planned</span></h3>
+              <p>
+                A compile step changes each literal to the <code>(array)</code> and
+                <code>(hash)</code> helpers before Ember sees the template. Glint, Prettier and the
+                template linter get the same change. The syntax is not final: it follows upstream
+                when upstream decides.
+              </p>
+              <pre>
+&lt;TagList @tags={{["ember", "ssr"]}} /&gt;
+{{! Ember gets: }}
+&lt;TagList @tags={{array "ember" "ssr"}} /&gt;</pre>
+            </li>
+            <li class="card">
+              <h3>Typed query params <span class="tag">Planned</span></h3>
+              <p>
+                A service owns the query params of each route and gives each param a type. The list
+                of quirks to fix is not complete yet.
+              </p>
+            </li>
+            <li class="card">
+              <h3>Context providers <span class="tag">Planned</span></h3>
+              <p>
+                A patched <code>ember-source</code> adds <code>makeContext()</code> from RFC 1200,
+                with the code of ember.js #21450. When that PR merges, Veneer removes the patch.
+              </p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section soft" id="layers" aria-labelledby="layers-title">
+        <div class="container">
+          <p class="eyebrow">How it works</p>
+          <h2 id="layers-title">How Veneer changes Ember</h2>
+          <p class="lead">
+            Veneer uses three layers. It uses a lower layer only when a higher layer cannot make the
+            change.
+          </p>
+          <ol class="layers">
+            <li>
+              <h3>Plugins on stock Ember</h3>
+              <p>
+                Vite plugins, template compile steps and services. They use public APIs, so they
+                work on each Ember release.
+              </p>
+            </li>
+            <li>
+              <h3>Shims pinned to a version</h3>
+              <p>
+                Small changes on private APIs. Each shim names the Ember versions that it supports.
+                The tests run on each release, beta and canary tag.
+              </p>
+            </li>
+            <li>
+              <h3>A patched ember-source</h3>
+              <p>
+                Only for changes in the rendering engine. A package alias opts an app in, and the
+                app changes no other code. To go back to stock Ember, remove the alias.
+              </p>
+            </li>
+          </ol>
+          <pre>
+// package.json
+"ember-source": "npm:@veneer-ts/ember-source@&lt;version&gt;"</pre>
+        </div>
+      </section>
+
+      <section class="section" id="upstream" aria-labelledby="upstream-title">
+        <div class="container">
+          <p class="eyebrow">Upstream</p>
+          <h2 id="upstream-title">The upstream work for each change</h2>
+          <p class="lead">
+            Each change names the upstream RFC or PR that makes it unnecessary. When that work
+            merges, Veneer removes its own copy.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Change</th>
+                  <th scope="col">Veneer package</th>
+                  <th scope="col">Upstream work</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Context providers</td>
+                  <td><code>@veneer-ts/ember-source</code></td>
+                  <td>
+                    <a href="https://github.com/emberjs/rfcs/pull/1200">RFC 1200</a> and
+                    <a href="https://github.com/emberjs/ember.js/pull/21450">ember.js #21450</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Server rendering</td>
+                  <td><code>@veneer-ts/ssr</code></td>
+                  <td>The Vite SSR plan of the Ember tooling team</td>
+                </tr>
+                <tr>
+                  <td>Template literals</td>
+                  <td><code>@veneer-ts/compiler</code></td>
+                  <td>The literal syntax that upstream chooses</td>
+                </tr>
+                <tr>
+                  <td>Typed query params</td>
+                  <td><code>@veneer-ts/query-params</code></td>
+                  <td>Not known yet: the list of quirks comes first</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="section soft" id="status" aria-labelledby="status-title">
+        <div class="container">
+          <p class="eyebrow">Status</p>
+          <h2 id="status-title">The release steps</h2>
+          <p class="lead">
+            Veneer is on the bench. The plan and the knowledge base are ready.
+            <code>@veneer-ts/ssr</code> has the render contract and its request parser. No package
+            is on npm yet.
+          </p>
+          <ol class="steps">
+            <li>
+              The SSR spike: a Vite SSR build of a real Ember app, with the time and the memory for
+              each request. If the numbers are bad, the work stops.
+            </li>
+            <li>
+              The release bot, and <code>@veneer-ts/ember-source</code> with the context patch.
+            </li>
+            <li>The Rails gem and the Django package, which call the render sidecar.</li>
+            <li>Template literals, after Glint, Prettier and the linter get the same change.</li>
+            <li>Typed query params, after the list of quirks is complete.</li>
+          </ol>
+          <p>
+            <a href="docs/one-pagers/2026-12-05-veneer/index.html">Read the one-pager</a> for the
+            risks, the rollback of each step and the sources.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- workbench-footer: written by scripts/workbench-footer/footer.mjs; do not edit -->
+    <!-- prettier-ignore -->
+    <footer class="wb-footer">
+<div class="wb-inner">
+<div class="wb-row">
+<p class="wb-brand"><a class="wb-name" href="index.html"><img src="logo.svg" alt="" width="24" height="24">Veneer</a> <span>MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://joegaudet.com/ember-workbench/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></span></p>
+<ul class="wb-links">
+<li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
+<li><a href="docs/index.html">Plan</a></li>
+</ul>
+</div>
+<div class="wb-family">
+<a href="https://joegaudet.com/ember-workbench/"><img src="https://joegaudet.com/ember-workbench/images/logo.svg" alt="" width="16" height="16"> Part of Ember Workbench</a>
+<ul class="wb-tools">
+<li><a href="https://joegaudet.com/ember-joinery/"><img src="https://joegaudet.com/ember-workbench/images/logos/ember-joinery.svg" alt="" width="16" height="16">Joinery</a></li>
+<li><a href="https://joegaudet.com/ember-formwright/"><img src="https://joegaudet.com/ember-workbench/images/logos/ember-formwright.svg" alt="" width="16" height="16">Formwright</a></li>
+<li><a href="https://joegaudet.com/ember-lattice/"><img src="https://joegaudet.com/ember-workbench/images/logos/ember-lattice.svg" alt="" width="16" height="16">Lattice</a></li>
+<li><a href="https://joegaudet.com/switchyard/"><img src="https://joegaudet.com/ember-workbench/images/logos/switchyard.svg" alt="" width="16" height="16">Switchyard</a></li>
+<li><a href="https://joegaudet.com/real-enums/"><img src="https://joegaudet.com/ember-workbench/images/logos/real-enums.svg" alt="" width="16" height="16">Real Enums</a></li>
+<li><a href="https://joegaudet.com/millwork/"><img src="https://joegaudet.com/ember-workbench/images/logos/millwork.svg" alt="" width="16" height="16">Millwork</a></li>
+<li><a href="https://joegaudet.com/dovetail/"><img src="https://joegaudet.com/ember-workbench/images/logos/dovetail.svg" alt="" width="16" height="16">Dovetail</a></li>
+<li><a href="https://joegaudet.com/veneer/" aria-current="page"><img src="https://joegaudet.com/ember-workbench/images/logos/veneer.svg" alt="" width="16" height="16">Veneer</a></li>
+<li><a href="https://joegaudet.com/ember-marquetry/"><img src="https://joegaudet.com/ember-workbench/images/logos/ember-marquetry.svg" alt="" width="16" height="16">Marquetry</a></li>
+<li><a href="https://joegaudet.com/meridian/"><img src="https://joegaudet.com/ember-workbench/images/logos/meridian.svg" alt="" width="16" height="16">Meridian</a></li>
+<li><a href="https://joegaudet.com/scribe/"><img src="https://joegaudet.com/ember-workbench/images/logos/scribe.svg" alt="" width="16" height="16">Scribe</a></li>
+<li><a href="https://joegaudet.com/harnessed/"><img src="https://joegaudet.com/ember-workbench/images/logos/harnessed.svg" alt="" width="16" height="16">Harnessed</a></li>
+<li><a href="https://joegaudet.com/jig/"><img src="https://joegaudet.com/ember-workbench/images/logos/jig.svg" alt="" width="16" height="16">Jig</a></li>
+<li><a href="https://joegaudet.com/benchdog/"><img src="https://joegaudet.com/ember-workbench/images/logos/benchdog.svg" alt="" width="16" height="16">Benchdog</a></li>
+<li><a href="https://joegaudet.com/skillsaw/"><img src="https://joegaudet.com/ember-workbench/images/logos/skillsaw.svg" alt="" width="16" height="16">Skillsaw</a></li>
+</ul>
+</div>
+</div>
+</footer>
+    <!-- /workbench-footer -->
+  </body>
+</html>

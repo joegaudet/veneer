@@ -1,0 +1,4 @@
+{
+  "files": [],
+  "references": [{ "path": "./packages/ssr" }, { "path": "./packages/test-support" }]
+}

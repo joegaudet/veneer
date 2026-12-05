@@ -24,15 +24,15 @@ Veneer has three layers. Each feature goes in the cheapest layer that can hold i
 
 ## Packages
 
-| Package                   | Status    | What it does                                                    |
-| ------------------------- | --------- | --------------------------------------------------------------- |
-| `@veneer-ts/ssr`          | Skeleton  | The render contract and the request parser. Later, the runner.  |
-| `@veneer-ts/test-support` | Skeleton  | Request builders for tests.                                     |
-| `@veneer-ts/compiler`     | Planned   | Array and object literals in templates.                         |
-| `@veneer-ts/query-params` | Planned   | Typed query params for each route.                              |
-| `@veneer-ts/ember-source` | Planned   | `ember-source` with the context patch (RFC 1200).               |
-| `veneer-rails` (gem)      | Planned   | The Rails helper that calls the render sidecar.                 |
-| `veneer-django` (PyPI)    | Planned   | The Django helper that calls the render sidecar.                |
+| Package                   | Status   | What it does                                                   |
+| ------------------------- | -------- | -------------------------------------------------------------- |
+| `@veneer-ts/ssr`          | Skeleton | The render contract and the request parser. Later, the runner. |
+| `@veneer-ts/test-support` | Skeleton | Request builders for tests.                                    |
+| `@veneer-ts/compiler`     | Planned  | Array and object literals in templates.                        |
+| `@veneer-ts/query-params` | Planned  | Typed query params for each route.                             |
+| `@veneer-ts/ember-source` | Planned  | `ember-source` with the context patch (RFC 1200).              |
+| `veneer-rails` (gem)      | Planned  | The Rails helper that calls the render sidecar.                |
+| `veneer-django` (PyPI)    | Planned  | The Django helper that calls the render sidecar.               |
 
 ## Status
 
