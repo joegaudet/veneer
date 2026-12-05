@@ -1,5 +1,4 @@
 {
-  "slug": "veneer",
   "name": "Veneer",
   "logo": "logo.svg",
   "indexFile": "index.html",
@@ -7,5 +6,11 @@
     ["Plan", "docs/"],
     ["GitHub", "https://github.com/joegaudet/veneer"]
   ],
-  "targets": [{ "type": "html", "root": "docs/site", "pages": ["index.html"] }]
+  "targets": [
+    {
+      "type": "html",
+      "root": "docs/site",
+      "pages": ["index.html"]
+    }
+  ]
 }
