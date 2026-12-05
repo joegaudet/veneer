@@ -1,0 +1,75 @@
+name: ember-source
+
+# The release bot of @veneer-ts/ember-source: ember-source with the Veneer patches.
+#
+#   schedule           each Monday, find each ember-source version (latest, beta, alpha) that
+#                      has no Veneer build. Patch it, build it and keep the tarball as an
+#                      artifact.
+#   workflow_dispatch  the same, or one version (`version`).
+#
+# A patch that does not apply stops the build: that shows an upstream change, such as a merge
+# of the PR that the patch names. This workflow does not publish. The release kit lets only
+# release.yml publish, and release.yml does not know this package yet (see
+# ember-source/README.md).
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'One ember-source version to build (empty: each version that has no build)'
+        required: false
+
+concurrency:
+  group: ember-source
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      builds: ${{ steps.plan.outputs.builds }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.11.1
+      - id: plan
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$VERSION" ]; then
+            echo "builds=[{\"tag\":\"manual\",\"version\":\"$VERSION\"}]" >> "$GITHUB_OUTPUT"
+          else
+            node ember-source/plan.mjs
+          fi
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.builds != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.builds) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.11.1
+      - run: corepack enable
+      - env:
+          VERSION: ${{ matrix.version }}
+        run: node ember-source/build.mjs --version "$VERSION" --out "dist/$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ember-source-${{ matrix.version }}
+          path: dist/${{ matrix.version }}
+          if-no-files-found: error
+          retention-days: 90

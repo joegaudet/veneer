@@ -1,0 +1,39 @@
+Veneer patch for ember-source: the type tests of 0001.
+
+Upstream: RFC 1200, createContext() in @ember/helper
+  https://github.com/emberjs/rfcs/pull/1200
+  https://github.com/emberjs/ember.js/pull/21450
+Remove: when an ember-source release includes createContext(). The build stops with an
+  error when this patch does not apply, so a release that merged the PR shows itself.
+Optional: yes. The type tests of ember-source 7.4 have a different context, so this patch
+  applies to 7.5 and later only.
+
+diff --git a/type-tests/@ember/helper-tests.ts b/type-tests/@ember/helper-tests.ts
+index 0c99139fe..631fddf01 100644
+--- a/type-tests/@ember/helper-tests.ts
++++ b/type-tests/@ember/helper-tests.ts
+@@ -1,5 +1,7 @@
+ import {
+   array,
++  type Context,
++  createContext,
+   type ArrayHelper,
+   concat,
+   type ConcatHelper,
+@@ -25,3 +27,16 @@ expectTypeOf(uniqueId).toEqualTypeOf<UniqueIdHelper>();
+ type HelperManager = ReturnType<Parameters<typeof setHelperManager>[0]>;
+ expectTypeOf<HelperManager['capabilities']>().not.toBeAny();
+ expectTypeOf<Parameters<HelperManager['createHelper']>[1]>().not.toBeAny();
++
++class Theme {
++  color = 'dark';
++}
++const theme = createContext<Theme>();
++expectTypeOf(theme).toEqualTypeOf<Context<Theme>>();
++expectTypeOf(theme.value).toEqualTypeOf<Theme>();
++
++// @ts-expect-error createContext takes no value; `<Provide @value>` supplies it
++createContext(Theme);
++
++// @ts-expect-error value is read-only
++theme.value = new Theme();
