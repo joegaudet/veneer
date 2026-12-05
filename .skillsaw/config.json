@@ -1,0 +1,10 @@
+{
+  "livery": {
+    "name": "Veneer",
+    "accent": "#a16207",
+    "accentDark": "#facc15"
+  },
+  "tracker": {
+    "pagesUrl": "https://joegaudet.com/veneer"
+  }
+}

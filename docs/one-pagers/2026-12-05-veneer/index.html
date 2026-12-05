@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Veneer: a downstream distribution of Ember</title>
+<!-- skillsaw:style --><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHJlY3Qgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iI2ExNjIwNyIvPjwvc3ZnPg=="><style>
+:root{--accent:#a16207;--font-sans:-apple-system, "Segoe UI", system-ui, sans-serif;--font-serif:"Iowan Old Style", Georgia, serif;--font-mono:ui-monospace, "SF Mono", Menlo, monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--accent:#facc15}}
+:root[data-theme="dark"]{--accent:#facc15}
+/* skillsaw base styles. `skillsaw <kind> build` inlines this file into each artifact, after the
+   livery variables (--accent and the three font stacks). Each tint comes from --accent, so one
+   colour themes the page. Layout: a paper canvas, one document sheet, a sticky contents rail. */
+:root{
+  --paper:#f4f3f0;--surface:#ffffff;--surface-2:#faf9f7;--line:#eceae6;--line-strong:#dcdad5;
+  --muted:#5b5b5b;--text:#2e2e2e;--ink:#181818;
+  --accent-soft:color-mix(in oklab,var(--accent) 12%,var(--surface));
+  --accent-line:color-mix(in oklab,var(--accent) 38%,var(--surface));
+  --accent-strong:color-mix(in oklab,var(--accent) 86%,var(--ink));
+  --accent-ink:color-mix(in oklab,var(--accent) 62%,var(--ink));
+  --ok-bg:#e6f4ec;--ok:#157347;--warn-bg:#fbf1dd;--warn:#a05a12;--bad-bg:#fbeae8;--bad:#b42318;--info-bg:#e6eefb;--info:#1f5bb8;
+  --shadow-subtle:0 1px 0 rgba(24,24,24,.04),0 1px 2px rgba(24,24,24,.06);
+  --shadow-pop:0 1px 0 rgba(24,24,24,.06),0 12px 32px rgba(24,24,24,.12);
+  --focus-ring:0 0 0 2px var(--surface),0 0 0 4px var(--accent);
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;--space-10:40px;--space-12:48px;
+  --radius-sm:4px;--radius-md:8px;--radius-pill:9999px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#141416;--surface:#1f1f23;--surface-2:#18181b;--line:#2a2a2f;--line-strong:#3a3a42;
+  --muted:#a0a0a6;--text:#d4d4d8;--ink:#ededee;
+  --ok-bg:#16301f;--ok:#6fcf97;--warn-bg:#33240f;--warn:#e8a65e;--bad-bg:#3a1a18;--bad:#f28b82;--info-bg:#1c2a42;--info:#8db4f5;
+  --shadow-subtle:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 1px 0 rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#141416;--surface:#1f1f23;--surface-2:#18181b;--line:#2a2a2f;--line-strong:#3a3a42;
+  --muted:#a0a0a6;--text:#d4d4d8;--ink:#ededee;
+  --ok-bg:#16301f;--ok:#6fcf97;--warn-bg:#33240f;--warn:#e8a65e;--bad-bg:#3a1a18;--bad:#f28b82;--info-bg:#1c2a42;--info:#8db4f5;
+  --shadow-subtle:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 1px 0 rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--text);font:400 16px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased}
+
+.shell{max-width:1180px;margin:0 auto;padding-block:var(--space-10);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--space-8);align-items:start}
+.shell.single{grid-template-columns:minmax(0,1fr)}
+.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--space-6));display:flex;flex-direction:column;gap:var(--space-1);max-height:calc(100vh - var(--space-12));overflow-y:auto}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr);padding-block:var(--space-4)}.toc{display:none}}
+.toc .overline{margin-bottom:var(--space-2)}
+.toc a{font-size:14px;color:var(--text);text-decoration:none;padding:6px var(--space-3);border-radius:var(--radius-sm)}
+.toc a:hover{background:var(--accent-soft);color:var(--accent-strong)}
+.toc a.sub{padding-left:var(--space-6);font-size:13px}
+.toc a.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.toc a:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-subtle);padding:var(--space-12) var(--space-12) var(--space-10);min-width:0}
+@media (max-width:640px){.sheet{padding:var(--space-6) var(--space-4)}}
+.sheet section>*{max-width:740px}
+.sheet section>.wide,.sheet section>figure,.sheet section>.table-wrap,.sheet section>.grid,.sheet section>.tabs,.sheet section>.tab-panel{max-width:none}
+
+/* brand bar: the livery logo and the light / dark toggle */
+.brand{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin-bottom:var(--space-8);padding-bottom:var(--space-4);border-bottom:1px solid var(--line)}
+.brand-logo{display:inline-flex;align-items:center;gap:var(--space-3);color:var(--ink);min-width:0}
+.brand-mark{display:inline-flex}
+.brand-mark svg,.brand-mark img{height:28px;width:auto;display:block}
+.brand-name{font-weight:700;font-size:16px;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.theme-toggle{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-pill);padding:7px 12px;cursor:pointer;white-space:nowrap}
+.theme-toggle:hover{border-color:var(--accent-line);color:var(--accent-strong)}
+
+.overline{font:500 12px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:32px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--ink);margin:var(--space-2) 0 var(--space-3);text-wrap:balance}
+h2{font-size:24px;line-height:1.3;font-weight:600;color:var(--ink);margin:var(--space-12) 0 var(--space-3);padding-top:var(--space-8);border-top:1px solid var(--line);text-wrap:balance;scroll-margin-top:var(--space-6)}
+h3{font-size:19px;line-height:1.4;font-weight:600;color:var(--ink);margin:var(--space-8) 0 var(--space-2);text-wrap:balance;scroll-margin-top:var(--space-6)}
+h4{font-size:15px;line-height:1.4;font-weight:600;color:var(--ink);margin:var(--space-6) 0 var(--space-2)}
+p,li{margin:0 0 var(--space-4)}
+li{margin-bottom:var(--space-2)}
+strong{color:var(--ink);font-weight:600}
+a{color:var(--accent-strong)}
+a:hover{color:var(--accent-ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:none;box-shadow:var(--focus-ring);border-radius:var(--radius-sm)}
+code{font:400 .86em/1.4 var(--font-mono);background:var(--line);color:var(--ink);padding:1px 5px;border-radius:var(--radius-sm);overflow-wrap:anywhere}
+pre{font:400 13px/1.5 var(--font-mono);background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);overflow-x:auto}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.lead{font-size:18px;color:var(--text)}
+.foot{margin-top:var(--space-12);padding-top:var(--space-4);border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+
+/* header metadata */
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--space-3) var(--space-6);margin:var(--space-6) 0 0;padding:var(--space-4) 0 0;border-top:1px solid var(--line)}
+.meta div{min-width:0}
+.meta dt{font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.meta dd{margin:2px 0 0;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.meta dd a{display:inline-block;margin-right:var(--space-2)}
+
+/* status tags: put data-status on the tag's parent */
+.tag{display:inline-block;font-size:12px;line-height:1.5;padding:1px 10px;border-radius:24px;white-space:nowrap;font-weight:600;background:var(--line);color:var(--text)}
+[data-status="in-review"] .tag,[data-status="proposed"] .tag,[data-status="open"] .tag{background:var(--info-bg);color:var(--info)}
+[data-status="approved"] .tag{background:var(--accent-soft);color:var(--accent-ink)}
+[data-status="building"] .tag,[data-status="warn"] .tag,[data-status="closed"] .tag{background:var(--warn-bg);color:var(--warn)}
+[data-status="shipped"] .tag,[data-status="accepted"] .tag,[data-status="applied"] .tag,[data-status="pass"] .tag,[data-status="up"] .tag{background:var(--ok-bg);color:var(--ok)}
+[data-status="superseded"] .tag,[data-status="fail"] .tag,[data-status="down"] .tag{background:var(--bad-bg);color:var(--bad)}
+
+/* callouts and state markers */
+.state{display:inline-block;font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border-radius:var(--radius-sm);vertical-align:2px;margin-right:var(--space-2)}
+.state.current{background:var(--line);color:var(--muted)}
+.state.proposed{background:var(--accent-soft);color:var(--accent-strong)}
+.callout{border:1px solid var(--line-strong);border-left:4px solid var(--accent);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);margin:var(--space-4) 0;background:var(--surface-2)}
+.callout.warn{border-left-color:var(--warn)}
+.callout.bad{border-left-color:var(--bad)}
+.callout.ok{border-left-color:var(--ok)}
+.callout>:last-child{margin-bottom:0}
+
+/* tables */
+.table-wrap{overflow-x:auto;border:1px solid var(--line-strong);border-radius:var(--radius-md);margin:var(--space-4) 0 var(--space-6)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:var(--surface-2);color:var(--muted);font-weight:600;text-align:left;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line-strong);white-space:nowrap}
+td{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line);vertical-align:top;color:var(--text)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* The interview record on a phone: each row is a small card, with the question, then the answer,
+   then the source. Three columns do not fit in 390 px. */
+@media (max-width:640px){
+  table.interview,table.interview tbody,table.interview tr,table.interview td{display:block}
+  table.interview thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table.interview tr{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line)}
+  table.interview tr:last-child{border-bottom:0}
+  table.interview td{padding:0;border:0;overflow-wrap:anywhere}
+  table.interview td:first-child{font-weight:600;color:var(--ink);margin-bottom:var(--space-1)}
+  table.interview td:nth-child(3){margin-top:var(--space-2);font-size:13px;color:var(--muted)}
+  table.interview td:nth-child(3)::before{content:"Source: ";font-weight:600}
+}
+
+/* cards and grids */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--space-3);margin:var(--space-4) 0 var(--space-6)}
+.card{border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-4);background:var(--surface);min-width:0;scroll-margin-top:var(--space-6)}
+.card>:last-child{margin-bottom:0}
+.card h3,.card h4{margin-top:0}
+.card:target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.id{font:600 12px/1.5 var(--font-mono);background:var(--accent-soft);color:var(--accent-ink);padding:2px 8px;border-radius:var(--radius-sm);margin-right:var(--space-2);vertical-align:1px;white-space:nowrap}
+
+/* tabs: .tabs > button[data-tab="x"], then .tab-panel[data-tab="x"] */
+.tabs{display:flex;flex-wrap:wrap;gap:var(--space-1);border-bottom:1px solid var(--line-strong);margin:var(--space-6) 0 var(--space-4)}
+.tabs button{font:500 14px/1 var(--font-sans);color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;margin-bottom:-1px;cursor:pointer}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--accent-ink);border-bottom-color:var(--accent);font-weight:600}
+
+/* form controls for filters */
+.filter,select.filter{font:400 14px/1.4 var(--font-sans);color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:8px 12px;max-width:100%}
+
+figure{margin:var(--space-6) 0}
+figcaption{font-size:13px;color:var(--muted);margin-top:var(--space-2)}
+img{max-width:100%;height:auto}
+.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+@media print{.toc,.theme-toggle,.tabs{display:none}.shell{display:block;padding:0}.sheet{border:0;box-shadow:none;padding:0}body{background:#fff}}
+
+/* Feature one-pager. Colour comes from the base variables only, so the livery themes the page. */
+.todo{border:1px dashed var(--warn);background:var(--warn-bg);color:var(--warn);border-radius:var(--radius-md);padding:var(--space-2) var(--space-3);font-size:14px}
+
+/* concept tiles: .grid.concepts > .card, each with a span.id number */
+.concepts{counter-reset:concept}
+.concepts .card h3{font-size:16px;margin-bottom:var(--space-1)}
+.concepts .card p{font-size:14px;margin:0}
+.concepts .card .id{display:inline-block;margin-bottom:var(--space-2)}
+
+/* UI examples: one tab for each slice, an embedded mock-up page, then the under-the-hood part */
+.tabs .id{margin-right:var(--space-2)}
+.tabs .pr{font-size:12px;font-weight:600;color:var(--muted);margin-left:var(--space-2)}
+.viewer{border:1px solid var(--line-strong);border-radius:var(--radius-md);overflow:hidden;background:var(--surface-2)}
+.viewer-bar{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);justify-content:space-between;align-items:baseline;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line-strong);font-size:14px}
+.viewer-say{margin:0;flex:1 1 320px;color:var(--text)}
+.viewer-bar a{white-space:nowrap;font-weight:600}
+.viewer iframe{display:block;width:100%;height:640px;border:0;background:var(--paper)}
+.hood{margin-top:var(--space-8)}
+.hood>.overline{display:block;color:var(--accent-ink)}
+.hood h3{margin-top:var(--space-1)}
+.hood h4{margin-top:var(--space-6)}
+
+/* models: .models > .entity, with li.new and li.changed for the fields that the feature adds or changes */
+.models{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-4) 0 var(--space-6)}
+.entity{flex:1 1 200px;max-width:320px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface);min-width:0}
+.entity h4{margin:0;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--line-strong);display:flex;justify-content:space-between;align-items:center;gap:var(--space-2)}
+.entity.new{border-color:var(--accent-line)}
+.entity.new h4{background:var(--accent-soft);color:var(--accent-ink);border-radius:var(--radius-md) var(--radius-md) 0 0}
+.entity ul{list-style:none;margin:0;padding:var(--space-2) var(--space-3);font:400 13px/1.7 var(--font-mono);color:var(--muted)}
+.entity li{margin:0;overflow-wrap:anywhere}
+.entity li.new,.entity li.changed{color:var(--ink)}
+.entity li.new::before{content:"+ ";color:var(--ok);font-weight:600}
+.entity li.changed::before{content:"~ ";color:var(--warn);font-weight:600}
+.entity small{font-family:var(--font-sans);color:var(--muted)}
+
+/* how it works: ol.flow > li, each with a span.where (the place in the system) and a div (b + text) */
+.flow{list-style:none;margin:var(--space-4) 0 var(--space-6);padding:0;counter-reset:flow}
+.flow>li{display:grid;grid-template-columns:28px 200px minmax(0,1fr);gap:var(--space-3);padding:var(--space-3) 0;margin:0;border-top:1px solid var(--line);counter-increment:flow;align-items:start}
+.flow>li::before{content:counter(flow);font:600 13px/1.9 var(--font-mono);color:var(--accent-ink)}
+.flow .where{font:400 12.5px/1.5 var(--font-mono);color:var(--accent-ink);background:var(--accent-soft);border-radius:var(--radius-sm);padding:3px 8px;overflow-wrap:anywhere}
+.flow b{display:block;color:var(--ink);font-weight:600}
+.flow div{font-size:15px}
+@media (max-width:640px){.flow>li{grid-template-columns:28px minmax(0,1fr)}.flow>li>div{grid-column:2}}
+
+/* release logistics: ol.steps > li, each with an h3 and a dl.parts */
+.steps{list-style:none;margin:var(--space-4) 0;padding:0;counter-reset:step}
+.steps>li{position:relative;border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-4) var(--space-4) var(--space-4) 60px;margin:0 0 var(--space-3);counter-increment:step;background:var(--surface)}
+.steps>li::before{content:counter(step);position:absolute;left:var(--space-4);top:var(--space-4);width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink);font:600 13px/28px var(--font-mono);text-align:center}
+.steps h3{margin:0 0 var(--space-2);font-size:17px}
+.steps h3 .tag{margin-left:var(--space-2);vertical-align:2px}
+.parts{display:grid;grid-template-columns:110px minmax(0,1fr);gap:var(--space-1) var(--space-4);margin:0;font-size:15px}
+.parts dt{font:500 11px/2 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.parts dd{margin:0}
+@media (max-width:640px){.steps>li{padding-left:var(--space-4);padding-top:52px}.parts{grid-template-columns:minmax(0,1fr)}}
+.sheet section>.steps,.sheet section>.models,.sheet section>.flow{max-width:none}
+@media print{.viewer iframe{display:none}}
+</style><!-- /skillsaw:style -->
+</head>
+<body><!-- skillsaw:crumbs --><nav class="sk-crumbs" aria-label="Breadcrumb"><ol><li><a href="https://joegaudet.com/veneer/docs/index.html">Knowledge base</a></li><li><a href="https://joegaudet.com/veneer/docs/index.html#group-plan">Plan</a></li><li><span aria-current="page">Veneer: a downstream distribution of Ember</span></li></ol></nav><style>.sk-crumbs{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 0;font-size:13px;color:var(--muted)}.sk-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}.sk-crumbs li+li::before{content:"\203A";margin-right:4px;color:var(--muted)}.sk-crumbs a{color:var(--accent);text-decoration:none}.sk-crumbs a:hover{text-decoration:underline}.sk-crumbs [aria-current]{color:var(--muted)}</style><!-- /skillsaw:crumbs -->
+<div class="shell">
+<nav class="toc" aria-label="Contents"></nav>
+<main class="sheet">
+
+<header>
+  <div class="overline">Feature one-pager</div>
+  <h1>Veneer: a downstream distribution of Ember</h1>
+  <p class="lead">Veneer adds server-side rendering, template literals, typed query params and context to Ember apps. It does not fork Ember. It follows each Ember release, keeps a small set of patches, and sends each change upstream.</p>
+  <dl class="meta">
+    <div><dt>Status</dt><dd data-meta="status" data-status="draft"><span class="tag">Draft</span></dd></div>
+    <div><dt>Owner</dt><dd data-meta="owner">Joe Gaudet</dd></div>
+    <div><dt>Date</dt><dd data-meta="date">2026-12-05</dd></div>
+    <div><dt>PRD</dt><dd data-meta="prd">None</dd></div>
+    <div><dt>Draft PR</dt><dd data-meta="pr">None</dd></div>
+  </dl>
+</header>
+
+<section id="change">
+  <h2>The change and its purpose</h2>
+  <p>An Ember app cannot render on a Rails or Django server today. FastBoot runs only on Node, and the core tooling team plans to replace it with Vite SSR. Templates have no array or object literals. Query params have known quirks. Context needs private APIs.</p>
+  <p>A fork can fix these problems, but each Ember release makes a fork more expensive. Percona Server stayed a drop-in for MySQL and kept its costs low. MariaDB broke away from MySQL and now maintains everything. Veneer uses the Percona model. Ember 6.8 builds with Vite, so most of the work fits the hooks that Ember has now.</p>
+  <div class="grid concepts">
+    <div class="card"><span class="id">1</span><h3>A drop-in distribution</h3><p>An app opts in with a package alias and changes no code. Each Ember addon works on Veneer.</p></div>
+    <div class="card"><span class="id">2</span><h3>Three layers</h3><p>Plugins on stock Ember come first. Version-pinned shims on private APIs come second. A patched <code>ember-source</code> comes last, only for changes in the rendering engine.</p></div>
+    <div class="card"><span class="id">3</span><h3>An exit for each patch</h3><p>Each patch names the upstream RFC or PR that makes it unnecessary. When that change merges, Veneer removes the patch.</p></div>
+    <div class="card"><span class="id">4</span><h3>One render contract</h3><p><code>render({ url, headers, props })</code> returns <code>{ status, head, body, state }</code>. Each host gets a thin adapter.</p></div>
+    <div class="card"><span class="id">5</span><h3>Data from the host</h3><p>The Rails or Django controller loads the data and sends it as props. Authentication stays in the host.</p></div>
+    <div class="card"><span class="id">6</span><h3>A way back</h3><p>A codemod moves an app back to stock Ember. An app on Veneer is never locked in.</p></div>
+  </div>
+</section>
+
+<section id="codebase">
+  <h2>Parts of the codebase</h2>
+  <p>The skeleton has the first two packages. Each later package comes with its work item.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Area</th><th>Paths</th><th>What changes</th></tr></thead>
+    <tbody>
+      <tr><td>Render contract</td><td><code>packages/ssr/</code></td><td><code>@veneer-ts/ssr</code>: the render contract and the request parser. Later, the Vite SSR runner and the render sidecar.</td></tr>
+      <tr><td>Test support</td><td><code>packages/test-support/</code></td><td><code>@veneer-ts/test-support</code>: request builders, and the Harnessed harnesses when components arrive.</td></tr>
+      <tr><td>Template literals</td><td><code>packages/compiler/</code> (planned)</td><td>The compile-time rewrite to <code>(array)</code> and <code>(hash)</code>, with hooks for Glint and Prettier.</td></tr>
+      <tr><td>Query params</td><td><code>packages/query-params/</code> (planned)</td><td>Typed query params for each route, owned by a service.</td></tr>
+      <tr><td>Patched ember-source</td><td><code>packages/ember-source/</code> (planned)</td><td>The patch set, and the release bot that applies it to each Ember tag.</td></tr>
+      <tr><td>Host adapters</td><td><code>ruby/veneer-rails/</code>, <code>python/veneer-django/</code> (planned)</td><td>The Rails gem and the Django package that call the render sidecar.</td></tr>
+      <tr><td>Site and plan</td><td><code>docs/site/</code>, <code>docs/</code></td><td>The marketing page, this one-pager and the knowledge base.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="release">
+  <h2>Release logistics</h2>
+  <p>Each step ships alone. The spike comes first, because its numbers decide if the work continues.</p>
+  <ol class="steps">
+    <li>
+      <h3>SSR spike</h3>
+      <dl class="parts">
+        <dt>Ships</dt><dd data-part="ships">A Vite SSR build of a real Ember app, rendered through <code>Application.visit()</code> with no FastBoot. The result: the milliseconds for each request and the memory for each app instance.</dd>
+        <dt>Rollback</dt><dd data-part="rollback">Nothing ships to users. If the numbers are too high, stop the work.</dd>
+      </dl>
+    </li>
+    <li>
+      <h3>Release bot and patched ember-source</h3>
+      <dl class="parts">
+        <dt>Ships</dt><dd data-part="ships"><code>@veneer-ts/ember-source</code> with one patch: the context PR, ember.js #21450. A scheduled workflow applies the patch to each release, beta and canary tag, and runs the Ember tests.</dd>
+        <dt>Rollback</dt><dd data-part="rollback">Remove the package alias. The app uses stock <code>ember-source</code> again.</dd>
+      </dl>
+    </li>
+    <li>
+      <h3>Rails and Django adapters</h3>
+      <dl class="parts">
+        <dt>Ships</dt><dd data-part="ships">The render sidecar in <code>@veneer-ts/ssr</code>, the Rails gem and the Django package. Data from the host comes first.</dd>
+        <dt>Rollback</dt><dd data-part="rollback">Remove the adapter. The host serves the client-only app again.</dd>
+      </dl>
+    </li>
+    <li>
+      <h3>Template literals</h3>
+      <dl class="parts">
+        <dt>Ships</dt><dd data-part="ships"><code>@veneer-ts/compiler</code>, with the Glint and Prettier hooks and source maps.</dd>
+        <dt>Rollback</dt><dd data-part="rollback">Run the codemod. It writes <code>(array)</code> and <code>(hash)</code> in place of each literal.</dd>
+      </dl>
+    </li>
+    <li>
+      <h3>Query params</h3>
+      <dl class="parts">
+        <dt>Ships</dt><dd data-part="ships"><code>@veneer-ts/query-params</code>, after the list of quirks is complete.</dd>
+        <dt>Rollback</dt><dd data-part="rollback">Remove the service. The routes use the stock <code>queryParams</code> again.</dd>
+      </dl>
+    </li>
+  </ol>
+  <div class="callout warn" data-part="no-return"><p><strong>No rollback after:</strong> each step has a rollback. A version on npm cannot be removed, so deprecate a bad version.</p></div>
+</section>
+
+<section id="interface" data-ui="none">
+  <h2>Interface components</h2>
+  <p>Nothing changes for end users. These interfaces are for developers:</p>
+  <ul>
+    <li><code>render({ url, headers, props })</code>: the render contract. It returns <code>{ status, head, body, state }</code>.</li>
+    <li><code>parseRenderRequest(value)</code>: the trust boundary for each render request.</li>
+    <li><code>"ember-source": "npm:@veneer-ts/ember-source@&lt;version&gt;"</code>: the package alias that opts an app in.</li>
+    <li>A Rails helper and a Django helper that call the render sidecar. Their names come with step 3.</li>
+    <li>Array and object literals in templates. The syntax follows upstream when upstream decides.</li>
+  </ul>
+</section>
+
+<section id="risks">
+  <h2>Key risks</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Risk</th><th>Effect</th><th>Mitigation</th></tr></thead>
+    <tbody>
+      <tr><td>Ember changes a private API.</td><td>A shim or a patch stops working.</td><td>Test each shim and patch on each release, beta and canary tag. Send each hook upstream.</td></tr>
+      <tr><td>The tools do not know the literal syntax.</td><td>Glint, Prettier, the template linter and the editors show errors.</td><td>Give each tool the same rewrite, with source maps. Ship the literals after the hooks.</td></tr>
+      <tr><td>Curly-brace objects clash with the mustache delimiters.</td><td><code>{{foo {a: 1}}}</code> ends in <code>}}}</code>.</td><td>Use the syntax that upstream chooses. The sketch of Yehuda Katz uses <code>(key=value)</code>.</td></tr>
+      <tr><td>SSR is too slow or uses too much memory.</td><td>The adapters are not useful.</td><td>The spike measures this first. Stop if the numbers are bad.</td></tr>
+      <tr><td>Rehydration in Glimmer is fragile.</td><td>The first render flashes or breaks.</td><td>No rehydration in v1. The client replaces the server HTML.</td></tr>
+      <tr><td>Module-level state leaks between requests.</td><td>One user sees the data of a different user.</td><td>A new app instance for each request, and a lint rule against module-level state.</td></tr>
+      <tr><td>The Ember community sees Veneer as a hostile fork.</td><td>Less help upstream, and fewer contributors.</td><td>Send each change upstream with production data. Keep the codemod back to stock Ember.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="migrations">
+  <h2>Migrations</h2>
+  <p>Veneer has no data migration. An app opts in with a package alias, and opts out with a codemod.</p>
+</section>
+
+<section id="infrastructure">
+  <h2>Infrastructure changes</h2>
+  <p>Each host app runs one render sidecar: a Node or Bun process next to the Rails or Django server. A small app can embed the renderer with mini_racer (Ruby) or py_mini_racer (Python).</p>
+  <p>The repo adds a scheduled GitHub Actions workflow, the release bot. It uses CI minutes for each Ember tag. The packages publish to npm, RubyGems.org and PyPI through trusted publishing.</p>
+</section>
+
+<section id="interview">
+  <h2>Interview record</h2>
+  <p>Each question of the interview with its answer and its source. A fact from the code or a document, and an assumption, are rows too.</p>
+  <div class="table-wrap"><table class="interview">
+    <thead><tr><th>Question</th><th>Answer</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>What items are on the wishlist?</td><td>Context in the rendering engine, first-class SSR, square-bracket arrays and objects in templates, and query param fixes.</td><td>User, from a talk with an Ember developer</td></tr>
+      <tr><td>What is the name?</td><td>Veneer: a thin layer on stock Ember.</td><td>User</td></tr>
+      <tr><td>What does the first repo cover?</td><td>The whole distribution. SSR comes first.</td><td>User</td></tr>
+      <tr><td>How far does the first session go?</td><td>The plan and the monorepo skeleton. No publishing.</td><td>User</td></tr>
+      <tr><td>Which query param quirks need a fix?</td><td>Not known yet.</td><td>Open question</td></tr>
+      <tr><td>Which apps come first: client-routed Ember apps, or new apps with Rails or Django routes?</td><td>Not known yet. The answer decides if the <code>visit()</code> renderer or an Inertia adapter comes first.</td><td>Open question</td></tr>
+      <tr><td>Are SEO and the first paint enough for v1?</td><td>Yes: v1 has no rehydration.</td><td>Assumption</td></tr>
+      <tr><td>Can Ember render one component with no app?</td><td>Yes: <code>renderComponent</code> from <code>@ember/renderer</code>, since Ember 6.8.</td><td><a href="https://blog.emberjs.com/ember-released-6-8">Ember 6.8 release post</a></td></tr>
+      <tr><td>Is a context API on its way upstream?</td><td>RFC 1200 proposes <code>makeContext()</code>. Its implementation PR is open.</td><td><a href="https://github.com/emberjs/rfcs/pull/1200">RFC 1200</a>, <a href="https://github.com/emberjs/ember.js/pull/21450">ember.js #21450</a></td></tr>
+      <tr><td>What replaces FastBoot?</td><td>The core tooling team plans Vite SSR. <code>vite-ember-ssr</code> is an alpha.</td><td><a href="https://mainmatter.com/blog/2025/04/25/ember-addons-audit/">Mainmatter addon audit</a></td></tr>
+      <tr><td>Is there an Inertia client adapter for Ember?</td><td>None found.</td><td><a href="https://github.com/eidellev/awesome-inertiajs">awesome-inertiajs</a></td></tr>
+      <tr><td>Is there a second Ember renderer?</td><td>GXT has a draft PR that makes it an opt-in renderer. SSR is its largest group of failed tests.</td><td><a href="https://github.com/emberjs/ember.js/pull/21340">ember.js #21340</a></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="changelog">
+  <h2>Changes</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td>2026-12-05</td><td>Joe Gaudet</td><td>Draft, from the one-pager "Ember, Downstream".</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<p class="foot">The <code>feature-one-pager</code> skill of skillsaw writes this page. After each edit, run <code>npx @skillsaw/cli one-pager build</code> and <code>one-pager check</code> on it.</p>
+</main>
+</div>
+<!-- skillsaw:script --><script>
+window.SKILLSAW={"brand":"\u003cspan class=\"brand-name\">Veneer\u003c/span>","name":"Veneer"}</script>
+<script>
+// skillsaw base runtime. `skillsaw <kind> build` inlines this file into each artifact.
+// It adds the brand bar, the light / dark toggle, the contents rail and the tabs.
+// Data comes from window.SKILLSAW = { brand: "<html of the logo>", name: "<project name>" }.
+(() => {
+  const root = document.documentElement;
+  const data = window.SKILLSAW || {};
+
+  // ---------- theme ----------
+  const KEY = 'skillsaw-theme';
+  const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  try { const t = localStorage.getItem(KEY); if (t === 'light' || t === 'dark') root.dataset.theme = t; } catch (e) {}
+
+  function themeButton() {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'theme-toggle';
+    const label = () => {
+      btn.textContent = isDark() ? '☀ Light' : '☾ Dark';
+      btn.setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode');
+    };
+    btn.addEventListener('click', () => {
+      const next = isDark() ? 'light' : 'dark';
+      root.dataset.theme = next;
+      label();
+      try { localStorage.setItem(KEY, next); } catch (e) {}
+      document.dispatchEvent(new CustomEvent('skillsaw:theme', { detail: next }));
+    });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', label);
+    label();
+    return btn;
+  }
+
+  // ---------- brand bar ----------
+  function brandBar() {
+    const sheet = document.querySelector('main.sheet');
+    if (!sheet || sheet.querySelector(':scope > .brand')) return;
+    const bar = document.createElement('div');
+    bar.className = 'brand';
+    const logo = document.createElement('span');
+    logo.className = 'brand-logo';
+    logo.innerHTML = data.brand || ''; // built by the CLI from the livery; the logo SVG is sanitised there
+    bar.append(logo, themeButton());
+    sheet.prepend(bar);
+  }
+
+  // ---------- contents rail ----------
+  function contents() {
+    const nav = document.querySelector('nav.toc');
+    if (!nav || nav.children.length) return;
+    const heads = [...document.querySelectorAll('main.sheet section[id] > h2')];
+    if (!heads.length) return;
+    const over = document.createElement('div');
+    over.className = 'overline';
+    over.textContent = 'Contents';
+    nav.append(over);
+    const links = heads.map((h) => {
+      const a = document.createElement('a');
+      a.href = '#' + h.parentElement.id;
+      a.textContent = h.textContent;
+      nav.append(a);
+      return a;
+    });
+    if (!('IntersectionObserver' in window)) return;
+    const seen = new Set();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
+      const first = heads.findIndex((h) => seen.has(h.parentElement));
+      links.forEach((a, i) => a.classList.toggle('on', i === first));
+    }, { rootMargin: '-10% 0px -60% 0px' });
+    heads.forEach((h) => io.observe(h.parentElement));
+  }
+
+  // ---------- tabs ----------
+  // <div class="tabs" data-group="g"><button data-tab="a">A</button>…</div>
+  // <div class="tab-panel" data-group="g" data-tab="a">…</div>
+  function tabs() {
+    document.querySelectorAll('.tabs').forEach((bar) => {
+      const group = bar.dataset.group || '';
+      const buttons = [...bar.querySelectorAll('button[data-tab]')];
+      const panels = [...document.querySelectorAll('.tab-panel')].filter((p) => (p.dataset.group || '') === group);
+      bar.setAttribute('role', 'tablist');
+      const show = (name) => {
+        buttons.forEach((b) => { b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(b.dataset.tab === name)); });
+        panels.forEach((p) => { p.hidden = p.dataset.tab !== name; });
+      };
+      buttons.forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
+      const start = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
+      if (start) show(start.dataset.tab);
+    });
+  }
+
+  const start = () => { brandBar(); contents(); tabs(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+<script>
+// Feature one-pager runtime. It connects the page to the mock-up pages that it embeds:
+// each mock-up tells its height, and the page tells each mock-up the light or dark theme.
+(() => {
+  const frames = [...document.querySelectorAll('.viewer iframe')];
+  const tell = (frame) => {
+    const theme = document.documentElement.dataset.theme;
+    if (theme && frame.contentWindow) frame.contentWindow.postMessage({ skillsawTheme: theme }, '*');
+  };
+  window.addEventListener('message', (e) => {
+    const frame = frames.find((f) => f.contentWindow === e.source);
+    const height = frame && e.data && Number(e.data.skillsawHeight);
+    if (!frame || !height) return;
+    if (height > 100) frame.style.height = Math.min(height, 4000) + 'px';
+    tell(frame); // a mock-up sends its height when it loads, so this also gives it the theme
+  });
+  document.addEventListener('skillsaw:theme', () => frames.forEach(tell));
+})();
+</script><!-- /skillsaw:script -->
+</body>
+</html>

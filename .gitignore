@@ -1,0 +1,19 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+.idea/
+coverage/
+declarations/
+tmp/
+out/
+.eslintcache
+test-results/
+playwright-report/
+
+# Copied into each package by its prepack (scripts/legal-files.mjs).
+packages/*/LICENSE
+
+# skillsaw: the publish copies, and the portable copy of a page (build --inline)
+.skillsaw/publish/
+docs/**/index.inline.html

@@ -1,0 +1,19 @@
+{
+  "title": "Veneer knowledge base",
+  "owner": "Joe Gaudet",
+  "groups": [
+    {
+      "id": "plan",
+      "title": "Plan",
+      "summary": "The plan of Veneer: the one-pager, and later the PRD and the decisions."
+    }
+  ],
+  "place": {
+    "one-pager/2026-12-05-veneer": { "group": "plan" }
+  },
+  "published": {},
+  "up": {
+    "title": "Ember Workbench",
+    "url": "https://ember-workbench.dev/knowledge-base/"
+  }
+}
