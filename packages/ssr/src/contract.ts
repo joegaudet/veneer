@@ -22,8 +22,23 @@ export interface RenderResult {
   head: string
   /** The HTML of the app, for the `<body>`. */
   body: string
-  /** The state that the client reads when it boots. It must be JSON. */
-  state: Record<string, unknown>
+  /**
+   * The headers that the host adds to its response, in lower case. A redirect sets `location`.
+   */
+  headers: Record<string, string>
+  /**
+   * The state that the client reads when it boots, as JSON. The host writes it into the page in
+   * a `<script type="application/json" id="veneer-state">` tag: `stateScript()` makes the tag.
+   */
+  state: VeneerState
+}
+
+/** The state of a rendered page. The `veneer` service of the app reads it in the browser. */
+export interface VeneerState {
+  /** The URL that the server rendered, after redirects. */
+  url: string
+  /** The props of the request. The browser app reads them, so it does not fetch the data again. */
+  props: Record<string, unknown>
 }
 
 /** Renders one page. A renderer makes a new app instance for each request. */

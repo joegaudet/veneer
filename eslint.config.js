@@ -37,6 +37,9 @@ export default tseslint.config(
       'eslint.config.js',
       'packages/*/tsup.config.ts',
       'packages/*/tests/**/*.ts',
+      'packages/*/tests/**/*.mjs',
+      'packages/*/bench/**/*.mjs',
+      'packages/*/app/**/*.js',
     ],
     languageOptions: {
       parserOptions: {
@@ -47,12 +50,28 @@ export default tseslint.config(
     },
   },
   {
+    // The benchmarks run in Node.
+    files: ['packages/*/bench/**/*.mjs'],
+    languageOptions: { globals: globals.node },
+  },
+  {
     // The scripts are plain Node modules. No TypeScript project has them.
     files: ['scripts/**/*.mjs'],
     languageOptions: {
       parserOptions: { projectService: false, project: null },
       globals: globals.node,
     },
+  },
+  {
+    // ember-cli loads the v1 shim of an addon (`addon-main.cjs`) with `require`: it must be
+    // CommonJS.
+    files: ['packages/*/addon-main.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      parserOptions: { projectService: false, project: null },
+      globals: globals.node,
+    },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   prettier,
 )

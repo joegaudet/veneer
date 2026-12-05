@@ -4,12 +4,21 @@
     "noEmit": true,
     "types": ["node"],
     "allowJs": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@veneer-ts/ssr/ember": ["./packages/ssr/src/ember.ts"],
+      "@veneer-ts/*": ["./packages/*/src/index.ts"],
+      "@veneer-ts/ember/services/veneer": ["./packages/ember/src/services/veneer.ts"]
+    }
   },
   "include": [
+    "types/**/*.d.ts",
     "*.config.ts",
     "eslint.config.js",
     "packages/*/tsup.config.ts",
-    "packages/*/tests/**/*.ts"
+    "packages/*/tests/**/*.ts",
+    "packages/*/tests/**/*.mjs",
+    "packages/*/bench/**/*.mjs",
+    "packages/*/app/**/*.js"
   ]
 }

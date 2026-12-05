@@ -22,9 +22,13 @@ CI runs `pnpm gate` and nothing else. `pnpm gate --from <step>` starts at a late
 
 ## The packages
 
-- `@veneer-ts/ssr`: the render contract (`RenderRequest`, `RenderResult`, `Render`) and
-  `parseRenderRequest`, the trust boundary for each request that a host sends. Later, the Vite
-  SSR runner and the render sidecar.
+- `@veneer-ts/ssr`: the render contract (`RenderRequest`, `RenderResult`, `Render`),
+  `parseRenderRequest` (the trust boundary for each request that a host sends), the Ember
+  renderer for Node (`@veneer-ts/ssr/ember`), the render sidecar and its CLI
+  (`veneer-sidecar`), and the Node hooks that resolve the bare Ember names
+  (`@veneer-ts/ssr/register`).
+- `@veneer-ts/ember`: a v2 addon. `VeneerService` gives a route the props of the host, on the
+  server and in the browser.
 - `@veneer-ts/test-support`: builders for tests, such as `renderRequest()`.
 
 Each package is plain TypeScript. `tsc --build` writes the declarations and `tsup` writes the
@@ -44,8 +48,10 @@ The planned packages are `compiler`, `query-params` and `ember-source`, and the 
   patch to `ember-source`.
 - Do not write an Ember API from memory. Read the Ember source or the API docs, and put the URL
   next to the code.
-- `@veneer-ts/ssr` has no runtime dependency. The contract is JSON, so a Ruby or Python host can
-  send it.
+- The root entry of `@veneer-ts/ssr` imports only Node built-ins. The contract is JSON, so a Ruby
+  or Python host can send it. Only the Ember renderer (`@veneer-ts/ssr/ember`) needs SimpleDOM.
+- The tests render real Ember apps in Node. `vitest.config.ts` and the Node hooks resolve the
+  bare Ember names (`@ember/*`) to `ember-source` with one table: `packages/ssr/src/ember-names.ts`.
 - Commit on each gate pass. Stage explicit paths. Do not merge, tag or publish: Joe runs the
   release command.
 - Write all prose in ASD-STE100 Simplified Technical English.

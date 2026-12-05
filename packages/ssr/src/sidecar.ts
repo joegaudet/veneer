@@ -1,0 +1,82 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import type { Render } from './contract'
+import { parseRenderRequest, RenderRequestError } from './parse'
+
+export interface SidecarOptions {
+  /** The renderer, for example `createEmberRenderer({ app })`. */
+  render: Render
+  /** The largest request body, in bytes. The default is 1 MB. */
+  maxBodyBytes?: number
+  /** Gets each error of a render. The default writes it to stderr. */
+  onError?: (error: unknown) => void
+}
+
+class BodyTooLarge extends Error {}
+
+const readBody = (request: IncomingMessage, limit: number): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    let size = 0
+    // Over the limit, the rest of the body is read and dropped, so the 413 answer can go out.
+    request.on('data', (chunk: Buffer) => {
+      size += chunk.length
+      if (size <= limit) chunks.push(chunk)
+    })
+    request.on('end', () =>
+      size > limit ? reject(new BodyTooLarge()) : resolve(Buffer.concat(chunks).toString('utf8')),
+    )
+    request.on('error', reject)
+  })
+
+const send = (response: ServerResponse, status: number, body: unknown): void => {
+  const text = JSON.stringify(body)
+  response.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': Buffer.byteLength(text),
+  })
+  response.end(text)
+}
+
+/**
+ * The render sidecar: a Node HTTP server next to the Rails or Django server. The host posts a
+ * `RenderRequest` as JSON to `POST /render` and gets a `RenderResult`. `GET /health` answers `ok`.
+ * Listen on a private address only: the sidecar trusts the host.
+ */
+export function createSidecar(options: SidecarOptions): Server {
+  const limit = options.maxBodyBytes ?? 1_000_000
+  const onError = options.onError ?? ((error: unknown) => console.error('veneer-sidecar:', error))
+
+  return createServer(async (request, response) => {
+    const path = (request.url ?? '/').split('?')[0]
+    if (path === '/health') {
+      response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
+      response.end('ok')
+      return
+    }
+    if (path !== '/render') return send(response, 404, { error: 'not found' })
+    if (request.method !== 'POST') return send(response, 405, { error: 'use POST' })
+
+    let text: string
+    try {
+      text = await readBody(request, limit)
+    } catch (error) {
+      if (error instanceof BodyTooLarge)
+        return send(response, 413, { error: 'the body is too large' })
+      throw error
+    }
+    let json: unknown
+    try {
+      json = JSON.parse(text)
+    } catch {
+      return send(response, 400, { error: 'the body is not JSON' })
+    }
+    try {
+      const renderRequest = parseRenderRequest(json)
+      send(response, 200, await options.render(renderRequest))
+    } catch (error) {
+      if (error instanceof RenderRequestError) return send(response, 400, { error: error.message })
+      onError(error)
+      send(response, 500, { error: 'the render failed' })
+    }
+  })
+}

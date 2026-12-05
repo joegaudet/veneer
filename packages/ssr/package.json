@@ -1,7 +1,7 @@
 {
   "name": "@veneer-ts/ssr",
   "version": "0.0.0",
-  "description": "The Veneer render contract: render an Ember app on a Rails, Django or Node server.",
+  "description": "The Veneer render contract, the Ember renderer for Node and the render sidecar.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",
   "repository": {
@@ -25,19 +25,54 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./ember": {
+      "types": "./dist/ember.d.ts",
+      "default": "./dist/ember.js"
+    },
+    "./register": {
+      "types": "./dist/register.d.ts",
+      "default": "./dist/register.js"
+    },
+    "./hooks": {
+      "types": "./dist/hooks.d.ts",
+      "default": "./dist/hooks.js"
+    },
     "./package.json": "./package.json"
+  },
+  "bin": {
+    "veneer-sidecar": "./dist/cli.js"
   },
   "files": [
     "dist",
     "README.md",
     "LICENSE"
   ],
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/register.js",
+    "./dist/cli.js"
+  ],
   "scripts": {
     "build": "tsc --build --force && tsup",
-    "prepack": "node ../../scripts/legal-files.mjs . && tsup"
+    "prepack": "node ../../scripts/legal-files.mjs . && tsup",
+    "bench": "node --import ./dist/register.js bench/render.mjs"
+  },
+  "dependencies": {
+    "@simple-dom/serializer": "^1.4.0",
+    "@simple-dom/void-map": "^1.4.0",
+    "simple-dom": "^1.4.0"
+  },
+  "peerDependencies": {
+    "ember-source": ">=6.8.0"
+  },
+  "peerDependenciesMeta": {
+    "ember-source": {
+      "optional": true
+    }
   },
   "devDependencies": {
+    "@glimmer/component": "2.2.1",
+    "@simple-dom/interface": "^1.4.0",
+    "ember-source": "7.4.2",
     "tsup": "^8.5.1"
   },
   "publishConfig": {
