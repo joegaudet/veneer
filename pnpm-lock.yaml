@@ -51,11 +51,36 @@ importers:
         specifier: ^5.0.4
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.27.7)(yaml@2.9.1))
 
+  packages/compiler:
+    dependencies:
+      content-tag:
+        specifier: ^4.3.0
+        version: 4.3.0
+    devDependencies:
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(postcss@8.5.34)(supports-color@7.2.0)(typescript@6.0.3)(yaml@2.9.1)
+      vite:
+        specifier: ^8.4.1
+        version: 8.4.1(@types/node@26.6.11)(esbuild@0.27.7)(yaml@2.9.1)
+
   packages/ember:
     dependencies:
       '@embroider/addon-shim':
         specifier: ^1.11.0
         version: 1.11.0
+    devDependencies:
+      ember-source:
+        specifier: 7.4.2
+        version: 7.4.2(@glimmer/component@2.2.1)(supports-color@7.2.0)
+      simple-dom:
+        specifier: 1.4.0
+        version: 1.4.0
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(postcss@8.5.34)(supports-color@7.2.0)(typescript@6.0.3)(yaml@2.9.1)
+
+  packages/query-params:
     devDependencies:
       ember-source:
         specifier: 7.4.2
@@ -1198,6 +1223,9 @@ packages:
   consola@3.4.2:
     resolution: {integrity: sha512-5IKcdX0nnYavi6G7TtOhwkYzyjfJlatbjMjuLSfE2kYT5pMDOilZ4OvMhi637CcDICTmz3wARPoyhqyX1Y+XvA==}
     engines: {node: ^14.18.0 || >=16.10.0}
+
+  content-tag@4.3.0:
+    resolution: {integrity: sha512-SJEtsq8d2OyV/uzv0L48yEbsAL62HOfHg+t2pq3c86Xess39ujW+Uf/zO0Lec4Ny0wwbcxCLPcs99ZYA/Fv1QQ==}
 
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
@@ -3412,6 +3440,8 @@ snapshots:
   confbox@0.1.8: {}
 
   consola@3.4.2: {}
+
+  content-tag@4.3.0: {}
 
   convert-source-map@2.0.0: {}
 

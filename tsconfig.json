@@ -9,6 +9,12 @@
     },
     {
       "path": "./packages/ember"
+    },
+    {
+      "path": "./packages/compiler"
+    },
+    {
+      "path": "./packages/query-params"
     }
   ]
 }

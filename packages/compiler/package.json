@@ -1,0 +1,70 @@
+{
+  "name": "@veneer-ts/compiler",
+  "version": "0.0.0",
+  "description": "Array and object literals in Ember templates: a Vite plugin and a rollback codemod.",
+  "license": "MIT",
+  "author": "Joe Gaudet <joe@joegaudet.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/veneer.git",
+    "directory": "packages/compiler"
+  },
+  "homepage": "https://joegaudet.com/veneer/",
+  "bugs": "https://github.com/joegaudet/veneer/issues",
+  "keywords": [
+    "ember",
+    "glimmer",
+    "templates",
+    "vite-plugin",
+    "codemod"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "veneer-literals": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": [
+    "./dist/cli.js"
+  ],
+  "scripts": {
+    "build": "tsc --build --force && tsup",
+    "prepack": "node ../../scripts/legal-files.mjs . && tsup"
+  },
+  "dependencies": {
+    "content-tag": "^4.3.0"
+  },
+  "peerDependencies": {
+    "vite": ">=6.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "tsup": "^8.5.1",
+    "vite": "^8.4.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "name": "@veneer-ts/query-params",
+  "version": "0.0.0",
+  "description": "Typed query params for Ember: codecs, defaults and helpers on the router service.",
+  "license": "MIT",
+  "author": "Joe Gaudet <joe@joegaudet.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/veneer.git",
+    "directory": "packages/query-params"
+  },
+  "homepage": "https://joegaudet.com/veneer/",
+  "bugs": "https://github.com/joegaudet/veneer/issues",
+  "keywords": [
+    "ember",
+    "query-params",
+    "router",
+    "typescript"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc --build --force && tsup",
+    "prepack": "node ../../scripts/legal-files.mjs . && tsup"
+  },
+  "peerDependencies": {
+    "ember-source": ">=6.8.0"
+  },
+  "devDependencies": {
+    "ember-source": "7.4.2",
+    "simple-dom": "1.4.0",
+    "tsup": "^8.5.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
