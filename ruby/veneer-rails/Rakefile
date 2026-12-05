@@ -1,0 +1,54 @@
+# frozen_string_literal: true
+
+require "rake/testtask"
+
+# The unit tests. They need no Node: a small HTTP server in the test process is the sidecar.
+Rake::TestTask.new(:test) do |task|
+  task.libs << "lib" << "test"
+  task.test_files = FileList["test/**/*_test.rb"]
+  task.warning = false
+end
+
+# The end-to-end tests. They start the real render sidecar of @veneer-ts/ssr with Node 24.
+# Build the packages first (pnpm build in the root of the monorepo). VENEER_NODE sets the
+# node command (the default is "node").
+Rake::TestTask.new(:e2e) do |task|
+  task.libs << "lib" << "test"
+  task.test_files = FileList["test/e2e/**/*_e2e.rb"]
+  task.warning = false
+end
+
+task default: :test
+
+# Prints the tag that stateScript() of @veneer-ts/ssr makes for the state of each case in
+# test/support/state_tag_cases.rb. Copy the tags into that file. This needs Node 24 and the
+# built packages (pnpm build in the root of the monorepo).
+desc "Print the expected state tags of the tests, from stateScript() in Node"
+task :state_tag_fixtures do
+  require "json"
+  require "uri"
+  require_relative "test/support/state_tag_cases"
+
+  root = ENV.fetch("VENEER_ROOT") { File.expand_path("../..", __dir__) }
+  index = File.join(root, "packages/ssr/dist/index.js")
+  abort "#{index} is not there. Run pnpm build in #{root}." unless File.exist?(index)
+
+  script = <<~JS
+    import { readFileSync } from 'node:fs'
+    const { stateScript } = await import(#{JSON.generate(URI::File.build(path: index).to_s)})
+    const states = JSON.parse(readFileSync(0, 'utf8'))
+    process.stdout.write(JSON.stringify(states.map(state => stateScript(state))))
+  JS
+  states = StateTagCases::ALL.values.map { |entry| entry.fetch(:state) }
+  node_command = [ENV.fetch("VENEER_NODE", "node"), "--input-type=module", "-e", script]
+  output = IO.popen(node_command, "r+", external_encoding: Encoding::UTF_8) do |node|
+    node.write(JSON.generate(states))
+    node.close_write
+    node.read
+  end
+  abort "node failed" unless $?.success?
+
+  StateTagCases::ALL.keys.zip(JSON.parse(output)).each do |name, tag|
+    puts "#{name}:", "  tag: #{tag.inspect}"
+  end
+end

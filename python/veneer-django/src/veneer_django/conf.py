@@ -1,0 +1,42 @@
+"""The settings of Veneer: the Django setting `VENEER`, merged with the defaults."""
+
+from __future__ import annotations
+
+import os
+from typing import Any
+
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
+
+#: The default URL of the render sidecar. The env var `VENEER_URL` replaces it.
+DEFAULT_SIDECAR_URL = "http://127.0.0.1:4300"
+
+DEFAULTS: dict[str, Any] = {
+    # The URL of the render sidecar. Use a private address only: the sidecar trusts the host.
+    "SIDECAR_URL": DEFAULT_SIDECAR_URL,
+    # The time, in seconds, to wait for the sidecar.
+    "TIMEOUT": 2,
+    # The request headers that go to the sidecar. The app can read only these headers.
+    "FORWARD_HEADERS": ["accept-language"],
+    # When the sidecar is not available, send the page with no server HTML. The app then
+    # renders in the browser from the props.
+    "FALLBACK": True,
+    # The template of the page.
+    "TEMPLATE": "veneer/page.html",
+}
+
+
+def veneer_settings() -> dict[str, Any]:
+    """Returns the settings of Veneer: the defaults, then `VENEER_URL`, then `settings.VENEER`.
+
+    Each call reads the settings again, so `override_settings` has an effect in a test.
+    """
+    values = {**DEFAULTS, "SIDECAR_URL": os.environ.get("VENEER_URL") or DEFAULT_SIDECAR_URL}
+    configured = getattr(settings, "VENEER", None) or {}
+    unknown = sorted(set(configured) - set(DEFAULTS))
+    if unknown:
+        raise ImproperlyConfigured(
+            f"VENEER has no key {', '.join(unknown)}. The keys are {', '.join(DEFAULTS)}."
+        )
+    values.update(configured)
+    return values

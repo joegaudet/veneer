@@ -16,6 +16,9 @@ export const STEPS = [
   ['lint', 'pnpm lint'],
   ['typecheck', 'pnpm typecheck'],
   ['unit', 'pnpm test'],
+  // The host adapters: the Rails gem (Ruby and Bundler) and the Django package (Python 3).
+  ['rails', 'pnpm test:rails'],
+  ['django', 'pnpm test:django'],
   ['docs', 'pnpm docs:check'],
   ['site', 'pnpm site:gate'],
 ]

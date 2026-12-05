@@ -17,7 +17,9 @@ volta run --node 24.11.1 pnpm gate
 ```
 
 `pnpm gate` runs each check that CI runs, in the same order: format, build, lint, typecheck,
-unit tests, the docs check (skillsaw) and the site (`pnpm site:gate`, as `pages.yml` builds it).
+unit tests, the tests of the Rails gem and the Django package (Ruby with Bundler, and Python 3,
+must be on the machine), the docs check (skillsaw) and the site (`pnpm site:gate`, as `pages.yml`
+builds it).
 CI runs `pnpm gate` and nothing else. `pnpm gate --from <step>` starts at a later step.
 
 ## The packages

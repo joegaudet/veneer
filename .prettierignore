@@ -14,3 +14,10 @@ scripts/workbench-footer/
 .github/workflows/release.yml
 docs/site/workbench-footer.css
 docs/site/docs/
+
+# The local environments of the host adapters (not in git).
+python/**/.venv/
+python/**/.pytest_cache/
+python/**/.ruff_cache/
+ruby/**/vendor/
+ruby/**/.bundle/

@@ -20,3 +20,6 @@ docs/**/index.inline.html
 
 # Copied in by `pnpm site:build`: the knowledge base on the site.
 docs/site/docs/
+
+# The tarballs of the ember-source build (ember-source/build.mjs).
+ember-source/dist/

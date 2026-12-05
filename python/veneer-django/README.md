@@ -1,0 +1,210 @@
+# veneer-django
+
+The Django adapter of [Veneer](https://joegaudet.com/veneer/). A Django view loads the data for
+a page and sends it as props to the Veneer render sidecar. The sidecar renders the Ember app in
+Node. The view sends the HTML to the browser, with the props in a state script. The Ember app in
+the browser reads the props, so it does not fetch the data again.
+
+> Veneer is not released. Do not use this package in production yet.
+
+## Install
+
+The package is not on PyPI yet. Install it from the monorepo:
+
+```bash
+pip install -e python/veneer-django
+```
+
+Add the app to `INSTALLED_APPS`. Django then finds the template `veneer/page.html`:
+
+```python
+INSTALLED_APPS = [
+    # ...
+    "veneer_django",
+]
+```
+
+Start the render sidecar of `@veneer-ts/ssr` next to the Django server:
+
+```bash
+npx veneer-sidecar dist/ssr/ssr.js --port 4300 --host 127.0.0.1
+```
+
+## Settings
+
+All the keys are optional. These are the defaults:
+
+```python
+VENEER = {
+    "SIDECAR_URL": "http://127.0.0.1:4300",
+    "TIMEOUT": 2,
+    "FORWARD_HEADERS": ["accept-language"],
+    "FALLBACK": True,
+    "TEMPLATE": "veneer/page.html",
+}
+```
+
+- `SIDECAR_URL`: the URL of the render sidecar. When `VENEER` has no `SIDECAR_URL`, the env var
+  `VENEER_URL` sets it.
+- `TIMEOUT`: the time, in seconds, to wait for the sidecar.
+- `FORWARD_HEADERS`: the request headers that go to the sidecar. The app can read only these
+  headers. The names go in lower case.
+- `FALLBACK`: when the sidecar is not available, send the page with no server HTML. See
+  [The fallback](#the-fallback).
+- `TEMPLATE`: the template of the page.
+
+An unknown key raises `ImproperlyConfigured`.
+
+## A view
+
+With no Veneer, a Django view renders a Django template:
+
+```python
+from django.shortcuts import get_object_or_404, render
+
+
+def post_detail(request, id):
+    post = get_object_or_404(Post, id=id)
+    return render(request, "blog/post.html", {"post": post})
+```
+
+With Veneer, the view loads the same data and sends it as props. The Ember app renders the page:
+
+```python
+import veneer_django
+from django.shortcuts import get_object_or_404
+
+
+def post_detail(request, id):
+    post = get_object_or_404(Post, id=id)
+    return veneer_django.render(request, {"post": PostSerializer(post).data})
+```
+
+`veneer_django.render(request, props=None, *, status=None, template_name=None, context=None)`:
+
+- `props` is a dict. `DjangoJSONEncoder` encodes it, so dates, decimals and UUIDs become strings.
+- The URL of the render is `request.get_full_path()`: the path and the query.
+- The status of the response is the status of the sidecar. For example, it is 404 when no route
+  of the app matches the URL. The `status` argument replaces it.
+- `template_name` replaces the setting `TEMPLATE`. `context` adds values to the context of the
+  template.
+- The headers of the render result go into the response.
+- A redirect of the app (status 302) gives an `HttpResponseRedirect`. The location must be a path
+  on this site. A different location raises `DisallowedRedirect`.
+- A request URL that is not a path on this site, such as `//host/x`, raises `Http404`.
+- When the sidecar refuses the request (4xx), `render()` raises `RenderError` with the message of
+  the sidecar. This is an error of the host, so there is no fallback.
+
+## The template
+
+This is the default template, `veneer/page.html`:
+
+```django
+<!doctype html>
+{# The default page of Veneer. See the README: "The template". #}
+<html>
+  <head>
+    <meta charset="utf-8" />
+    {% block head %}{{ veneer_head }}{% endblock %}
+  </head>
+  <body>
+    <div id="veneer-root">{{ veneer_body }}</div>
+    {{ veneer_state }} {% block scripts %}{% endblock %}
+  </body>
+</html>
+```
+
+- `veneer_head` is the HTML for the `<head>`: the title and the meta tags.
+- `veneer_body` is the HTML of the app. Set the `rootElement` of the Ember app to `#veneer-root`.
+  Veneer v1 has no rehydration: the app in the browser renders again and replaces this HTML.
+- `veneer_state` is the state script. The `veneer` service of `@veneer-ts/ember` reads it.
+
+The three values are safe HTML. They replace the same names in `context`. Extend the template to
+add the style sheets and the scripts of the Ember app. Keep `{{ block.super }}` in the head block:
+
+```django
+{% extends "veneer/page.html" %}
+{% load static %}
+{% block head %}{{ block.super }}<link rel="stylesheet" href="{% static 'app.css' %}" />{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'app.js' %}"></script>{% endblock %}
+```
+
+To write a page with no default template, use the same three names, or write the state script
+with `veneer_django.state_script({"url": url, "props": props})`. The tag is byte-identical to the
+tag of `stateScript()` in `@veneer-ts/ssr`.
+
+Note: the root `pnpm format` of the monorepo runs Prettier on HTML files. Prettier can move a
+Django tag to two lines, and Django cannot read a tag on two lines. The two templates of this
+package have the layout that Prettier keeps.
+
+## The fallback
+
+The sidecar is not available when the connection fails, when it does not answer in `TIMEOUT`,
+when it answers 5xx, or when its answer is not a render result. Then, with `FALLBACK` true,
+`render()`:
+
+1. Renders the same template with an empty `veneer_head` and `veneer_body`, and the state script
+   with the URL and the props.
+2. Uses status 200, or the `status` argument.
+3. Logs a warning on the logger `veneer_django`.
+
+The Ember app then renders in the browser from the props in the state script. With `FALLBACK`
+false, `render()` raises `Unavailable`.
+
+## The client
+
+`veneer_django.client` calls the sidecar directly:
+
+```python
+from veneer_django import client
+
+result = client.render("/posts/1", {"accept-language": "fr"}, {"post": {"id": 1}})
+result.status, result.head, result.body, result.headers, result.state
+
+client.healthy()  # True when GET /health answers 200. It does not raise.
+```
+
+- `Unavailable`: the connection failed, the time passed, the sidecar answered 5xx, or the answer
+  is not a render result.
+- `RenderError`: the sidecar answered 4xx. The message is the message of the sidecar.
+
+The two errors are subclasses of `VeneerError`. `error.status` is the HTTP status, or `None`.
+
+## Security
+
+- Run the sidecar on a private address only, such as `127.0.0.1`. The sidecar trusts the host: it
+  does not authenticate a request. The client does not use the proxy of `HTTP_PROXY`.
+- The props are public. They are in the page source, in the state script. Send only the data that
+  the user of the request can see. Use a serializer with the public fields, not the full model.
+- Only the `FORWARD_HEADERS` go to the sidecar. Do not forward `cookie` or `authorization`:
+  authentication stays in Django.
+- The state script escapes `<`, `>`, `&`, U+2028 and U+2029, so a prop cannot end the script tag.
+- A redirect to a location that is not a path on this site is refused.
+
+## Tests
+
+```bash
+cd python/veneer-django
+python3 -m venv .venv
+.venv/bin/pip install -e ".[test]"
+.venv/bin/python -m pytest
+```
+
+The e2e tests start the real sidecar with the blog app of the tests of `@veneer-ts/ssr`. They need
+Node 24 on the `PATH` and `pnpm build` in the root of the monorepo. The default run does not
+select them. Run them with:
+
+```bash
+.venv/bin/python -m pytest -m e2e
+```
+
+Lint and format the code with ruff (the `test` extra installs it):
+
+```bash
+.venv/bin/ruff check src tests
+.venv/bin/ruff format --check src tests
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "veneer-django"
+version = "0.0.0"
+description = "The Django adapter of Veneer: render an Ember app on the server with the Veneer render sidecar."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Joe Gaudet" }]
+requires-python = ">=3.10"
+dependencies = ["Django>=4.2"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Framework :: Django",
+  "Framework :: Django :: 4.2",
+  "Framework :: Django :: 5.2",
+  "Programming Language :: Python :: 3",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-django>=4.8", "ruff>=0.6"]
+
+[project.urls]
+Homepage = "https://joegaudet.com/veneer/"
+Source = "https://github.com/joegaudet/veneer"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/veneer_django"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The e2e tests start the real render sidecar with Node 24. The default run does not select
+# them. Run them with `python -m pytest -m e2e`.
+addopts = ["-m", "not e2e"]
+markers = ["e2e: starts the real render sidecar of @veneer-ts/ssr (Node 24 and a built dist)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]

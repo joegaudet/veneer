@@ -1,0 +1,36 @@
+import pytest
+from django.core.exceptions import ImproperlyConfigured
+
+from veneer_django.conf import veneer_settings
+
+
+def test_the_defaults(monkeypatch):
+    monkeypatch.delenv("VENEER_URL", raising=False)
+    assert veneer_settings() == {
+        "SIDECAR_URL": "http://127.0.0.1:4300",
+        "TIMEOUT": 2,
+        "FORWARD_HEADERS": ["accept-language"],
+        "FALLBACK": True,
+        "TEMPLATE": "veneer/page.html",
+    }
+
+
+def test_the_env_var_veneer_url_sets_the_default_sidecar_url(monkeypatch):
+    monkeypatch.setenv("VENEER_URL", "http://10.0.0.5:4300")
+    assert veneer_settings()["SIDECAR_URL"] == "http://10.0.0.5:4300"
+
+
+def test_the_setting_veneer_merges_with_the_defaults(monkeypatch, settings):
+    monkeypatch.setenv("VENEER_URL", "http://10.0.0.5:4300")
+    settings.VENEER = {"SIDECAR_URL": "http://127.0.0.1:9000", "TIMEOUT": 0.5}
+    values = veneer_settings()
+    assert values["SIDECAR_URL"] == "http://127.0.0.1:9000"
+    assert values["TIMEOUT"] == 0.5
+    assert values["FALLBACK"] is True
+    assert values["FORWARD_HEADERS"] == ["accept-language"]
+
+
+def test_an_unknown_key_is_an_error(settings):
+    settings.VENEER = {"SIDECAR_ULR": "http://127.0.0.1:9000"}
+    with pytest.raises(ImproperlyConfigured, match="SIDECAR_ULR"):
+        veneer_settings()

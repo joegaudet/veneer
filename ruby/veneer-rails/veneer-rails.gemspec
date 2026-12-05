@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+require_relative "lib/veneer/version"
+
+Gem::Specification.new do |spec|
+  spec.name = "veneer-rails"
+  spec.version = Veneer::VERSION
+  spec.authors = ["Joe Gaudet"]
+  spec.summary = "Server rendering of Ember apps for Rails, through the Veneer render sidecar."
+  spec.description = <<~TEXT.tr("\n", " ").strip
+    The Rails adapter of Veneer. A controller loads the data for a page and sends it as props
+    to the Veneer render sidecar. The sidecar renders the Ember app in Node. The gem writes the
+    HTML and the state of the page into a Rails layout.
+  TEXT
+  spec.homepage = "https://joegaudet.com/veneer/"
+  spec.license = "MIT"
+  spec.required_ruby_version = ">= 3.2"
+
+  spec.metadata = {
+    "homepage_uri" => spec.homepage,
+    "source_code_uri" => "https://github.com/joegaudet/veneer/tree/main/ruby/veneer-rails",
+    "bug_tracker_uri" => "https://github.com/joegaudet/veneer/issues",
+    "rubygems_mfa_required" => "true"
+  }
+
+  spec.files = Dir["lib/**/*.rb", "app/views/**/*.erb", "README.md", "LICENSE"]
+  spec.require_paths = ["lib"]
+
+  # The client (Veneer::Client, Veneer.state_tag) uses the Ruby standard library only.
+  # The controller concern and the layout helpers use Action Pack.
+  spec.add_dependency "actionpack", ">= 7.1"
+end

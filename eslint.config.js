@@ -14,6 +14,9 @@ export default tseslint.config(
       '.skillsaw/**',
       'scripts/release-kit/**',
       'scripts/workbench-footer/**',
+      // The local environments of the host adapters (not in git).
+      'python/**/.venv/**',
+      'ruby/**/vendor/**',
     ],
   },
   js.configs.recommended,
@@ -56,7 +59,7 @@ export default tseslint.config(
   },
   {
     // The scripts are plain Node modules. No TypeScript project has them.
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'ember-source/**/*.mjs'],
     languageOptions: {
       parserOptions: { projectService: false, project: null },
       globals: globals.node,

@@ -15,7 +15,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run && node --test scripts/*.test.mjs",
+    "test": "vitest run && node --test scripts/*.test.mjs ember-source/*.test.mjs",
     "docs:check": "skillsaw one-pager check docs/one-pagers/*/index.html && skillsaw tree check --strict",
     "site:build": "rm -rf docs/site/docs && mkdir -p docs/site/docs && cp docs/index.html docs/site/docs/ && cp -R docs/one-pagers docs/site/docs/",
     "site:check": "node scripts/site-links.mjs",
@@ -23,7 +23,9 @@
     "site:serve": "node scripts/site-links.mjs --serve",
     "clean": "rm -rf packages/*/dist packages/*/*.tsbuildinfo",
     "changeset": "changeset",
-    "release": "pnpm build && node scripts/release-kit/publish.mjs"
+    "release": "pnpm build && node scripts/release-kit/publish.mjs",
+    "test:rails": "cd ruby/veneer-rails && bundle config set --local path vendor/bundle && bundle install --quiet && bundle exec rake test",
+    "test:django": "cd python/veneer-django && python3 -m venv .venv && .venv/bin/pip install --quiet -e '.[test]' && .venv/bin/python -m pytest && .venv/bin/ruff check src tests && .venv/bin/ruff format --check src tests"
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",

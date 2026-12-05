@@ -1,0 +1,7 @@
+{% extends "veneer/page.html" %} {% block head %}{{ block.super }}<link
+  rel="stylesheet"
+  href="/app.css"
+/>{% endblock %} {% block scripts %}
+<script src="/app.js"></script>
+<p class="user">{{ user_name }}</p>
+{% endblock %}
