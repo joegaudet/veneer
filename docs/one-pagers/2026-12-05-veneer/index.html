@@ -276,7 +276,7 @@ img{max-width:100%;height:auto}
     <li>
       <h3>Release bot and patched ember-source</h3>
       <dl class="parts">
-        <dt>Ships</dt><dd data-part="ships"><code>@veneer-ts/ember-source</code> with one patch: the context PR, ember.js #21450. A scheduled workflow applies the patch to each release, beta and canary tag, and runs the Ember tests.</dd>
+        <dt>Ships</dt><dd data-part="ships"><code>@veneer-ts/ember-source</code> with one patch: the context PR, ember.js #21450. A scheduled workflow applies the patch to each new latest, beta and alpha version, builds it and checks that <code>createContext</code> is in the build. It does not publish yet: the release kit lets only <code>release.yml</code> publish.</dd>
         <dt>Rollback</dt><dd data-part="rollback">Remove the package alias. The app uses stock <code>ember-source</code> again.</dd>
       </dl>
     </li>
@@ -290,7 +290,7 @@ img{max-width:100%;height:auto}
     <li>
       <h3>Template literals</h3>
       <dl class="parts">
-        <dt>Ships</dt><dd data-part="ships"><code>@veneer-ts/compiler</code>, with the Glint and Prettier hooks and source maps.</dd>
+        <dt>Ships</dt><dd data-part="ships"><code>@veneer-ts/compiler</code>: the Vite plugin, source maps and the codemod. The Glint and Prettier hooks come next.</dd>
         <dt>Rollback</dt><dd data-part="rollback">Run the codemod. It writes <code>(array)</code> and <code>(hash)</code> in place of each literal.</dd>
       </dl>
     </li>
@@ -309,10 +309,11 @@ img{max-width:100%;height:auto}
   <h2>Interface components</h2>
   <p>Nothing changes for end users. These interfaces are for developers:</p>
   <ul>
-    <li><code>render({ url, headers, props })</code>: the render contract. It returns <code>{ status, head, body, state }</code>.</li>
+    <li><code>render({ url, headers, props })</code>: the render contract. It returns <code>{ status, head, body, headers, state }</code>. After a redirect, the status is 302 and <code>headers.location</code> has the new URL.</li>
     <li><code>parseRenderRequest(value)</code>: the trust boundary for each render request.</li>
     <li><code>"ember-source": "npm:@veneer-ts/ember-source@&lt;version&gt;"</code>: the package alias that opts an app in.</li>
-    <li>A Rails helper and a Django helper that call the render sidecar. Their names come with step 3.</li>
+    <li><code>render_veneer(props:)</code> in a Rails controller (<code>Veneer::Rendering</code>), and <code>veneer_django.render(request, props)</code> in a Django view. Each calls the render sidecar, and falls back to the client render when the sidecar is down.</li>
+    <li><code>VeneerService</code> (<code>service:veneer</code>): <code>props</code>, <code>take(key)</code>, <code>isServer</code>, <code>headers</code> and <code>setStatus(code)</code>.</li>
     <li>Array and object literals in templates. The syntax follows upstream when upstream decides.</li>
   </ul>
 </section>
@@ -354,11 +355,13 @@ img{max-width:100%;height:auto}
       <tr><td>What is the name?</td><td>Veneer: a thin layer on stock Ember.</td><td>User</td></tr>
       <tr><td>What does the first repo cover?</td><td>The whole distribution. SSR comes first.</td><td>User</td></tr>
       <tr><td>How far does the first session go?</td><td>The plan and the monorepo skeleton. No publishing.</td><td>User</td></tr>
-      <tr><td>Which query param quirks need a fix?</td><td>Not known yet.</td><td>Open question</td></tr>
+      <tr><td>Which query param quirks need a fix?</td><td>A first list of seven, each with a test on ember-source 7.4.2: undeclared params leave the URL, the type comes from the default value, arrays are JSON in the URL, a Date default is written with <code>String(date)</code>, values stick to each model, <code>urlFor</code> and <code>transitionTo</code> write different URLs, and a param change does not run the model hook without <code>refreshModel</code>.</td><td><code>packages/query-params/README.md</code></td></tr>
+      <tr><td>Does stock Ember render in Node with no FastBoot and no bundle?</td><td>Yes. ember-source 7.4.2 is plain ESM. Node module hooks map the bare <code>@ember/*</code> names to its files. The app boots one time, and each request gets its own instance and SimpleDOM document. A small routed app renders at a mean of 1.87 ms (p95 4.13 ms) for each request, with a 16 MB heap.</td><td>The SSR spike, <code>packages/ssr/bench/render.mjs</code></td></tr>
+      <tr><td>Are <code>array</code> and <code>hash</code> keywords in strict mode?</td><td>Yes, in ember-source 7.4.2. A rewritten .gjs or .gts file needs no import.</td><td><code>@ember/template-compiler/lib/plugins/auto-import-builtins.js</code> in ember-source 7.4.2</td></tr>
       <tr><td>Which apps come first: client-routed Ember apps, or new apps with Rails or Django routes?</td><td>Not known yet. The answer decides if the <code>visit()</code> renderer or an Inertia adapter comes first.</td><td>Open question</td></tr>
       <tr><td>Are SEO and the first paint enough for v1?</td><td>Yes: v1 has no rehydration.</td><td>Assumption</td></tr>
       <tr><td>Can Ember render one component with no app?</td><td>Yes: <code>renderComponent</code> from <code>@ember/renderer</code>, since Ember 6.8.</td><td><a href="https://blog.emberjs.com/ember-released-6-8">Ember 6.8 release post</a></td></tr>
-      <tr><td>Is a context API on its way upstream?</td><td>RFC 1200 proposes <code>makeContext()</code>. Its implementation PR is open.</td><td><a href="https://github.com/emberjs/rfcs/pull/1200">RFC 1200</a>, <a href="https://github.com/emberjs/ember.js/pull/21450">ember.js #21450</a></td></tr>
+      <tr><td>Is a context API on its way upstream?</td><td>Yes. RFC 1200 is accepted. It adds <code>createContext()</code> to <code>@ember/helper</code>, which returns <code>{ Provide, value }</code>. Its implementation PR is open, and no ember-source release has it (7.4.2, 7.5.0-beta.4 and 7.6.0-alpha.5 do not). The patch of the PR applies with no change to the three tags; on 7.4.2 the type tests do not apply.</td><td><a href="https://github.com/emberjs/rfcs/pull/1200">RFC 1200</a>, <a href="https://github.com/emberjs/ember.js/pull/21450">ember.js #21450</a></td></tr>
       <tr><td>What replaces FastBoot?</td><td>The core tooling team plans Vite SSR. <code>vite-ember-ssr</code> is an alpha.</td><td><a href="https://mainmatter.com/blog/2025/04/25/ember-addons-audit/">Mainmatter addon audit</a></td></tr>
       <tr><td>Is there an Inertia client adapter for Ember?</td><td>None found.</td><td><a href="https://github.com/eidellev/awesome-inertiajs">awesome-inertiajs</a></td></tr>
       <tr><td>Is there a second Ember renderer?</td><td>GXT has a draft PR that makes it an opt-in renderer. SSR is its largest group of failed tests.</td><td><a href="https://github.com/emberjs/ember.js/pull/21340">ember.js #21340</a></td></tr>

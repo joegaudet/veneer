@@ -31,6 +31,10 @@ CI runs `pnpm gate` and nothing else. `pnpm gate --from <step>` starts at a late
   (`@veneer-ts/ssr/register`).
 - `@veneer-ts/ember`: a v2 addon. `VeneerService` gives a route the props of the host, on the
   server and in the browser.
+- `@veneer-ts/compiler`: array and object literals in templates. `rewriteLiterals`,
+  `transformModule`, the Vite plugin (`@veneer-ts/compiler/vite`) and the `veneer-literals` CLI.
+- `@veneer-ts/query-params`: codecs, `defineQueryParams`, `routeQueryParams` and
+  `queryParamsFor`. Its README has the list of Ember query param quirks, each with a test.
 - `@veneer-ts/test-support`: builders for tests, such as `renderRequest()`.
 
 Each package is plain TypeScript. `tsc --build` writes the declarations and `tsup` writes the
@@ -38,8 +42,14 @@ JavaScript. Each package is a reference of the root `tsconfig.json`. The unit te
 `packages/<name>/tests/**/*.test.ts`. Vitest runs them from the root (`pnpm test`).
 `@veneer-ts/<name>` resolves to `packages/<name>/src/index.ts` in a test.
 
-The planned packages are `compiler`, `query-params` and `ember-source`, and the host adapters in
-`ruby/veneer-rails` and `python/veneer-django`. Add each one in its release step.
+The other parts are not in `packages/`:
+
+- `ember-source/`: the patches to `ember-source` and the build that applies them
+  (`build.mjs`, `plan.mjs`, tests in `lib.test.mjs`). `.github/workflows/ember-source.yml` runs
+  it each week. The full build installs and builds ember.js, which takes some minutes.
+  `--apply-only` checks only that each patch applies.
+- `ruby/veneer-rails/`: the Rails gem (`pnpm test:rails`).
+- `python/veneer-django/`: the Django package (`pnpm test:django`).
 
 ## Rules
 

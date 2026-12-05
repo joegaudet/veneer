@@ -165,23 +165,25 @@
           </p>
           <ul class="cards">
             <li class="card">
-              <h3>Server rendering from Rails, Django or Node <span class="tag">First</span></h3>
+              <h3>Server rendering from Rails, Django or Node <span class="tag">Built</span></h3>
               <p>
                 A host server sends a request to a render sidecar and gets the HTML of the page. The
                 host gives the data, so the Ember app does not fetch it again on the server. A small
-                app can embed the renderer with mini_racer or py_mini_racer.
+                app can embed the renderer with mini_racer or py_mini_racer. A small routed app
+                renders in 1.87 ms on Node 24, with no FastBoot.
               </p>
               <pre>
 render({ url, headers, props })
 // =&gt; { status, head, body, state }</pre>
             </li>
             <li class="card">
-              <h3>Array and object literals in templates <span class="tag">Planned</span></h3>
+              <h3>Array and object literals in templates <span class="tag">Built</span></h3>
               <p>
-                A compile step changes each literal to the <code>(array)</code> and
-                <code>(hash)</code> helpers before Ember sees the template. Glint, Prettier and the
-                template linter get the same change. The syntax is not final: it follows upstream
-                when upstream decides.
+                A Vite plugin changes each literal to the <code>(array)</code> and
+                <code>(hash)</code> helpers before Ember sees the template, with the same line
+                numbers and a source map. A codemod writes the helpers back. Glint, Prettier and the
+                template linter do not know the syntax yet, and it follows upstream when upstream
+                decides.
               </p>
               <pre>
 &lt;TagList @tags={{["ember", "ssr"]}} /&gt;
@@ -189,16 +191,17 @@ render({ url, headers, props })
 &lt;TagList @tags={{array "ember" "ssr"}} /&gt;</pre>
             </li>
             <li class="card">
-              <h3>Typed query params <span class="tag">Planned</span></h3>
+              <h3>Typed query params <span class="tag">Built</span></h3>
               <p>
-                A service owns the query params of each route and gives each param a type. The list
-                of quirks to fix is not complete yet.
+                Codecs give each query param a type, and a default stays out of the URL. They work
+                on the public router service of stock Ember. The first list of quirks has seven
+                items, each with a test.
               </p>
             </li>
             <li class="card">
-              <h3>Context providers <span class="tag">Planned</span></h3>
+              <h3>Context providers <span class="tag">Built</span></h3>
               <p>
-                A patched <code>ember-source</code> adds <code>makeContext()</code> from RFC 1200,
+                A patched <code>ember-source</code> adds <code>createContext()</code> from RFC 1200,
                 with the code of ember.js #21450. When that PR merges, Veneer removes the patch.
               </p>
             </li>
@@ -295,21 +298,24 @@ render({ url, headers, props })
           <p class="eyebrow">Status</p>
           <h2 id="status-title">The release steps</h2>
           <p class="lead">
-            Veneer is on the bench. The plan and the knowledge base are ready.
-            <code>@veneer-ts/ssr</code> has the render contract and its request parser. No package
-            is on npm yet.
+            Veneer is on the bench. Each package is built and tested: the renderer and the sidecar,
+            the Ember service, the Rails gem, the Django package, the literals, the query params and
+            the patched <code>ember-source</code>. No package is released yet.
           </p>
           <ol class="steps">
             <li>
-              The SSR spike: a Vite SSR build of a real Ember app, with the time and the memory for
-              each request. If the numbers are bad, the work stops.
+              The SSR spike. Done: stock Ember renders in Node with no FastBoot, at 1.87 ms for each
+              request and a 16 MB heap.
             </li>
             <li>
               The release bot, and <code>@veneer-ts/ember-source</code> with the context patch.
+              Built. The publish step waits for a change to the release kit.
             </li>
-            <li>The Rails gem and the Django package, which call the render sidecar.</li>
-            <li>Template literals, after Glint, Prettier and the linter get the same change.</li>
-            <li>Typed query params, after the list of quirks is complete.</li>
+            <li>The Rails gem and the Django package, which call the render sidecar. Built.</li>
+            <li>
+              Template literals. Built. Glint, Prettier and the linter get the same change next.
+            </li>
+            <li>Typed query params. Built, with a first list of quirks.</li>
           </ol>
           <p>
             <a href="docs/one-pagers/2026-12-05-veneer/index.html">Read the one-pager</a> for the
