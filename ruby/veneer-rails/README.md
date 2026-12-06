@@ -7,6 +7,11 @@ the browser reads the props from the page, so it does not fetch the data again.
 
 > Veneer is not released. Do not use this gem in production yet.
 
+The gem is built on the core gem `veneer-core` (`ruby/veneer-core`). The core gem has the
+client of the sidecar, the state tag, the markup of an island, the forwarded headers and the
+fallback, with no framework dependency. For a Rack app with no Rails (Sinatra, Roda, Hanami), use
+the core gem and `Veneer::Rack`. See `ruby/veneer-core/README.md`.
+
 ## How it works
 
 1. A browser requests a page from Rails, for example `/posts/1`.
@@ -23,15 +28,17 @@ The render contract is in `packages/ssr/src/contract.ts` of the monorepo.
 
 ## Install
 
-The gem is not on RubyGems.org. Add it from the monorepo to the `Gemfile` of your app:
+The gem is not on RubyGems.org. Add it from the monorepo to the `Gemfile` of your app. The glob
+finds the two gemspecs of the monorepo, so Bundler gets the core gem `veneer-core` from the same
+source:
 
 ```ruby
-gem "veneer-rails", git: "https://github.com/joegaudet/veneer.git", glob: "ruby/veneer-rails/*.gemspec"
+gem "veneer-rails", git: "https://github.com/joegaudet/veneer.git", glob: "ruby/*/*.gemspec"
 ```
 
 Then run `bundle install`.
 
-The gem needs Ruby 3.2 or later and Rails 7.1 or later. The client (`Veneer::Client`,
+The gem needs Ruby 3.2 or later and Rails 7.1 or later. The core gem (`Veneer::Client`,
 `Veneer.state_tag` and `Veneer.island_markup`) uses the Ruby standard library only.
 
 Start the render sidecar next to the Rails server. It is the `veneer-sidecar` command of
@@ -62,6 +69,10 @@ end
 | `forward_headers` | `["accept-language"]`                          | The request headers that go to the sidecar. The gem writes each name in lower case. No other header goes.           |
 | `fallback`        | `true`                                         | When the sidecar is not available, render the page for the browser only. When `false`, raise `Veneer::Unavailable`. |
 | `layout`          | `"veneer"`                                     | The layout of `render_veneer`. `"veneer"` is the layout of the gem.                                                 |
+
+`layout` is the setting of this gem. The other settings are the settings of the core gem. Rails
+does not use the settings `assets`, `lang` and `root_id` of the core gem: the layout writes the
+partial `veneer/_assets` (see [The layout](#the-layout)).
 
 ## The controller
 
@@ -152,6 +163,9 @@ the page in the layout with the helpers:
 
 `<%= yield %>` in a layout gives the body HTML and the state tag together.
 
+The layout `veneer` and `Veneer.page_html` of the core gem (the page of `Veneer::Rack`) give the
+same bytes for the same page and the same asset tags, when the page has head HTML.
+
 ## The fallback
 
 When the sidecar is not available, `render_veneer` renders the page for the browser. The layout
@@ -234,7 +248,7 @@ To turn off the fallback, set `config.fallback = false`. `veneer_island` then ra
 
 ## The client
 
-The client works without Rails:
+The client is in the core gem. It works without Rails:
 
 ```ruby
 require "veneer"
@@ -286,11 +300,12 @@ example `RAILS_VERSION="~> 7.1.0" bundle update`.
 root of the monorepo first. `VENEER_NODE` sets the node command. The task fails when it cannot
 start the sidecar.
 
-The expected state tags of the tests come from `stateScript()` in Node. To make them again, run
-`bundle exec rake state_tag_fixtures` and copy the output into `test/support/state_tag_cases.rb`.
-The expected island markup comes from `islandMarkup()` in Node. To make it again, run
-`bundle exec rake island_markup_fixtures` and copy the output into
-`test/support/island_markup_cases.rb`.
+The `Gemfile` gets the core gem from `../veneer-core` (a path source). The tests use the fake
+sidecar and the expected state tags and island markup of the tests of the core gem
+(`ruby/veneer-core/test/support`). The expected state tags come from `stateScript()` in Node, and
+the expected island markup comes from `islandMarkup()` in Node. To make them again, run
+`bundle exec rake state_tag_fixtures` and `bundle exec rake island_markup_fixtures` in
+`ruby/veneer-core`. See `ruby/veneer-core/README.md`.
 
 ## License
 

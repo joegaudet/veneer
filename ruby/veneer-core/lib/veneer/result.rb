@@ -29,6 +29,13 @@ module Veneer
       new(status:, head:, body:, headers: headers.transform_keys(&:downcase), state:)
     end
 
+    # The result of the fallback: the page for the browser when the sidecar is not available.
+    # Status 200, no head HTML, no body HTML and no headers. The state has the URL and the
+    # props, so the Ember app renders the page in the browser from the props.
+    def self.fallback(url:, props:)
+      new(status: 200, head: "", body: "", headers: {}, state: { "url" => url, "props" => props })
+    end
+
     # True when the app redirected: a 3xx status with a location header. The renderer sends 302.
     def redirect?
       (300..399).cover?(status) && !location.nil?

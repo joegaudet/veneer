@@ -26,4 +26,10 @@ module Veneer
       @status = status
     end
   end
+
+  # The sidecar sent a redirect to a location that is not a path on this site (see
+  # Veneer.site_path?), for example "https://evil.example/" or "//evil.example/". Veneer::Rack
+  # raises it and does not send the redirect. (veneer-rails uses the check of Rails:
+  # ActionController::Redirecting::UnsafeRedirectError.)
+  class UnsafeRedirectError < Error; end
 end

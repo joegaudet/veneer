@@ -1,0 +1,10 @@
+# Bundler installs the gems of this folder here: bundle config set --local path vendor/bundle
+/vendor/bundle/
+/.bundle/
+# A gem does not keep a lock file. The tests use the newest versions in the range of the gemspec.
+/Gemfile.lock
+/coverage/
+/pkg/
+/tmp/
+/log/
+*.gem

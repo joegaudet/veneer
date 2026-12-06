@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-require_relative "lib/veneer/version"
+# The version of the core gem: veneer-rails has the same version.
+require_relative "../veneer-core/lib/veneer/version"
 
 Gem::Specification.new do |spec|
   spec.name = "veneer-rails"
@@ -26,7 +27,9 @@ Gem::Specification.new do |spec|
   spec.files = Dir["lib/**/*.rb", "app/views/**/*.erb", "README.md", "LICENSE"]
   spec.require_paths = ["lib"]
 
-  # The client (Veneer::Client, Veneer.state_tag, Veneer.island_markup) uses the Ruby standard
-  # library only. The controller concern, the layout helpers and veneer_island use Action Pack.
+  # The core gem veneer-core (ruby/veneer-core) has the client, the state tag, the island markup
+  # and the fallback. It uses the Ruby standard library only. The controller concern, the layout
+  # helpers and veneer_island use Action Pack.
+  spec.add_dependency "veneer-core", Veneer::VERSION
   spec.add_dependency "actionpack", ">= 7.1"
 end

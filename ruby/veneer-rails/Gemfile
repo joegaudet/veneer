@@ -4,6 +4,10 @@ source "https://rubygems.org"
 
 gemspec
 
+# The core gem veneer-core (Veneer::Client, Veneer.state_tag, Veneer.island_markup, Veneer::Rack)
+# of this monorepo, in ruby/veneer-core. The gemspec needs the same version.
+gem "veneer-core", path: "../veneer-core"
+
 group :development, :test do
   # The tests boot a small Rails app. Railties pins Action Pack to the same version.
   # RAILS_VERSION selects the Rails version, for example RAILS_VERSION="~> 7.1.0".

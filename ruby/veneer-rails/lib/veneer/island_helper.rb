@@ -2,8 +2,7 @@
 
 require "active_support/lazy_load_hooks"
 require "active_support/core_ext/object/json"
-require_relative "../veneer"
-require_relative "rendering"
+require "veneer"
 
 module Veneer
   # The view helper veneer_island. The gem adds it to each view of the app (see the load hook at
@@ -30,17 +29,13 @@ module Veneer
       props = props.as_json
       raise ArgumentError, "veneer_island: props must be a Hash" unless props.is_a?(Hash)
 
-      begin
-        headers = Veneer.forwarded_headers(request)
-        Veneer::Client.new.island(name:, props:, headers:).html_safe
-      rescue Veneer::Unavailable => error
-        raise unless Veneer.config.fallback
-
+      # Veneer.render_island (the core gem) gives the markup of the sidecar, or the markup with an
+      # empty body (the fallback). Both are html_safe.
+      Veneer.render_island(name:, props:, headers: Veneer.forwarded_headers(request)) do |error|
         # logger is the logger of the controller: ActionView::Helpers::ControllerHelper#logger
         # (actionview/lib/action_view/helpers/controller_helper.rb).
         logger&.warn("veneer: the sidecar is not available (#{error.message}). " \
                      "The island #{name} renders in the browser only.")
-        Veneer.island_markup(name, props, "")
       end
     end
   end

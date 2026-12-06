@@ -1,0 +1,103 @@
+# frozen_string_literal: true
+
+require "rake/testtask"
+
+# The unit tests. They need no Node: a small HTTP server in the test process is the sidecar.
+Rake::TestTask.new(:test) do |task|
+  task.libs << "lib" << "test"
+  task.test_files = FileList["test/**/*_test.rb"]
+  task.warning = false
+end
+
+# The end-to-end tests. They start the real render sidecar of @veneer-ts/ssr with Node 24, and
+# send requests to a plain Rack app with Veneer::Rack. Build the packages first (pnpm build in
+# the root of the monorepo). VENEER_NODE sets the node command (the default is "node").
+Rake::TestTask.new(:e2e) do |task|
+  task.libs << "lib" << "test"
+  task.test_files = FileList["test/e2e/**/*_e2e.rb"]
+  task.warning = false
+end
+
+task default: :test
+
+# Runs a module script in Node 24 with the built @veneer-ts/ssr. The script gets the URL of
+# packages/ssr/dist/index.js as INDEX and the input as JSON on stdin. Returns the parsed JSON of
+# its stdout. This needs the built packages (pnpm build in the root of the monorepo).
+def veneer_node(script, input)
+  require "json"
+  require "uri"
+
+  root = ENV.fetch("VENEER_ROOT") { File.expand_path("../..", __dir__) }
+  index = File.join(root, "packages/ssr/dist/index.js")
+  abort "#{index} is not there. Run pnpm build in #{root}." unless File.exist?(index)
+
+  source = "const INDEX = #{JSON.generate(URI::File.build(path: index).to_s)}\n#{script}"
+  node_command = [ENV.fetch("VENEER_NODE", "node"), "--input-type=module", "-e", source]
+  output = IO.popen(node_command, "r+", external_encoding: Encoding::UTF_8) do |node|
+    node.write(JSON.generate(input))
+    node.close_write
+    node.read
+  end
+  abort "node failed" unless $?.success?
+  JSON.parse(output)
+end
+
+# Prints the tag that stateScript() of @veneer-ts/ssr makes for the state of each case in
+# test/support/state_tag_cases.rb. Copy the tags into that file. This needs Node 24 and the
+# built packages (pnpm build in the root of the monorepo).
+desc "Print the expected state tags of the tests, from stateScript() in Node"
+task :state_tag_fixtures do
+  require_relative "test/support/state_tag_cases"
+
+  script = <<~JS
+    import { readFileSync } from 'node:fs'
+    const { stateScript } = await import(INDEX)
+    const states = JSON.parse(readFileSync(0, 'utf8'))
+    process.stdout.write(JSON.stringify(states.map(state => stateScript(state))))
+  JS
+  states = StateTagCases::ALL.values.map { |entry| entry.fetch(:state) }
+  StateTagCases::ALL.keys.zip(veneer_node(script, states)).each do |name, tag|
+    puts "#{name}:", "  tag: #{tag.inspect}"
+  end
+end
+
+# Prints the markup that islandMarkup() of @veneer-ts/ssr makes for each case in
+# test/support/island_markup_cases.rb. Copy the markup into that file. This needs Node 24 and
+# the built packages (pnpm build in the root of the monorepo).
+desc "Print the expected island markup of the tests, from islandMarkup() in Node"
+task :island_markup_fixtures do
+  require_relative "test/support/island_markup_cases"
+
+  script = <<~JS
+    import { readFileSync } from 'node:fs'
+    const { islandMarkup } = await import(INDEX)
+    const islands = JSON.parse(readFileSync(0, 'utf8'))
+    process.stdout.write(JSON.stringify(islands.map(island => islandMarkup(island))))
+  JS
+  islands = IslandMarkupCases::ALL.values.map { |entry| entry.slice(:name, :props, :body) }
+  IslandMarkupCases::ALL.keys.zip(veneer_node(script, islands)).each do |name, markup|
+    puts "#{name}:", "  markup: #{markup.inspect}"
+  end
+end
+
+# Prints the document that pageHtml() of @veneer-ts/ssr makes for each case in
+# test/support/page_html_cases.rb. Copy the documents into that file. This needs Node 24 and the
+# built packages (pnpm build in the root of the monorepo).
+desc "Print the expected documents of the tests, from pageHtml() in Node"
+task :page_html_fixtures do
+  require_relative "test/support/page_html_cases"
+
+  script = <<~JS
+    import { readFileSync } from 'node:fs'
+    const { pageHtml } = await import(INDEX)
+    const cases = JSON.parse(readFileSync(0, 'utf8'))
+    process.stdout.write(JSON.stringify(cases.map(({ page, options }) => pageHtml(page, options))))
+  JS
+  cases = PageHtmlCases::ALL.values.map do |entry|
+    options = entry.fetch(:options).transform_keys { |key| key == :root_id ? :rootId : key }
+    { page: entry.fetch(:page), options: }
+  end
+  PageHtmlCases::ALL.keys.zip(veneer_node(script, cases)).each do |name, html|
+    puts "#{name}:", "  html: #{html.inspect}"
+  end
+end

@@ -3,7 +3,8 @@
 require "action_controller"
 require "active_support/concern"
 require "active_support/core_ext/object/json"
-require_relative "../veneer"
+require "veneer"
+require_relative "layout"
 require_relative "helper"
 
 module Veneer
@@ -12,18 +13,6 @@ module Veneer
 
   # The page that the layout helpers write: the head HTML, the body HTML and the state.
   Page = Data.define(:head, :body, :state)
-
-  # The headers of the request that go to the sidecar: the headers of
-  # Veneer.config.forward_headers that the request has, with names in lower case. No request
-  # (nil) gives no headers.
-  def self.forwarded_headers(request)
-    return {} if request.nil?
-
-    config.forward_headers.each_with_object({}) do |name, headers|
-      value = request.headers[name]
-      headers[name] = value unless value.nil?
-    end
-  end
 
   # A controller concern. It renders a page of the Ember app through the render sidecar.
   #
@@ -64,16 +53,11 @@ module Veneer
       props = props.as_json
       raise ArgumentError, "render_veneer: props must be a Hash" unless props.is_a?(Hash)
 
-      url = request.fullpath
-      begin
-        result = Veneer::Client.new.render(url:, headers: Veneer.forwarded_headers(request), props:)
-      rescue Veneer::Unavailable => error
-        raise unless Veneer.config.fallback
-
+      # Veneer.render_page (the core gem) gives the result of the sidecar, or the result of the
+      # fallback (Veneer::Result.fallback: status 200, an empty body and the props).
+      result = Veneer.render_page(url: request.fullpath, headers: Veneer.forwarded_headers(request), props:) do |error|
         logger&.warn("veneer: the sidecar is not available (#{error.message}). " \
                      "The page renders in the browser only.")
-        page = Page.new(head: "", body: "", state: { "url" => url, "props" => props })
-        return veneer_render_page(page, status: status || 200, layout:)
       end
 
       result.headers.each { |name, value| response.headers[name] = value unless name == "location" }
