@@ -49,6 +49,11 @@ test('the explainer shows the code and the explanation of each step', async () =
     await step(page, n)
     const panel = page.locator(`.demo-explain[data-step="${n}"]`)
     assert.ok(await panel.isVisible(), `step ${n} shows its explanation`)
+    for (const other of [1, 2, 3, 4].filter(m => m !== n))
+      assert.ok(
+        await page.locator(`.demo-explain[data-step="${other}"]`).isHidden(),
+        `step ${n} hides the explanation of step ${other}`,
+      )
     assert.ok((await panel.locator('pre code').count()) >= 1, `step ${n} shows code`)
   }
   await page.close()

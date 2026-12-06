@@ -2,13 +2,10 @@
 // Step 3 boots the island, so the template string is live.
 import { bootIslands } from '@veneer-ts/ember'
 import { frame } from '../frame.mjs'
+import { DEMO } from './config.mjs'
 import { SyntaxDemo } from './demo.mjs'
 
-const demo = { demo: 'template-syntax', steps: 4, path: n => `/syntax/${n}` }
-
-export function framed() {
-  frame(demo)
-}
+const demo = DEMO
 
 export function islands() {
   bootIslands({ islands: { SyntaxDemo } })

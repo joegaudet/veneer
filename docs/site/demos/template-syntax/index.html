@@ -72,16 +72,26 @@
           </ol>
 
           <div class="demo-stage">
-            <div class="demo-window">
-              <p class="demo-status" role="status">Starting the demo server…</p>
-              <iframe
-                class="demo-frame"
-                title="The live demo"
-                data-demo="template-syntax"
-                data-steps="4"
-                data-path="/syntax/"
-                data-demo-origin="https://veneer-demos.vercel.app"
-              ></iframe>
+            <div class="demo-live">
+              <div class="demo-window">
+                <p class="demo-status" role="status">Starting the demo server…</p>
+                <iframe
+                  class="demo-frame"
+                  title="The live demo"
+                  data-demo="template-syntax"
+                  data-steps="4"
+                  data-path="/syntax/"
+                  data-demo-origin="https://veneer-demos.vercel.app"
+                ></iframe>
+              </div>
+              <section class="demo-log" aria-labelledby="demo-log-title">
+                <h2 id="demo-log-title">Requests</h2>
+                <p class="demo-log-note">
+                  Each request of the step: from the browser to the Hono host, and from the host to
+                  the render sidecar. Open a request to see its body and the answer.
+                </p>
+                <ol class="demo-log-list" aria-live="polite"></ol>
+              </section>
             </div>
 
             <div class="demo-explain" data-step="1">

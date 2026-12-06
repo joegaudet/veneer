@@ -2,14 +2,11 @@
 // frame script: no Ember. Step 3 boots the islands. Step 4 boots the app on the server DOM.
 import { bootIslands, readState, visitWithRehydration } from '@veneer-ts/ember'
 import { frame } from '../frame.mjs'
+import { DEMO } from './config.mjs'
 import { createApp } from './app.mjs'
 import { PostLikes } from './islands.mjs'
 
-const demo = { demo: 'ssr-islands', steps: 4, path: n => `/ssr/${n}` }
-
-export function framed() {
-  frame(demo)
-}
+const demo = DEMO
 
 export function islands() {
   bootIslands({ islands: { PostLikes } })

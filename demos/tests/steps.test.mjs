@@ -32,7 +32,32 @@ test('a step message for another demo, or out of range, is dropped', () => {
 test('a state message goes through, and only from the origin of the demo', () => {
   const demo = { ...options, origin: 'https://veneer.joegaudet.com' }
   const message = stateMessage('ssr-islands', 2)
-  assert.deepEqual(readState(event(message, demo.origin), demo), { step: 2 })
+  assert.deepEqual(readState(event(message, demo.origin), demo), { step: 2, log: [] })
   assert.equal(readState(event(message, options.origin), demo), null)
   assert.equal(readState(event(stepMessage('ssr-islands', 2), demo.origin), demo), null)
+})
+
+test('a state message carries the request log of the step, and only entries of the right shape', () => {
+  const demo = { ...options, origin: 'https://veneer.joegaudet.com' }
+  const entry = {
+    from: 'host',
+    to: 'sidecar',
+    method: 'POST',
+    path: '/api/render',
+    status: 200,
+    ms: 12.5,
+    request: '{"url":"/ssr/2"}',
+    response: '{"status":200}',
+  }
+  const message = stateMessage('ssr-islands', 2, [entry, { from: 'evil', to: 'host' }, 'nope'])
+  assert.deepEqual(readState(event(message, demo.origin), demo), { step: 2, log: [entry] })
+  assert.deepEqual(readState(event(stateMessage('ssr-islands', 2), demo.origin), demo), {
+    step: 2,
+    log: [],
+  })
+  const many = Array.from({ length: 50 }, () => entry)
+  assert.equal(
+    readState(event(stateMessage('ssr-islands', 2, many), demo.origin), demo).log.length,
+    20,
+  )
 })

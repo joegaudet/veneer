@@ -44,26 +44,29 @@ const emberSource = () => ({
   },
 })
 
-/** The browser bundles of one demo, one file for each entry. */
+/**
+ * The browser bundles of one demo: one file for each entry, with no shared chunk. So each step
+ * page loads one script, and the request log of a step shows only what that step needs.
+ */
 async function browser(demo, entries) {
-  await vite.build({
-    configFile: false,
-    logLevel: 'warn',
-    root: here,
-    plugins: [emberSource()],
-    build: {
-      outDir: join(out, 'static', demo.path, 'assets'),
-      emptyOutDir: true,
-      minify: true,
-      lib: {
-        entry: Object.fromEntries(
-          entries.map(name => [name, join(here, demo.dir, `entry-${name}.mjs`)]),
-        ),
-        formats: ['es'],
-        fileName: (_format, name) => `${name}.js`,
+  const outDir = join(out, 'static', demo.path, 'assets')
+  for (const name of entries)
+    await vite.build({
+      configFile: false,
+      logLevel: 'warn',
+      root: here,
+      plugins: [emberSource()],
+      build: {
+        outDir,
+        emptyOutDir: false,
+        minify: true,
+        lib: {
+          entry: join(here, demo.dir, `entry-${name}.mjs`),
+          formats: ['es'],
+          fileName: () => `${name}.js`,
+        },
       },
-    },
-  })
+    })
 }
 
 /** One Node function: one ESM file with each dependency in it, and its .vc-config.json. */
@@ -81,7 +84,7 @@ async function func(name, entry) {
       emptyOutDir: true,
       minify: false,
       rollupOptions: {
-        output: { format: 'es', entryFileNames: 'index.mjs', inlineDynamicImports: true },
+        output: { format: 'es', entryFileNames: 'index.mjs', codeSplitting: false },
       },
     },
   })
