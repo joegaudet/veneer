@@ -562,6 +562,11 @@ pre {
   margin-top: auto;
 }
 
+/* A card with two files (a component and the view that renders it) shows two blocks. */
+.card pre + pre {
+  margin-top: 0.5rem;
+}
+
 .tag {
   display: inline-block;
   margin-left: 0.4rem;
