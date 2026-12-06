@@ -848,7 +848,8 @@ body .site-nav :focus-visible {
 }
 
 /* The section about the patched ember-source. */
-#ember-source h3 {
+/* The sub-headings of the section, not the headings in the step cards. */
+#ember-source .container > h3 {
   margin: 2rem 0 0.75rem;
 }
 
