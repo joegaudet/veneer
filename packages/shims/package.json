@@ -12,6 +12,7 @@
   "homepage": "https://joegaudet.com/veneer/",
   "bugs": "https://github.com/joegaudet/veneer/issues",
   "keywords": [
+    "ember-addon",
     "ember",
     "glimmer",
     "shims"
@@ -23,9 +24,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./addon-main.cjs": "./addon-main.cjs",
     "./package.json": "./package.json"
   },
   "files": [
+    "addon-main.cjs",
     "dist",
     "README.md",
     "LICENSE"
@@ -35,6 +38,9 @@
     "build": "tsc --build --force && tsup",
     "prepack": "node ../../scripts/legal-files.mjs . && tsup"
   },
+  "dependencies": {
+    "@embroider/addon-shim": "^1.11.0"
+  },
   "peerDependencies": {
     "ember-source": ">=7.4.0 <7.7.0"
   },
@@ -42,6 +48,11 @@
     "ember-source": "7.4.2",
     "simple-dom": "1.4.0",
     "tsup": "^8.5.1"
+  },
+  "ember-addon": {
+    "version": 2,
+    "type": "addon",
+    "main": "addon-main.cjs"
   },
   "publishConfig": {
     "access": "public"
