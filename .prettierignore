@@ -28,5 +28,7 @@ php/**/vendor/
 packages/codemod/tests/fixtures/
 # A Django template is written byte for byte: the same bytes as pageHtml of @veneer-ts/ssr.
 python/veneer-django/src/veneer_django/templates/
+# The tooling spike: prototypes with stock-tool probes that Prettier cannot read (spikes/tooling/REPORT.md).
+spikes/
 # The benchmark results: bench/run.mjs writes them.
 bench/results/

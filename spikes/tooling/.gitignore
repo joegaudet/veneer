@@ -1,0 +1,12 @@
+# Made by setup.sh and by the tests.
+/upstream
+/dl
+glint/probe/
+*.log
+*.out
+# Made by `tree-sitter generate`.
+editors/tree-sitter-veneer/src/parser.c
+editors/tree-sitter-veneer/src/grammar.json
+editors/tree-sitter-veneer/src/node-types.json
+editors/tree-sitter-veneer/src/tree_sitter/
+node_modules

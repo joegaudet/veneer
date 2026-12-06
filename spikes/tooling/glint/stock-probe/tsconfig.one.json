@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.json","include":["src/f8-text-dollar.gts","src/parts.gts"]}

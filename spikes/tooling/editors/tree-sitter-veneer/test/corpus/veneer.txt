@@ -1,0 +1,120 @@
+================================================================================
+Veneer: JS array literal
+================================================================================
+<TagList @tags={{["a", this.missing]}} />
+--------------------------------------------------------------------------------
+
+(template
+  (element_node
+    (element_node_void
+      (tag_name)
+      (attribute_node
+        (attribute_name)
+        (mustache_statement
+          (array_literal
+            (string_literal)
+            (path_expression
+              (identifier)
+              (identifier))))))))
+
+================================================================================
+Veneer: JS object literal
+================================================================================
+<Sorter @sort={{ {key: "date", "dir": "desc"} }} />
+--------------------------------------------------------------------------------
+
+(template
+  (element_node
+    (element_node_void
+      (tag_name)
+      (attribute_node
+        (attribute_name)
+        (mustache_statement
+          (object_literal
+            (pair
+              key: (property_identifier)
+              value: (string_literal))
+            (pair
+              key: (string_literal)
+              value: (string_literal))))))))
+
+================================================================================
+Veneer: nested literals
+================================================================================
+{{[{name: "Ann", tags: ["x"]}]}}
+--------------------------------------------------------------------------------
+
+(template
+  (mustache_statement
+    (array_literal
+      (object_literal
+        (pair
+          key: (property_identifier)
+          value: (string_literal))
+        (pair
+          key: (property_identifier)
+          value: (array_literal
+            (string_literal)))))))
+
+================================================================================
+Veneer: template string
+================================================================================
+{{`${@count} new`}}
+--------------------------------------------------------------------------------
+
+(template
+  (mustache_statement
+    (template_literal
+      (template_substitution
+        (identifier))
+      (template_chars))))
+
+================================================================================
+Veneer: upstream array and hash forms
+================================================================================
+{{if @count (hello=[a b]) (hello="x")}}
+--------------------------------------------------------------------------------
+
+(template
+  (mustache_statement
+    (helper_invocation
+      helper: (identifier)
+      argument: (identifier)
+      argument: (hash_literal
+        (hash_pair
+          key: (identifier)
+          value: (array_literal
+            (identifier)
+            (identifier))))
+      argument: (hash_literal
+        (hash_pair
+          key: (identifier)
+          value: (string_literal))))))
+
+================================================================================
+Veneer: bare hash mustache
+================================================================================
+{{hello="Hello" name=@name}}
+--------------------------------------------------------------------------------
+
+(template
+  (mustache_statement
+    (hash_literal
+      (hash_pair
+        key: (identifier)
+        value: (string_literal))
+      (hash_pair
+        key: (identifier)
+        value: (identifier)))))
+
+================================================================================
+Veneer: private name
+================================================================================
+{{this.#target}}
+--------------------------------------------------------------------------------
+
+(template
+  (mustache_statement
+    (path_expression
+      (identifier)
+      (identifier))))

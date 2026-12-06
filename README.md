@@ -120,6 +120,11 @@ See [bench/README.md](bench/README.md) for the fairness rules and the limits, an
 Veneer is not released. The packages are built and tested, and no version is on npm, RubyGems,
 PyPI or Packagist yet.
 
+Stock Glint, Prettier, ESLint, ember-template-lint and the editor grammars do not read the Veneer
+template syntax yet. Each one fails, or gives a wrong result. For example, stock Prettier writes
+`this.#x` as `this.[#x]`. A prototype hook for each tool passes its test. See
+[spikes/tooling/REPORT.md](spikes/tooling/REPORT.md).
+
 - The one-pager: [docs/one-pagers/2026-12-05-veneer/index.html](docs/one-pagers/2026-12-05-veneer/index.html)
 - The knowledge base: [docs/index.html](docs/index.html)
 

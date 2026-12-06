@@ -1,0 +1,12 @@
+<TagList @tags={{["a",   "b"]}} />
+<Sorter @sort={{ {key:"date",dir:"desc"} }} />
+<Badge @label={{`${@count} new`}} />
+<People @people={{["Tom"   "Katie" @person]}} />
+<Greet @greeting={{hello="Hello"  target="world"}} />
+{{greet (greeting="Good night"   target="sky")}}
+{{my-helper [`#${@id}`] label=`${(t "greeting")}, ${@name}`}}
+{{#each [{ name: "a" }, { name: "b" }] as |item|}}{{item.name}}{{/each}}
+{{greet [(greeting="Good night" target="sky") (greeting="Good night" target="air") (greeting="Good morning" target="sea")]}}
+<List @items={{["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india"]}} />
+<p>{{this.[foo bar]}} {{`plain`}}</p>
+{{#let {title: @post.title, subtitle: @post.subtitle, count: 1, author: @post.author.name} as |post|}}{{post.title}}{{/let}}

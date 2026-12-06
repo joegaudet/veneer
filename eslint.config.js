@@ -18,6 +18,8 @@ export default tseslint.config(
       'python/**/.venv/**',
       'ruby/**/vendor/**',
       'php/**/vendor/**',
+      // The tooling spike: prototypes, not product code (spikes/tooling/REPORT.md).
+      'spikes/**',
     ],
   },
   js.configs.recommended,

@@ -1,0 +1,32 @@
+{
+  "$comment": "Veneer: start a mustache that the stock vsc-ember-syntax grammar does not start (array, template string, (k=v), k=v). Inject into text.html.ember-handlebars, source.gts, source.gjs.",
+  "scopeName": "source.veneer.mustache",
+  "injectionSelector": "L:text.html.ember-handlebars -entity.expression.ember-handlebars -comment, L:meta.js.embeddedTemplateWithoutArgs -entity.expression.ember-handlebars -comment, L:meta.js.embeddedTemplateWithArgs -entity.expression.ember-handlebars -comment",
+  "patterns": [
+    {
+      "include": "#veneer-mustache"
+    }
+  ],
+  "repository": {
+    "veneer-mustache": {
+      "name": "entity.expression.ember-handlebars meta.expression.veneer",
+      "begin": "(\\{\\{~?)(?=\\s*(?:\\[|`|\\(\\s*[A-Za-z_][\\w-]*\\s*=(?!=)|[A-Za-z_][\\w-]*\\s*=(?!=))|\\s+\\{)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.operator"
+        }
+      },
+      "end": "(~?\\}\\})|(?=<|/?>)",
+      "endCaptures": {
+        "1": {
+          "name": "keyword.operator"
+        }
+      },
+      "patterns": [
+        {
+          "include": "source.veneer.literal#expression"
+        }
+      ]
+    }
+  }
+}
