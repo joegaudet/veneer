@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Live demos with step-through explainers</title>
+<!-- skillsaw:style --><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHJlY3Qgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzg1NGQwZSIvPjwvc3ZnPg=="><style>
+:root{--accent:#854d0e;--font-sans:-apple-system, "Segoe UI", system-ui, sans-serif;--font-serif:"Iowan Old Style", Georgia, serif;--font-mono:ui-monospace, "SF Mono", Menlo, monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--accent:#fde047}}
+:root[data-theme="dark"]{--accent:#fde047}
+/* skillsaw base styles. `skillsaw <kind> build` inlines this file into each artifact, after the
+   livery variables (--accent and the three font stacks). Each tint comes from --accent, so one
+   colour themes the page. Layout: a paper canvas, one document sheet, a sticky contents rail. */
+:root{
+  --paper:#f4f3f0;--surface:#ffffff;--surface-2:#faf9f7;--line:#eceae6;--line-strong:#dcdad5;
+  --muted:#5b5b5b;--text:#2e2e2e;--ink:#181818;
+  --accent-soft:color-mix(in oklab,var(--accent) 12%,var(--surface));
+  --accent-line:color-mix(in oklab,var(--accent) 38%,var(--surface));
+  --accent-strong:color-mix(in oklab,var(--accent) 86%,var(--ink));
+  --accent-ink:color-mix(in oklab,var(--accent) 62%,var(--ink));
+  --ok-bg:#e6f4ec;--ok:#157347;--warn-bg:#fbf1dd;--warn:#a05a12;--bad-bg:#fbeae8;--bad:#b42318;--info-bg:#e6eefb;--info:#1f5bb8;
+  --shadow-subtle:0 1px 0 rgba(24,24,24,.04),0 1px 2px rgba(24,24,24,.06);
+  --shadow-pop:0 1px 0 rgba(24,24,24,.06),0 12px 32px rgba(24,24,24,.12);
+  --focus-ring:0 0 0 2px var(--surface),0 0 0 4px var(--accent);
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;--space-10:40px;--space-12:48px;
+  --radius-sm:4px;--radius-md:8px;--radius-pill:9999px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#141416;--surface:#1f1f23;--surface-2:#18181b;--line:#2a2a2f;--line-strong:#3a3a42;
+  --muted:#a0a0a6;--text:#d4d4d8;--ink:#ededee;
+  --ok-bg:#16301f;--ok:#6fcf97;--warn-bg:#33240f;--warn:#e8a65e;--bad-bg:#3a1a18;--bad:#f28b82;--info-bg:#1c2a42;--info:#8db4f5;
+  --shadow-subtle:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 1px 0 rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#141416;--surface:#1f1f23;--surface-2:#18181b;--line:#2a2a2f;--line-strong:#3a3a42;
+  --muted:#a0a0a6;--text:#d4d4d8;--ink:#ededee;
+  --ok-bg:#16301f;--ok:#6fcf97;--warn-bg:#33240f;--warn:#e8a65e;--bad-bg:#3a1a18;--bad:#f28b82;--info-bg:#1c2a42;--info:#8db4f5;
+  --shadow-subtle:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 1px 0 rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--text);font:400 16px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased}
+
+.shell{max-width:1180px;margin:0 auto;padding-block:var(--space-10);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--space-8);align-items:start}
+.shell.single{grid-template-columns:minmax(0,1fr)}
+.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--space-6));display:flex;flex-direction:column;gap:var(--space-1);max-height:calc(100vh - var(--space-12));overflow-y:auto}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr);padding-block:var(--space-4)}.toc{display:none}}
+.toc .overline{margin-bottom:var(--space-2)}
+.toc a{font-size:14px;color:var(--text);text-decoration:none;padding:6px var(--space-3);border-radius:var(--radius-sm)}
+.toc a:hover{background:var(--accent-soft);color:var(--accent-strong)}
+.toc a.sub{padding-left:var(--space-6);font-size:13px}
+.toc a.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.toc a:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-subtle);padding:var(--space-12) var(--space-12) var(--space-10);min-width:0}
+@media (max-width:640px){.sheet{padding:var(--space-6) var(--space-4)}}
+.sheet section>*{max-width:740px}
+.sheet section>.wide,.sheet section>figure,.sheet section>.table-wrap,.sheet section>.grid,.sheet section>.tabs,.sheet section>.tab-panel{max-width:none}
+
+/* brand bar: the livery logo and the light / dark toggle */
+.brand{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin-bottom:var(--space-8);padding-bottom:var(--space-4);border-bottom:1px solid var(--line)}
+.brand-logo{display:inline-flex;align-items:center;gap:var(--space-3);color:var(--ink);min-width:0}
+.brand-mark{display:inline-flex}
+.brand-mark svg,.brand-mark img{height:28px;width:auto;display:block}
+.brand-name{font-weight:700;font-size:16px;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.theme-toggle{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-pill);padding:7px 12px;cursor:pointer;white-space:nowrap}
+.theme-toggle:hover{border-color:var(--accent-line);color:var(--accent-strong)}
+
+.overline{font:500 12px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:32px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--ink);margin:var(--space-2) 0 var(--space-3);text-wrap:balance}
+h2{font-size:24px;line-height:1.3;font-weight:600;color:var(--ink);margin:var(--space-12) 0 var(--space-3);padding-top:var(--space-8);border-top:1px solid var(--line);text-wrap:balance;scroll-margin-top:var(--space-6)}
+h3{font-size:19px;line-height:1.4;font-weight:600;color:var(--ink);margin:var(--space-8) 0 var(--space-2);text-wrap:balance;scroll-margin-top:var(--space-6)}
+h4{font-size:15px;line-height:1.4;font-weight:600;color:var(--ink);margin:var(--space-6) 0 var(--space-2)}
+p,li{margin:0 0 var(--space-4)}
+li{margin-bottom:var(--space-2)}
+strong{color:var(--ink);font-weight:600}
+a{color:var(--accent-strong)}
+a:hover{color:var(--accent-ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:none;box-shadow:var(--focus-ring);border-radius:var(--radius-sm)}
+code{font:400 .86em/1.4 var(--font-mono);background:var(--line);color:var(--ink);padding:1px 5px;border-radius:var(--radius-sm);overflow-wrap:anywhere}
+pre{font:400 13px/1.5 var(--font-mono);background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);overflow-x:auto}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.lead{font-size:18px;color:var(--text)}
+.foot{margin-top:var(--space-12);padding-top:var(--space-4);border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+
+/* header metadata */
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--space-3) var(--space-6);margin:var(--space-6) 0 0;padding:var(--space-4) 0 0;border-top:1px solid var(--line)}
+.meta div{min-width:0}
+.meta dt{font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.meta dd{margin:2px 0 0;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.meta dd a{display:inline-block;margin-right:var(--space-2)}
+
+/* status tags: put data-status on the tag's parent */
+.tag{display:inline-block;font-size:12px;line-height:1.5;padding:1px 10px;border-radius:24px;white-space:nowrap;font-weight:600;background:var(--line);color:var(--text)}
+[data-status="in-review"] .tag,[data-status="proposed"] .tag,[data-status="open"] .tag{background:var(--info-bg);color:var(--info)}
+[data-status="approved"] .tag{background:var(--accent-soft);color:var(--accent-ink)}
+[data-status="building"] .tag,[data-status="warn"] .tag,[data-status="closed"] .tag{background:var(--warn-bg);color:var(--warn)}
+[data-status="shipped"] .tag,[data-status="accepted"] .tag,[data-status="applied"] .tag,[data-status="pass"] .tag,[data-status="up"] .tag{background:var(--ok-bg);color:var(--ok)}
+[data-status="superseded"] .tag,[data-status="fail"] .tag,[data-status="down"] .tag{background:var(--bad-bg);color:var(--bad)}
+
+/* callouts and state markers */
+.state{display:inline-block;font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border-radius:var(--radius-sm);vertical-align:2px;margin-right:var(--space-2)}
+.state.current{background:var(--line);color:var(--muted)}
+.state.proposed{background:var(--accent-soft);color:var(--accent-strong)}
+.callout{border:1px solid var(--line-strong);border-left:4px solid var(--accent);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);margin:var(--space-4) 0;background:var(--surface-2)}
+.callout.warn{border-left-color:var(--warn)}
+.callout.bad{border-left-color:var(--bad)}
+.callout.ok{border-left-color:var(--ok)}
+.callout>:last-child{margin-bottom:0}
+
+/* tables */
+.table-wrap{overflow-x:auto;border:1px solid var(--line-strong);border-radius:var(--radius-md);margin:var(--space-4) 0 var(--space-6)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:var(--surface-2);color:var(--muted);font-weight:600;text-align:left;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line-strong);white-space:nowrap}
+td{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line);vertical-align:top;color:var(--text)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* The interview record on a phone: each row is a small card, with the question, then the answer,
+   then the source. Three columns do not fit in 390 px. */
+@media (max-width:640px){
+  table.interview,table.interview tbody,table.interview tr,table.interview td{display:block}
+  table.interview thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table.interview tr{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line)}
+  table.interview tr:last-child{border-bottom:0}
+  table.interview td{padding:0;border:0;overflow-wrap:anywhere}
+  table.interview td:first-child{font-weight:600;color:var(--ink);margin-bottom:var(--space-1)}
+  table.interview td:nth-child(3){margin-top:var(--space-2);font-size:13px;color:var(--muted)}
+  table.interview td:nth-child(3)::before{content:"Source: ";font-weight:600}
+}
+
+/* cards and grids */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--space-3);margin:var(--space-4) 0 var(--space-6)}
+.card{border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-4);background:var(--surface);min-width:0;scroll-margin-top:var(--space-6)}
+.card>:last-child{margin-bottom:0}
+.card h3,.card h4{margin-top:0}
+.card:target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.id{font:600 12px/1.5 var(--font-mono);background:var(--accent-soft);color:var(--accent-ink);padding:2px 8px;border-radius:var(--radius-sm);margin-right:var(--space-2);vertical-align:1px;white-space:nowrap}
+
+/* tabs: .tabs > button[data-tab="x"], then .tab-panel[data-tab="x"] */
+.tabs{display:flex;flex-wrap:wrap;gap:var(--space-1);border-bottom:1px solid var(--line-strong);margin:var(--space-6) 0 var(--space-4)}
+.tabs button{font:500 14px/1 var(--font-sans);color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;margin-bottom:-1px;cursor:pointer}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--accent-ink);border-bottom-color:var(--accent);font-weight:600}
+
+/* form controls for filters */
+.filter,select.filter{font:400 14px/1.4 var(--font-sans);color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:8px 12px;max-width:100%}
+
+figure{margin:var(--space-6) 0}
+figcaption{font-size:13px;color:var(--muted);margin-top:var(--space-2)}
+img{max-width:100%;height:auto}
+.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+@media print{.toc,.theme-toggle,.tabs{display:none}.shell{display:block;padding:0}.sheet{border:0;box-shadow:none;padding:0}body{background:#fff}}
+
+/* Feature one-pager. Colour comes from the base variables only, so the livery themes the page. */
+.todo{border:1px dashed var(--warn);background:var(--warn-bg);color:var(--warn);border-radius:var(--radius-md);padding:var(--space-2) var(--space-3);font-size:14px}
+
+/* concept tiles: .grid.concepts > .card, each with a span.id number */
+.concepts{counter-reset:concept}
+.concepts .card h3{font-size:16px;margin-bottom:var(--space-1)}
+.concepts .card p{font-size:14px;margin:0}
+.concepts .card .id{display:inline-block;margin-bottom:var(--space-2)}
+
+/* UI examples: one tab for each slice, an embedded mock-up page, then the under-the-hood part */
+.tabs .id{margin-right:var(--space-2)}
+.tabs .pr{font-size:12px;font-weight:600;color:var(--muted);margin-left:var(--space-2)}
+.viewer{border:1px solid var(--line-strong);border-radius:var(--radius-md);overflow:hidden;background:var(--surface-2)}
+.viewer-bar{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);justify-content:space-between;align-items:baseline;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line-strong);font-size:14px}
+.viewer-say{margin:0;flex:1 1 320px;color:var(--text)}
+.viewer-bar a{white-space:nowrap;font-weight:600}
+.viewer iframe{display:block;width:100%;height:640px;border:0;background:var(--paper)}
+.hood{margin-top:var(--space-8)}
+.hood>.overline{display:block;color:var(--accent-ink)}
+.hood h3{margin-top:var(--space-1)}
+.hood h4{margin-top:var(--space-6)}
+
+/* models: .models > .entity, with li.new and li.changed for the fields that the feature adds or changes */
+.models{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-4) 0 var(--space-6)}
+.entity{flex:1 1 200px;max-width:320px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface);min-width:0}
+.entity h4{margin:0;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--line-strong);display:flex;justify-content:space-between;align-items:center;gap:var(--space-2)}
+.entity.new{border-color:var(--accent-line)}
+.entity.new h4{background:var(--accent-soft);color:var(--accent-ink);border-radius:var(--radius-md) var(--radius-md) 0 0}
+.entity ul{list-style:none;margin:0;padding:var(--space-2) var(--space-3);font:400 13px/1.7 var(--font-mono);color:var(--muted)}
+.entity li{margin:0;overflow-wrap:anywhere}
+.entity li.new,.entity li.changed{color:var(--ink)}
+.entity li.new::before{content:"+ ";color:var(--ok);font-weight:600}
+.entity li.changed::before{content:"~ ";color:var(--warn);font-weight:600}
+.entity small{font-family:var(--font-sans);color:var(--muted)}
+
+/* how it works: ol.flow > li, each with a span.where (the place in the system) and a div (b + text) */
+.flow{list-style:none;margin:var(--space-4) 0 var(--space-6);padding:0;counter-reset:flow}
+.flow>li{display:grid;grid-template-columns:28px 200px minmax(0,1fr);gap:var(--space-3);padding:var(--space-3) 0;margin:0;border-top:1px solid var(--line);counter-increment:flow;align-items:start}
+.flow>li::before{content:counter(flow);font:600 13px/1.9 var(--font-mono);color:var(--accent-ink)}
+.flow .where{font:400 12.5px/1.5 var(--font-mono);color:var(--accent-ink);background:var(--accent-soft);border-radius:var(--radius-sm);padding:3px 8px;overflow-wrap:anywhere}
+.flow b{display:block;color:var(--ink);font-weight:600}
+.flow div{font-size:15px}
+@media (max-width:640px){.flow>li{grid-template-columns:28px minmax(0,1fr)}.flow>li>div{grid-column:2}}
+
+/* release logistics: ol.steps > li, each with an h3 and a dl.parts */
+.steps{list-style:none;margin:var(--space-4) 0;padding:0;counter-reset:step}
+.steps>li{position:relative;border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-4) var(--space-4) var(--space-4) 60px;margin:0 0 var(--space-3);counter-increment:step;background:var(--surface)}
+.steps>li::before{content:counter(step);position:absolute;left:var(--space-4);top:var(--space-4);width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink);font:600 13px/28px var(--font-mono);text-align:center}
+.steps h3{margin:0 0 var(--space-2);font-size:17px}
+.steps h3 .tag{margin-left:var(--space-2);vertical-align:2px}
+.parts{display:grid;grid-template-columns:110px minmax(0,1fr);gap:var(--space-1) var(--space-4);margin:0;font-size:15px}
+.parts dt{font:500 11px/2 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.parts dd{margin:0}
+@media (max-width:640px){.steps>li{padding-left:var(--space-4);padding-top:52px}.parts{grid-template-columns:minmax(0,1fr)}}
+.sheet section>.steps,.sheet section>.models,.sheet section>.flow{max-width:none}
+@media print{.viewer iframe{display:none}}
+</style><!-- /skillsaw:style -->
+</head>
+<body><!-- skillsaw:crumbs --><nav class="sk-crumbs" aria-label="Breadcrumb"><ol><li><a href="https://claude.ai/artifact/2hUS897QQJTNF5qVgHWJS7">Knowledge base</a></li><li><a href="https://claude.ai/artifact/2hUS897QQJTNF5qVgHWJS7#group-plan">Plan</a></li><li><span aria-current="page">Live demos with step-through explainers</span></li></ol></nav><style>.sk-crumbs{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 0;font-size:13px;color:var(--muted)}.sk-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}.sk-crumbs li+li::before{content:"\203A";margin-right:4px;color:var(--muted)}.sk-crumbs a{color:var(--accent);text-decoration:none}.sk-crumbs a:hover{text-decoration:underline}.sk-crumbs [aria-current]{color:var(--muted)}</style><!-- /skillsaw:crumbs -->
+<div class="shell">
+<nav class="toc" aria-label="Contents"></nav>
+<main class="sheet">
+
+<header>
+  <div class="overline">Feature one-pager</div>
+  <h1>Live demos with step-through explainers</h1>
+  <p class="lead">The Veneer site gets four live demos, each on its own page at <code>joegaudet.com/veneer/demos/&lt;name&gt;/</code>, with numbered steps that explain what Veneer does at each point. Today the site shows only a drawing of the render contract and says "There is no live demo yet". The demos run on a Hono app and a real render sidecar on Vercel, at <code>veneer.joegaudet.com</code>.</p>
+  <dl class="meta">
+    <div><dt>Status</dt><dd data-meta="status" data-status="building"><span class="tag">Building</span></dd></div>
+    <div><dt>Owner</dt><dd data-meta="owner">Joe Gaudet</dd></div>
+    <div><dt>Date</dt><dd data-meta="date">2026-12-06</dd></div>
+    <div><dt>PRD</dt><dd data-meta="prd">None</dd></div>
+    <div><dt>Draft PR</dt><dd data-meta="pr">None</dd></div>
+  </dl>
+</header>
+
+<section id="change">
+  <h2>The change and its purpose</h2>
+  <p>A reader of the site sees code samples and a drawing, but cannot see Veneer work. Server rendering and rehydration are hard to believe from a sample: the reader must see the server HTML before the JavaScript loads, and see that Ember keeps that DOM. Each demo is a small Ember app that runs for real. Its explainer page moves the demo one step at a time and says what happens at each step.</p>
+  <div class="grid concepts">
+    <div class="card"><span class="id">1</span><h3>One small app for each feature</h3><p>Four demos: server rendering with islands and rehydration, the template syntax, typed query params with the typed router, and spread args with context providers. A small app is easy to read, and a reader can open its code on GitHub.</p></div>
+    <div class="card"><span class="id">2</span><h3>A real host and a real sidecar</h3><p>GitHub Pages has no server. A Hono app on Vercel uses <code>@veneer-ts/hono</code> and sends each render to a hosted render sidecar (<code>createSidecar</code>). The reader sees the real bytes of the contract, not a recording.</p></div>
+    <div class="card"><span class="id">3</span><h3>The explainer stays on joegaudet.com</h3><p>Each explainer page is static HTML on Pages, with the Workbench brand. The live demo shows in an <code>iframe</code> from <code>veneer.joegaudet.com</code>. A click on a step sends a <code>postMessage</code> to the frame, and the frame moves to that state.</p></div>
+    <div class="card"><span class="id">4</span><h3>The demos are in the gate</h3><p>The code is in <code>demos/</code> of this repo and uses the workspace packages. A Playwright test for each demo runs in <code>pnpm gate</code>, so a Veneer change that breaks a demo fails CI before it ships.</p></div>
+    <div class="card"><span class="id">5</span><h3>No stored deploy token</h3><p>The Vercel Git integration deploys each push to <code>main</code>. GitHub stores no Vercel token, the same rule as the release kit.</p></div>
+  </div>
+</section>
+
+<section id="examples">
+  <h2>UI examples, in delivery order</h2>
+  <p>Each page is interactive. Click each step on the left. The tabs follow the order of the release steps.</p>
+  <div class="tabs" data-group="ui">
+    <button data-tab="ssr-islands"><span class="id">1</span>SSR and islands<span class="pr">Step 1</span></button>
+    <button data-tab="template-syntax"><span class="id">2</span>Template syntax<span class="pr">Step 2</span></button>
+    <button data-tab="typed-routing"><span class="id">3</span>Typed routing<span class="pr">Step 3</span></button>
+    <button data-tab="args-context"><span class="id">4</span>Args and context<span class="pr">Step 4</span></button>
+  </div>
+  <div class="tab-panel" data-group="ui" data-tab="ssr-islands">
+    <div class="viewer">
+      <div class="viewer-bar">
+        <p class="viewer-say">The first demo page. Step through the request, the server HTML, the island boot and rehydration.</p>
+        <a href="ui/ssr-islands.html" target="_blank" rel="noopener">Open full page</a>
+      </div>
+      <iframe src="ui/ssr-islands.html" title="SSR, islands and rehydration" loading="lazy"></iframe>
+    </div>
+    <div class="hood">
+      <span class="overline">Under the hood of slice 1</span>
+      <h3>The demo platform and the first demo</h3>
+      <div class="models">
+        <div class="entity new"><h4>Step message <span class="tag">new</span></h4><ul><li class="new">type: "veneer-demo:step"</li><li class="new">demo, step (1 to 4)</li></ul></div>
+        <div class="entity new"><h4>State message <span class="tag">new</span></h4><ul><li class="new">type: "veneer-demo:state"</li><li class="new">demo, step, ready</li></ul></div>
+      </div>
+      <ol class="flow">
+        <li><span class="where">joegaudet.com/veneer/demos/ssr-islands/</span><div><b>The reader clicks a step</b>The explainer posts a step message to the frame, with the origin <code>https://veneer.joegaudet.com</code> as the target.</div></li>
+        <li><span class="where">veneer.joegaudet.com/ssr/</span><div><b>The demo checks the origin</b>It accepts a message only from <code>https://joegaudet.com</code>, and only a step number from 1 to 4.</div></li>
+        <li><span class="where">Hono route on Vercel</span><div><b>The host renders</b><code>createVeneer</code> sends a <code>RenderRequest</code> to the sidecar function. Step 2 loads the page with no JavaScript; step 3 calls <code>bootIslands</code>; step 4 uses <code>visitWithRehydration</code> and counts the kept DOM nodes.</div></li>
+        <li><span class="where">The frame</span><div><b>The demo answers</b>It posts a state message, and the explainer marks the step as shown.</div></li>
+      </ol>
+    </div>
+  </div>
+  <div class="tab-panel" data-group="ui" data-tab="template-syntax">
+    <div class="viewer">
+      <div class="viewer-bar">
+        <p class="viewer-say">The template syntax demo. Step from the Veneer source to the stock Ember output, a live value, and eject.</p>
+        <a href="ui/template-syntax.html" target="_blank" rel="noopener">Open full page</a>
+      </div>
+      <iframe src="ui/template-syntax.html" title="Template syntax" loading="lazy"></iframe>
+    </div>
+    <div class="hood">
+      <span class="overline">Under the hood of slice 2</span>
+      <h3>The compiler output is real</h3>
+      <ol class="flow">
+        <li><span class="where">Build of demos/template-syntax</span><div><b>The Vite plugin compiles</b><code>@veneer-ts/compiler/vite</code> rewrites the templates. The build also saves the output of <code>rewriteLiterals</code> and of <code>veneer eject</code> for each sample, so step 2 and step 4 show the real output.</div></li>
+        <li><span class="where">The frame</span><div><b>A value changes</b>Step 3 changes <code>@count</code>. The reader cannot type a template: the demo runs only the fixed samples.</div></li>
+      </ol>
+    </div>
+  </div>
+  <div class="tab-panel" data-group="ui" data-tab="typed-routing">
+    <div class="viewer">
+      <div class="viewer-bar">
+        <p class="viewer-say">The typed routing demo. Step from a URL to typed values, a bad value, a typed link and a type error.</p>
+        <a href="ui/typed-routing.html" target="_blank" rel="noopener">Open full page</a>
+      </div>
+      <iframe src="ui/typed-routing.html" title="Typed routing" loading="lazy"></iframe>
+    </div>
+    <div class="hood">
+      <span class="overline">Under the hood of slice 3</span>
+      <h3>Real codecs, recorded tsc output</h3>
+      <ol class="flow">
+        <li><span class="where">veneer.joegaudet.com/routing/catalog</span><div><b>The URL changes</b>The step sets the URL of the frame. <code>defineQueryParams</code> reads it, and the page shows each typed value.</div></li>
+        <li><span class="where">Build of demos/typed-routing</span><div><b>tsc runs at build time</b><code>veneer-routes</code> writes the route types, and the build saves the real <code>tsc</code> output of the wrong call. Step 4 shows that output. The gate fails if the output changes.</div></li>
+      </ol>
+    </div>
+  </div>
+  <div class="tab-panel" data-group="ui" data-tab="args-context">
+    <div class="viewer">
+      <div class="viewer-bar">
+        <p class="viewer-say">The args and context demo. Step through withArgs, a reactive option, a theme provider and a nested provider.</p>
+        <a href="ui/args-context.html" target="_blank" rel="noopener">Open full page</a>
+      </div>
+      <iframe src="ui/args-context.html" title="Args and context" loading="lazy"></iframe>
+    </div>
+    <div class="hood">
+      <span class="overline">Under the hood of slice 4</span>
+      <h3>The patched ember-source</h3>
+      <ol class="flow">
+        <li><span class="where">demos/args-context</span><div><b>The app uses two layers</b><code>withArgs</code> from <code>@veneer-ts/shims</code>, and <code>createContext</code> from the patched <code>ember-source</code> (RFC 1200, ember.js #21450) through the package alias.</div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="codebase">
+  <h2>Parts of the codebase</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Area</th><th>Paths</th><th>What changes</th></tr></thead>
+    <tbody>
+      <tr><td>Demo host</td><td><code>demos/host/</code>, <code>demos/vercel.json</code></td><td>New. The Hono app (<code>@veneer-ts/hono</code>, <code>createVeneer</code>), the sidecar function (<code>createSidecar</code> of <code>@veneer-ts/ssr</code>), one route prefix for each demo, and the headers: <code>Content-Security-Policy: frame-ancestors https://joegaudet.com</code>.</td></tr>
+      <tr><td>Demo apps</td><td><code>demos/ssr-islands/</code>, <code>demos/template-syntax/</code>, <code>demos/typed-routing/</code>, <code>demos/args-context/</code></td><td>New. One small Ember app for each feature, as workspace packages. Each has a <code>steps.ts</code> with the state of each step.</td></tr>
+      <tr><td>Step protocol</td><td><code>demos/steps/</code></td><td>New. The two message types, and the origin check on each side. Unit tests in Vitest.</td></tr>
+      <tr><td>Explainer pages</td><td><code>docs/site/demos/index.html</code>, <code>docs/site/demos/&lt;name&gt;/index.html</code>, <code>docs/site/demos/explainer.js</code>, <code>docs/site/site.css</code></td><td>New. Static pages with the steps, the frame and the code of each step. Highlighted with <code>pnpm site:highlight</code>.</td></tr>
+      <tr><td>Landing page</td><td><code>docs/site/index.html</code></td><td>A "Demos" link in the nav, a "See the demo" link on each feature card with a demo, and the hero caption no longer says "There is no live demo yet".</td></tr>
+      <tr><td>Gate</td><td><code>scripts/gate.mjs</code>, <code>demos/tests/*.test.mjs</code>, <code>scripts/site-links.mjs</code></td><td>A new step <code>demos</code> after <code>browser</code>: Playwright serves the host and the site on localhost and clicks each step. The link check reads the demo pages.</td></tr>
+      <tr><td>Workspace</td><td><code>pnpm-workspace.yaml</code>, <code>package.json</code>, <code>eslint.config.js</code>, <code>tsconfig.json</code></td><td>Add <code>demos/*</code>. The demos are private packages, so the release kit does not publish them.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="release">
+  <h2>Release logistics</h2>
+  <p>Each step is one PR, test first. A step ships when its PR merges to <code>main</code>: Vercel deploys the host, and <code>pages.yml</code> deploys the explainer page.</p>
+  <ol class="steps">
+    <li>
+      <h3>The platform and the SSR and islands demo</h3>
+      <dl class="parts">
+        <dt>Ships</dt><dd data-part="ships">The Vercel project (Git integration, root <code>demos/</code>) and the domain <code>veneer.joegaudet.com</code>. The Hono host, the sidecar function, the step protocol, the explainer template, the <code>/veneer/demos/</code> index, the <code>demos</code> gate step and the first demo. The nav link and the hero caption change.</dd>
+        <dt>Rollback</dt><dd data-part="rollback">Revert the PR. Pages deploys the site with no demo links. The Vercel project can stay: no page links to it.</dd>
+      </dl>
+    </li>
+    <li>
+      <h3>The template syntax demo</h3>
+      <dl class="parts">
+        <dt>Ships</dt><dd data-part="ships"><code>demos/template-syntax/</code>, its explainer page, its gate test and the link on the "Literals" card.</dd>
+        <dt>Rollback</dt><dd data-part="rollback">Revert the PR.</dd>
+      </dl>
+    </li>
+    <li>
+      <h3>The typed routing demo</h3>
+      <dl class="parts">
+        <dt>Ships</dt><dd data-part="ships"><code>demos/typed-routing/</code>, its explainer page, its gate test, and the links on the "Typed query params" and "A typed router" cards.</dd>
+        <dt>Rollback</dt><dd data-part="rollback">Revert the PR.</dd>
+      </dl>
+    </li>
+    <li>
+      <h3>The args and context demo</h3>
+      <dl class="parts">
+        <dt>Ships</dt><dd data-part="ships"><code>demos/args-context/</code> on the patched <code>ember-source</code>, its explainer page, its gate test, and the links on the "Spread args" and "Context providers" cards.</dd>
+        <dt>Rollback</dt><dd data-part="rollback">Revert the PR.</dd>
+      </dl>
+    </li>
+  </ol>
+  <div class="callout warn" data-part="no-return"><p><strong>No rollback after:</strong> each step has a rollback. The DNS record of <code>veneer.joegaudet.com</code> stays after a revert; delete it by hand if the demos stop.</p></div>
+</section>
+
+<section id="interface">
+  <h2>Interface components</h2>
+  <ul>
+    <li><strong>New pages on joegaudet.com:</strong> <code>/veneer/demos/</code> (the list of the demos) and one page for each demo, with the steps, the frame, the explanation and the code of the step.</li>
+    <li><strong>The landing page:</strong> a "Demos" link in the nav, and a "See the demo" link on six feature cards.</li>
+    <li><strong>New app on Vercel:</strong> <code>veneer.joegaudet.com/ssr/</code>, <code>/syntax/</code>, <code>/routing/</code> and <code>/context/</code>. Each page also works alone, with its own step buttons, when it is not in a frame.</li>
+    <li><strong>The step protocol:</strong> <code>veneer-demo:step</code> from the explainer, <code>veneer-demo:state</code> from the demo.</li>
+  </ul>
+</section>
+
+<section id="risks">
+  <h2>Key risks</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Risk</th><th>Effect</th><th>Mitigation</th></tr></thead>
+    <tbody>
+      <tr><td>Another site frames the demo, or sends it messages.</td><td>Clickjacking, or a step that the reader did not ask for.</td><td><code>frame-ancestors https://joegaudet.com</code> on each response. Each side checks <code>event.origin</code>, and the demo accepts only a known demo name and a step from 1 to 4.</td></tr>
+      <tr><td>A reader sends a template or code to the server.</td><td>The sidecar runs code from a stranger.</td><td>The demos take no free code input. The sidecar accepts only the routes of the demos (<code>parseRenderRequest</code> is the trust boundary), with the body size limit.</td></tr>
+      <tr><td>A cold start of the Vercel function.</td><td>Step 1 waits for some seconds, and the demo looks slow.</td><td>The explainer shows "Starting the server" until the first state message. The frame loads when the page opens, before the first click.</td></tr>
+      <tr><td>The patched <code>ember-source</code> build takes minutes on Vercel.</td><td>Slow or failed deploys of step 4.</td><td>Use the cached build, or the published <code>@veneer-ts/ember-source</code> after the first release. Decide in the PRD.</td></tr>
+      <tr><td>A Veneer change breaks a demo.</td><td>The live site shows a broken demo.</td><td>The <code>demos</code> gate step runs each step in Chromium on each PR.</td></tr>
+      <tr><td>The Vercel Hobby plan is for non-commercial use.</td><td>The plan can be wrong for the account.</td><td>The demos are a free OSS showcase. Check the plan of the account before step 1.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="migrations">
+  <h2>Migrations</h2>
+  <p>This feature has no migration.</p>
+</section>
+
+<section id="infrastructure">
+  <h2>Infrastructure changes</h2>
+  <ul>
+    <li><strong>Vercel project</strong> <code>veneer-demos</code>, linked to <code>joegaudet/veneer</code> with the Git integration, root directory <code>demos/</code>. Production deploys from <code>main</code>. GitHub stores no Vercel token.</li>
+    <li><strong>DNS:</strong> a <code>CNAME</code> record <code>veneer.joegaudet.com</code> to Vercel. The domain is verified in the Vercel project.</li>
+    <li><strong>Functions:</strong> the Hono host and the render sidecar, on the Node runtime. No database and no queue.</li>
+    <li><strong>Environment variables:</strong> <code>DEMO_PARENT_ORIGIN=https://joegaudet.com</code>. No secret.</li>
+    <li><strong>Cost:</strong> expected to stay in the free usage of the account plan.</li>
+  </ul>
+</section>
+
+<section id="interview">
+  <h2>Interview record</h2>
+  <p>Each question of the interview with its answer and its source. A fact from the code or a document, and an assumption, are rows too.</p>
+  <div class="table-wrap"><table class="interview">
+    <thead><tr><th>Question</th><th>Answer</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Which features must the first demos cover?</td><td>SSR, islands and rehydration; the template syntax; typed query params and the router; spread args and context.</td><td>User</td></tr>
+      <tr><td>GitHub Pages has no server. How do the server-rendering demos run?</td><td>A hosted sidecar: build a demo app on Vercel.</td><td>User</td></tr>
+      <tr><td>What form does each explainer take?</td><td>Step-through: numbered steps beside the demo.</td><td>User</td></tr>
+      <tr><td>Where do the demos live?</td><td>Separate pages at <code>joegaudet.com/veneer/demos/&lt;name&gt;/</code>.</td><td>User</td></tr>
+      <tr><td>Which host stack does the Vercel demo app use?</td><td>Hono.</td><td>User</td></tr>
+      <tr><td>How do the explainer pages connect to the Vercel app?</td><td>An <code>iframe</code>; the steps control it with <code>postMessage</code>.</td><td>User</td></tr>
+      <tr><td>Which domain does the demo app use?</td><td><code>veneer.joegaudet.com</code>.</td><td>User</td></tr>
+      <tr><td>What is the content of the demo app?</td><td>One app for each feature.</td><td>User</td></tr>
+      <tr><td>Where does the code live, and how does it deploy?</td><td><code>demos/</code> in <code>joegaudet/veneer</code>, with the Vercel Git integration.</td><td>User</td></tr>
+      <tr><td>How do the demos stay correct?</td><td>A Playwright test for each demo in <code>pnpm gate</code>.</td><td>User</td></tr>
+      <tr><td>Does <code>@veneer-ts/hono</code> work on Vercel?</td><td>Yes: it imports only <code>@veneer-ts/ssr/fetch</code>, and its runtime tests cover Node, Edge and workerd.</td><td>Code (<code>packages/hono/src/</code>, <code>CLAUDE.md</code>)</td></tr>
+      <tr><td>Can a reader type a template or code into a demo?</td><td>No. The demos run fixed samples only, so the server runs no code from a stranger.</td><td>Assumption: the safe default for a public sidecar.</td></tr>
+      <tr><td>Does the typed router demo run tsc live?</td><td>No. The build saves the real tsc output, and the gate checks it.</td><td>Assumption: tsc is too slow for a function call.</td></tr>
+      <tr><td>Where is the DNS of joegaudet.com?</td><td>Not known. Step 1 adds the <code>CNAME</code> there.</td><td>Assumption</td></tr>
+      <tr><td>Which design system do the mock-ups use?</td><td>The site CSS (<code>docs/site/site.css</code>) and the Ember Workbench brand rules. The chrome is <code>.skillsaw/chrome.html</code>.</td><td>Code</td></tr>
+      <tr><td>Which name and colour do the skillsaw pages use?</td><td>Veneer, <code>#854d0e</code> (dark <code>#fde047</code>), from <code>.skillsaw/config.json</code>.</td><td>Code</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="changelog">
+  <h2>Changes</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td>2026-12-06</td><td>Joe Gaudet (agent)</td><td>Draft, from the 10 answers of the interview.</td></tr>
+      <tr><td>2026-12-06</td><td>Joe Gaudet (agent)</td><td>In review.</td></tr>
+      <tr><td>2026-12-06</td><td>Joe Gaudet (agent)</td><td>Approved by Joe ("Execute the plan"). The demos use the personal Vercel account. Step 4 waits for the decision about the patched ember-source on Vercel.</td></tr>
+      <tr><td>2026-12-06</td><td>Joe Gaudet (agent)</td><td>Building. Step 1 is done and passes the gate; it runs at https://veneer-demos.vercel.app (personal Vercel team, Git integration connected). Changes from the plan: the step messages are in <code>docs/site/demos/steps.js</code>, so the static explainer and the demo bundles import one file; the demos are one private workspace package, <code>veneer-demos</code>; <code>@veneer-ts/ssr</code> exports <code>createSidecarHandler</code>, because a Vercel function cannot <code>listen</code>; the demo app uses the route path <code>/ssr/:n</code>, because the renderer answers 302 for an app with a <code>rootURL</code> other than <code>/</code> (a bug to fix in its own PR). The explainer frames <code>veneer-demos.vercel.app</code> until the DNS record of <code>veneer.joegaudet.com</code> exists.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<p class="foot">The <code>feature-one-pager</code> skill of skillsaw writes this page. After each edit, run <code>npx @skillsaw/cli one-pager build</code> and <code>one-pager check</code> on it.</p>
+</main>
+</div>
+<!-- skillsaw:script --><script>
+window.SKILLSAW={"brand":"\u003cspan class=\"brand-name\">Veneer\u003c/span>","name":"Veneer"}</script>
+<script>
+// skillsaw base runtime. `skillsaw <kind> build` inlines this file into each artifact.
+// It adds the brand bar, the light / dark toggle, the contents rail and the tabs.
+// Data comes from window.SKILLSAW = { brand: "<html of the logo>", name: "<project name>" }.
+(() => {
+  const root = document.documentElement;
+  const data = window.SKILLSAW || {};
+
+  // ---------- theme ----------
+  const KEY = 'skillsaw-theme';
+  const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  try { const t = localStorage.getItem(KEY); if (t === 'light' || t === 'dark') root.dataset.theme = t; } catch (e) {}
+
+  function themeButton() {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'theme-toggle';
+    const label = () => {
+      btn.textContent = isDark() ? '☀ Light' : '☾ Dark';
+      btn.setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode');
+    };
+    btn.addEventListener('click', () => {
+      const next = isDark() ? 'light' : 'dark';
+      root.dataset.theme = next;
+      label();
+      try { localStorage.setItem(KEY, next); } catch (e) {}
+      document.dispatchEvent(new CustomEvent('skillsaw:theme', { detail: next }));
+    });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', label);
+    label();
+    return btn;
+  }
+
+  // ---------- brand bar ----------
+  function brandBar() {
+    const sheet = document.querySelector('main.sheet');
+    if (!sheet || sheet.querySelector(':scope > .brand')) return;
+    const bar = document.createElement('div');
+    bar.className = 'brand';
+    const logo = document.createElement('span');
+    logo.className = 'brand-logo';
+    logo.innerHTML = data.brand || ''; // built by the CLI from the livery; the logo SVG is sanitised there
+    bar.append(logo, themeButton());
+    sheet.prepend(bar);
+  }
+
+  // ---------- contents rail ----------
+  function contents() {
+    const nav = document.querySelector('nav.toc');
+    if (!nav || nav.children.length) return;
+    const heads = [...document.querySelectorAll('main.sheet section[id] > h2')];
+    if (!heads.length) return;
+    const over = document.createElement('div');
+    over.className = 'overline';
+    over.textContent = 'Contents';
+    nav.append(over);
+    const links = heads.map((h) => {
+      const a = document.createElement('a');
+      a.href = '#' + h.parentElement.id;
+      a.textContent = h.textContent;
+      nav.append(a);
+      return a;
+    });
+    if (!('IntersectionObserver' in window)) return;
+    const seen = new Set();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
+      const first = heads.findIndex((h) => seen.has(h.parentElement));
+      links.forEach((a, i) => a.classList.toggle('on', i === first));
+    }, { rootMargin: '-10% 0px -60% 0px' });
+    heads.forEach((h) => io.observe(h.parentElement));
+  }
+
+  // ---------- tabs ----------
+  // <div class="tabs" data-group="g"><button data-tab="a">A</button>…</div>
+  // <div class="tab-panel" data-group="g" data-tab="a">…</div>
+  function tabs() {
+    document.querySelectorAll('.tabs').forEach((bar) => {
+      const group = bar.dataset.group || '';
+      const buttons = [...bar.querySelectorAll('button[data-tab]')];
+      const panels = [...document.querySelectorAll('.tab-panel')].filter((p) => (p.dataset.group || '') === group);
+      bar.setAttribute('role', 'tablist');
+      const show = (name) => {
+        buttons.forEach((b) => { b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(b.dataset.tab === name)); });
+        panels.forEach((p) => { p.hidden = p.dataset.tab !== name; });
+      };
+      buttons.forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
+      const start = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
+      if (start) show(start.dataset.tab);
+    });
+  }
+
+  const start = () => { brandBar(); contents(); tabs(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+<script>
+// Feature one-pager runtime. It connects the page to the mock-up pages that it embeds:
+// each mock-up tells its height, and the page tells each mock-up the light or dark theme.
+(() => {
+  const frames = [...document.querySelectorAll('.viewer iframe')];
+  const tell = (frame) => {
+    const theme = document.documentElement.dataset.theme;
+    if (theme && frame.contentWindow) frame.contentWindow.postMessage({ skillsawTheme: theme }, '*');
+  };
+  window.addEventListener('message', (e) => {
+    const frame = frames.find((f) => f.contentWindow === e.source);
+    const height = frame && e.data && Number(e.data.skillsawHeight);
+    if (!frame || !height) return;
+    if (height > 100) frame.style.height = Math.min(height, 4000) + 'px';
+    tell(frame); // a mock-up sends its height when it loads, so this also gives it the theme
+  });
+  document.addEventListener('skillsaw:theme', () => frames.forEach(tell));
+})();
+</script><!-- /skillsaw:script -->
+</body>
+</html>
