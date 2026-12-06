@@ -49,6 +49,7 @@
         <ul>
           <li class="wide-only"><a href="#adds">What it adds</a></li>
           <li class="wide-only"><a href="#layers">Layers</a></li>
+          <li class="wide-only"><a href="#speed">Speed</a></li>
           <li><a href="docs/index.html">Plan</a></li>
           <li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
         </ul>
@@ -174,10 +175,10 @@
               </h3>
               <p>
                 A host server sends a request to a render sidecar and gets the HTML of the page. The
-                host gives the data, so the Ember app does not fetch it again on the server. A small
-                routed app renders in 1.87 ms on Node 24, with no FastBoot. Adapters: Rails and each
-                Rack app, Django, FastAPI and each WSGI or ASGI app, Laravel, Express, Fastify,
-                Hono, NestJS and Next.js.
+                host gives the data, so the Ember app does not fetch it again on the server. On the
+                same app, it is 1.28× to 1.56× faster than FastBoot 6. Adapters: Rails and each Rack
+                app, Django, FastAPI and each WSGI or ASGI app, Laravel, Express, Fastify, Hono,
+                NestJS and Next.js.
               </p>
               <pre>
 render({ url, headers, props })
@@ -384,7 +385,69 @@ const Theme = createContext('light')
         </div>
       </section>
 
-      <section class="section soft" id="status" aria-labelledby="status-title">
+      <section class="section soft" id="speed" aria-labelledby="speed-title">
+        <div class="container">
+          <p class="eyebrow">Speed</p>
+          <h2 id="speed-title">Veneer and FastBoot on the same app</h2>
+          <p class="lead">
+            FastBoot 6 and Veneer render one Ember app with ember-source 7.4.2, and each gives the
+            same HTML. Each value is the mean time for each request, the median of 5 runs on Node
+            24. A factor of more than 1× is faster than FastBoot.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Page</th>
+                  <th scope="col">FastBoot</th>
+                  <th scope="col">Veneer in the process</th>
+                  <th scope="col">Veneer sidecar</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>/about</code>, static</td>
+                  <td>3.02 ms</td>
+                  <td>2.35 ms (1.28×)</td>
+                  <td>3.46 ms (0.87×)</td>
+                </tr>
+                <tr>
+                  <td><code>/posts</code>, 100 rows</td>
+                  <td>36.8 ms</td>
+                  <td>23.5 ms (1.56×)</td>
+                  <td>30.2 ms (1.22×)</td>
+                </tr>
+                <tr>
+                  <td><code>/posts/42</code>, detail</td>
+                  <td>4.88 ms</td>
+                  <td>3.48 ms (1.40×)</td>
+                  <td>4.83 ms (1.01×)</td>
+                </tr>
+                <tr>
+                  <td>Cold start</td>
+                  <td>505 to 669 ms</td>
+                  <td>182 to 245 ms</td>
+                  <td>305 to 398 ms</td>
+                </tr>
+                <tr>
+                  <td>Live heap</td>
+                  <td>27 to 29 MB</td>
+                  <td>14 to 15 MB</td>
+                  <td>24 to 25 MB, two processes</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            The values come from a shared cloud container: compare the variants with each other. The
+            sidecar adds a hop over HTTP, the cost of a Rails, Django or Laravel host. See
+            <code>bench/README.md</code> for the fairness rules, and run <code>pnpm bench</code> on
+            your own machine.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="status" aria-labelledby="status-title">
         <div class="container">
           <p class="eyebrow">Status</p>
           <h2 id="status-title">The release steps</h2>
@@ -396,8 +459,8 @@ const Theme = createContext('light')
           </p>
           <ol class="steps">
             <li>
-              The SSR spike. Done: stock Ember renders in Node with no FastBoot, at 1.87 ms for each
-              request and a 16 MB heap.
+              The SSR spike. Done: stock Ember renders in Node with no FastBoot, 1.28× to 1.56×
+              faster than FastBoot 6 on the same app.
             </li>
             <li>
               The release bot, and <code>@veneer-ts/ember-source</code> with the context patch.
@@ -408,7 +471,8 @@ const Theme = createContext('light')
               Laravel, Express, Fastify, Hono, NestJS and Next.js. Built.
             </li>
             <li>
-              Template literals. Built. Glint, Prettier and the linter get the same change next.
+              Template literals. Built. Next: the hooks for Glint, Prettier, ESLint and the editors.
+              A prototype of each hook passes its tests.
             </li>
             <li>Typed query params. Built, with a first list of quirks.</li>
             <li>Islands, Head and rehydration. Built.</li>

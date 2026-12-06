@@ -642,6 +642,18 @@ th {
   font-weight: 700;
 }
 
+/* The speed table: a path stays on one line, and a phone gets narrower cells. */
+#speed td code {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  #speed th,
+  #speed td {
+    padding: 0.6rem 0.5rem;
+  }
+}
+
 .steps {
   margin: 0;
   padding-left: 1.4rem;
