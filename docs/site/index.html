@@ -175,10 +175,9 @@
               <p>
                 A host server sends a request to a render sidecar and gets the HTML of the page. The
                 host gives the data, so the Ember app does not fetch it again on the server. A small
-                app can embed the renderer with mini_racer or py_mini_racer. A small routed app
-                renders in 1.87 ms on Node 24, with no FastBoot. Adapters: Rails and each Rack app,
-                Django, FastAPI and each WSGI or ASGI app, Laravel, Express, Fastify, Hono, NestJS
-                and Next.js.
+                routed app renders in 1.87 ms on Node 24, with no FastBoot. Adapters: Rails and each
+                Rack app, Django, FastAPI and each WSGI or ASGI app, Laravel, Express, Fastify,
+                Hono, NestJS and Next.js.
               </p>
               <pre>
 render({ url, headers, props })
@@ -187,12 +186,20 @@ render({ url, headers, props })
             <li class="card">
               <h3>Islands, Head and rehydration <span class="tag">Built</span></h3>
               <p>
-                A Rails view or a Django template renders one Ember component on the server, and
-                <code>bootIslands</code> makes it live in the browser. <code>&lt;Head&gt;</code>
+                You write the component in Ember. A Rails, Django, Jinja or Blade template, or a
+                Node route, renders it on the server, and <code>bootIslands</code> makes it live in
+                the browser. <code>&lt;Head&gt;</code>
                 writes the title and the meta tags. Rehydration keeps the server DOM in the browser,
                 on ember-source 7.4.x only, and a Chromium test proves it.
               </p>
-              <pre>&lt;%= veneer_island "PostCard", post: @post %&gt;</pre>
+              <pre>
+// app/components/post-card.gjs
+&lt;template&gt;
+  &lt;h2&gt;{{@post.title}}&lt;/h2&gt;
+&lt;/template&gt;
+
+&lt;%# app/views/posts/show.html.erb %&gt;
+&lt;%= veneer_island "PostCard", post: @post %&gt;</pre>
             </li>
             <li class="card">
               <h3>Literals and template strings <span class="tag">Built</span></h3>
@@ -204,9 +211,11 @@ render({ url, headers, props })
                 follows upstream when upstream decides.
               </p>
               <pre>
-&lt;TagList @tags={{["ember", "ssr"]}} @label={{`${@count} tags`}} /&gt;
+&lt;Tags @tags={{["ember", "ssr"]}} /&gt;
+&lt;Badge @label={{`${@count} new`}} /&gt;
 {{! Ember gets: }}
-&lt;TagList @tags={{array "ember" "ssr"}} @label={{concat @count " tags"}} /&gt;</pre>
+&lt;Tags @tags={{array "ember" "ssr"}} /&gt;
+&lt;Badge @label={{concat @count " new"}} /&gt;</pre>
             </li>
             <li class="card">
               <h3>Typed query params <span class="tag">Built</span></h3>
@@ -215,6 +224,12 @@ render({ url, headers, props })
                 on the public router service of stock Ember. The first list of quirks has seven
                 items, each with a test.
               </p>
+              <pre>
+const search = defineQueryParams({
+  page: integer.default(1),
+  tags: list(string).default([]),
+})
+// ?page=abc gives 1, not NaN</pre>
             </li>
             <li class="card">
               <h3>A typed router <span class="tag">Built</span></h3>
@@ -223,6 +238,11 @@ render({ url, headers, props })
                 route and its params. <code>typedRouter</code> makes a missing or extra param a type
                 error in <code>transitionTo</code> and <code>urlFor</code>.
               </p>
+              <pre>
+const r = typedRouter&lt;RouteModels&gt;(router)
+r.urlFor('archive', 2026, 12) // ok
+r.transitionTo('post.coment', post)
+// type error: 'post.coment' is not a route</pre>
             </li>
             <li class="card">
               <h3>Spread args <span class="tag">Built</span></h3>
@@ -230,6 +250,14 @@ render({ url, headers, props })
                 <code>withArgs</code> gives an object to a component as its named args, and keeps
                 them reactive. It is a shim on private APIs, pinned to ember-source 7.4 to 7.6.
               </p>
+              <pre>
+import { withArgs } from '@veneer-ts/shims'
+
+&lt;template&gt;
+  {{#let (withArgs Child @options) as |C|}}
+    &lt;C @extra="x" /&gt;
+  {{/let}}
+&lt;/template&gt;</pre>
             </li>
             <li class="card">
               <h3>A codemod in and out <span class="tag">Built</span></h3>
@@ -237,6 +265,10 @@ render({ url, headers, props })
                 <code>veneer adopt</code> moves an app to Veneer and writes a test for each file
                 that it changes. <code>veneer eject</code> moves the app back to stock Ember.
               </p>
+              <pre>
+npx veneer adopt --dry-run  # the diff
+npx veneer adopt            # to Veneer
+npx veneer eject            # to stock Ember</pre>
             </li>
             <li class="card">
               <h3>Context providers <span class="tag">Built</span></h3>
@@ -244,6 +276,15 @@ render({ url, headers, props })
                 A patched <code>ember-source</code> adds <code>createContext()</code> from RFC 1200,
                 with the code of ember.js #21450. When that PR merges, Veneer removes the patch.
               </p>
+              <pre>
+import { createContext } from '@ember/helper'
+const Theme = createContext('light')
+
+&lt;template&gt;
+  &lt;Theme.Provide @value="dark"&gt;
+    &lt;Toolbar /&gt;
+  &lt;/Theme.Provide&gt;
+&lt;/template&gt;</pre>
             </li>
           </ul>
         </div>

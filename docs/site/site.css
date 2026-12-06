@@ -531,13 +531,16 @@ pre {
   list-style: none;
 }
 
-@media (min-width: 720px) {
+/* Two columns only when each card has room for its code (46 characters a line). */
+@media (min-width: 1000px) {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 .card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   padding: 1.4rem;
   border: 1px solid var(--line);
@@ -552,6 +555,11 @@ pre {
 
 .card p:last-child {
   margin-bottom: 0;
+}
+
+/* The code of each card sits at the bottom, so the code of two cards in a row lines up. */
+.card pre {
+  margin-top: auto;
 }
 
 .tag {
