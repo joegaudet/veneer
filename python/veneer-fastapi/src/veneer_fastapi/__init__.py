@@ -2,6 +2,7 @@
 
 from veneer import Config, RenderError, Unavailable, UnsafeRedirect, VeneerError
 
+from .markup import island_markup, state_script
 from .responses import island, render
 from .templating import install, veneer_island
 
@@ -13,6 +14,8 @@ __all__ = [
     "VeneerError",
     "install",
     "island",
+    "island_markup",
     "render",
+    "state_script",
     "veneer_island",
 ]

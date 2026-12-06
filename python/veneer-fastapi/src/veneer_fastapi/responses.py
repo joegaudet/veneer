@@ -1,4 +1,5 @@
-"""`render()`: renders a page of the Ember app with the sidecar, as a response of FastAPI.
+"""`render()`: renders a page of the Ember app with the sidecar, as a response of FastAPI, in
+the document of the core package or in a Jinja template of the app.
 `island()`: renders one island (one Ember component) for a page of FastAPI.
 
 The core package (`veneer`) does the render and the fallback, with its async client: the event
@@ -8,15 +9,19 @@ loop does not stop while the sidecar renders.
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 import veneer
 import veneer.asgi
 from fastapi import HTTPException, Request
 from fastapi.encoders import jsonable_encoder
+from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 from veneer import Config
+
+from .markup import state_script
 
 logger = logging.getLogger("veneer_fastapi")
 
@@ -58,6 +63,9 @@ async def render(
     *,
     status: int | None = None,
     config: Config | None = None,
+    templates: Jinja2Templates | None = None,
+    template_name: str | None = None,
+    context: Mapping[str, Any] | None = None,
 ) -> Response:
     """Renders the page of the request with the Ember app, through the render sidecar.
 
@@ -66,9 +74,14 @@ async def render(
       the page source.
     - `status` replaces the status of the sidecar, for example 404.
     - `config` replaces the config of the app (`app.state.veneer`).
+    - `templates` and `template_name` render the page in a Jinja template of the app, with
+      `templates.TemplateResponse`. Give the two, or neither. `context` adds values to the
+      context of the template. The template gets `veneer_head`, `veneer_body` and
+      `veneer_state` as `Markup`. These three names replace the same names in `context`.
 
     Returns an `HTMLResponse` with the document of `veneer.document()` and the options of the
-    config (`assets`, `lang`, `root_id`), and the headers of the render result. A redirect of
+    config (`assets`, `lang`, `root_id`), or the response of the template, and the headers of
+    the render result. A redirect of
     the app gives a `RedirectResponse` (302). A request URL that is not a path on this site,
     such as `//host/x`, raises `HTTPException(404)`. When the sidecar is not available and
     `config.fallback` is true, the page has no server HTML: the app renders in the browser from
@@ -78,6 +91,13 @@ async def render(
     not available and the fallback is off, and `UnsafeRedirect` for a redirect that is not a
     path.
     """
+    if (templates is None) != (template_name is None) or (
+        context is not None and templates is None
+    ):
+        raise TypeError(
+            "give template_name and templates together, for example "
+            'templates=Jinja2Templates(directory="templates"), template_name="page.html"'
+        )
     config = config_for(request, config)
     props = props_of(props)
     url = veneer.asgi.request_url(request.scope)
@@ -94,11 +114,18 @@ async def render(
     headers = veneer.response_headers(page)
     if page.location is not None:
         return RedirectResponse(page.location, status_code=302, headers=headers)
-    return HTMLResponse(
-        config.document(page),
-        status_code=page.status if status is None else status,
-        headers=headers,
-    )
+    page_status = page.status if status is None else status
+    if templates is not None and template_name is not None:
+        values = {
+            **(context or {}),
+            "veneer_head": Markup(page.head),
+            "veneer_body": Markup(page.body),
+            "veneer_state": state_script(page.state),
+        }
+        return templates.TemplateResponse(
+            request, template_name, values, status_code=page_status, headers=headers
+        )
+    return HTMLResponse(config.document(page), status_code=page_status, headers=headers)
 
 
 async def island(

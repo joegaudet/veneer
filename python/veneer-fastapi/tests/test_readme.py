@@ -26,6 +26,7 @@ URL = '"postgresql+psycopg://app@db/app"'
 
 DATA = "class PostOut(BaseModel):"
 RENDER = 'return await veneer_fastapi.render(request, {"post": PostOut.model_validate(post)})'
+TEMPLATE = 'template_name="page.html"'
 ISLAND = "card = await veneer_fastapi.island("
 
 
@@ -104,6 +105,21 @@ async def test_the_route_sends_the_public_fields_of_the_post_as_props(tmp_path, 
     assert request.json()["url"] == "/posts/1"
     assert request.json()["props"] == PROPS
     assert missing.status_code == 404
+
+
+@pytest.mark.anyio
+async def test_the_template_route_renders_the_page_template_of_the_readme(
+    tmp_path, config, sidecar
+):
+    result = sidecar.answer_result(state={"url": "/posts/1", "props": PROPS})
+    blog = Blog(TEMPLATE, tmp_path, config)
+    blog.names["templates"] = templates(**{"page.html": code_block("jinja", "veneer_state")})
+    async with blog as client:
+        response = await client.get("/posts/1")
+    assert response.status_code == 200
+    assert f'<div id="veneer-root">{result["body"]}</div>' in response.text
+    assert '<link rel="stylesheet" href="http://test/static/app.css">' in response.text
+    assert sidecar.requests[0].json()["props"] == PROPS
 
 
 @pytest.mark.anyio

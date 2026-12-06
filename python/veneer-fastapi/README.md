@@ -138,7 +138,8 @@ async def post_detail(request: Request, post: Annotated[Post, Depends(get_post)]
     return await veneer_fastapi.render(request, {"post": PostOut.model_validate(post)})
 ```
 
-`await veneer_fastapi.render(request, props=None, *, status=None, config=None)`:
+`await veneer_fastapi.render(request, props=None, *, status=None, config=None, templates=None,
+template_name=None, context=None)`:
 
 - `props` is a dict or a Pydantic model. `jsonable_encoder` of FastAPI encodes it, as it encodes a
   JSON response: a model becomes an object, and a date or a UUID becomes a string. A value that
@@ -149,6 +150,8 @@ async def post_detail(request: Request, post: Annotated[Post, Depends(get_post)]
 - The response is an `HTMLResponse` with the document of the core package (see
   [The document](#the-document)) and the headers of the render result. The headers of the render
   result do not replace `content-type` and `content-length`.
+- `templates` and `template_name` render the page in a Jinja template of the app instead. See
+  [The template](#the-template).
 - A redirect of the app (status 302) gives a `RedirectResponse`. The location must be a path on
   this site. A different location raises `veneer.UnsafeRedirect`.
 - A request URL that is not a path on this site, such as `//host/x`, raises
@@ -187,6 +190,55 @@ The core package writes the document with `veneer.document()`. It has the same b
 - An empty part has no line.
 
 See "The document" in python/veneer-core/README.md.
+
+## The template
+
+To render the page in a Jinja template of the app, give `templates` and `template_name`.
+`context` adds values to the context of the template:
+
+```python
+templates = Jinja2Templates(directory="templates")
+
+
+@app.get("/posts/{id}")
+async def post_detail(request: Request, post: Annotated[Post, Depends(get_post)]):
+    props = {"post": PostOut.model_validate(post)}
+    return await veneer_fastapi.render(
+        request, props, templates=templates, template_name="page.html", context={"post": post}
+    )
+```
+
+This `page.html` is the document of the core package with `root_id="veneer-root"`, and the
+assets of the app:
+
+```jinja
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{ veneer_head }}
+    <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
+  </head>
+  <body><div id="veneer-root">{{ veneer_body }}</div>{{ veneer_state }}<script type="module" src="{{ url_for('static', path='app.js') }}"></script></body>
+</html>
+```
+
+- `veneer_head` is the HTML for the `<head>`: the title and the meta tags.
+- `veneer_body` is the HTML of the app. Set the `rootElement` of the Ember app to `#veneer-root`.
+- `veneer_state` is the state script. The `veneer` service of `@veneer-ts/ember` reads it.
+- The three values are `Markup`, so Jinja does not escape them. They replace the same names in
+  `context`.
+- `TemplateResponse` puts the request in the context. Thus `url_for()` and `veneer_island()`
+  work in the template.
+- In the fallback, the template gets an empty `veneer_head` and `veneer_body`, and the state
+  script with the URL and the props.
+- Give `templates` and `template_name` together. One of them alone, or `context` with no
+  template, raises `TypeError`.
+
+To write the state script in a template of your own, use
+`veneer_fastapi.state_script({"url": url, "props": props})`. `jsonable_encoder` encodes the
+props. The tag is byte-identical to the tag of `stateScript()` in `@veneer-ts/ssr`.
 
 ## The fallback
 
@@ -240,6 +292,9 @@ async def post_detail(request: Request, post: Annotated[Post, Depends(get_post)]
 - When the sidecar refuses the request (4xx), `island()` raises `RenderError`. For example, the
   sidecar answers 404 when `renderIsland` has no island with the name.
 
+`veneer_fastapi.island_markup(name, props, body)` gives the markup with no sidecar, as `Markup`.
+It is byte-identical to the markup of `islandMarkup()` in `@veneer-ts/ssr`.
+
 ### The Jinja global
 
 `veneer_fastapi.install(templates)` adds the global `veneer_island` to the Jinja environment of
@@ -262,6 +317,31 @@ veneer_fastapi.install(templates)
   the event loop for that time. Use `await island()` in the route, as above, or a `def` route.
 - In a `jinja2.Environment` with `enable_async=True`, the global uses the async client, and
   `await template.render_async(request=request, ...)` awaits it.
+
+## The client
+
+The config gives the clients of the core package. They call the sidecar directly:
+
+```python
+import veneer
+
+client = veneer.Config(sidecar_url="http://127.0.0.1:4300").async_client()
+
+result = await client.render("/posts/1", {"accept-language": "fr"}, {"post": {"id": 1}})
+result.status, result.head, result.body, result.headers, result.state
+
+html = await client.island("PostCard", {"post": {"id": 1}}, {"accept-language": "fr"})
+# '<div data-veneer-island="PostCard">...</div>', a str
+
+await client.healthy()  # True when GET /health answers 200. It does not raise.
+```
+
+- `Unavailable`: the connection failed, the time passed, the sidecar answered 5xx, or the answer
+  is not a render result.
+- `RenderError`: the sidecar answered 4xx. The message is the message of the sidecar.
+
+The two errors are subclasses of `VeneerError`. `config.client()` gives the sync client
+(`veneer.Client`), with the same methods and no `await`.
 
 ## Security
 
