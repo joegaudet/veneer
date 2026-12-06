@@ -60,6 +60,7 @@
   },
   "devDependencies": {
     "ember-source": "7.4.2",
+    "happy-dom": "^21.0.4",
     "simple-dom": "1.4.0",
     "tsup": "^8.5.1"
   },

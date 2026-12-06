@@ -1,0 +1,56 @@
+{
+  "name": "@veneer-ts/codemod",
+  "version": "0.0.0",
+  "description": "Moves an Ember app to Veneer and back, and writes a test for each file that it changes.",
+  "license": "MIT",
+  "author": "Joe Gaudet <joe@joegaudet.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/veneer.git",
+    "directory": "packages/codemod"
+  },
+  "homepage": "https://joegaudet.com/veneer/",
+  "bugs": "https://github.com/joegaudet/veneer/issues",
+  "keywords": [
+    "ember",
+    "codemod",
+    "migration",
+    "veneer"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "veneer": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc --build --force && tsup",
+    "prepack": "node ../../scripts/legal-files.mjs . && tsup"
+  },
+  "dependencies": {
+    "@glimmer/syntax": "^0.97.0",
+    "@veneer-ts/compiler": "workspace:*",
+    "content-tag": "^4.3.0"
+  },
+  "devDependencies": {
+    "tsup": "^8.5.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

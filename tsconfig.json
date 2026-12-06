@@ -15,6 +15,15 @@
     },
     {
       "path": "./packages/query-params"
+    },
+    {
+      "path": "./packages/router"
+    },
+    {
+      "path": "./packages/codemod"
+    },
+    {
+      "path": "./packages/shims"
     }
   ]
 }
