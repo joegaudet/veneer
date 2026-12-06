@@ -8,7 +8,21 @@ const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
 test('the gate runs each check of CI, format first and the site last', () => {
   assert.deepEqual(
     STEPS.map(([name]) => name),
-    ['format', 'build', 'lint', 'typecheck', 'unit', 'browser', 'rails', 'django', 'docs', 'site'],
+    [
+      'format',
+      'build',
+      'lint',
+      'typecheck',
+      'unit',
+      'browser',
+      'edge',
+      'ruby',
+      'python',
+      'laravel',
+      'hosts-e2e',
+      'docs',
+      'site',
+    ],
   )
 })
 

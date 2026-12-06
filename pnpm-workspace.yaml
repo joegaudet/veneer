@@ -2,4 +2,7 @@ packages:
   - 'packages/*'
 
 allowBuilds:
+  bun: true
+  deno: false
   esbuild: true
+  workerd: false

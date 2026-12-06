@@ -17,6 +17,7 @@ export default tseslint.config(
       // The local environments of the host adapters (not in git).
       'python/**/.venv/**',
       'ruby/**/vendor/**',
+      'php/**/vendor/**',
     ],
   },
   js.configs.recommended,

@@ -23,3 +23,6 @@ docs/site/docs/
 
 # The tarballs of the ember-source build (ember-source/build.mjs).
 ember-source/dist/
+
+# The Composer packages of the Laravel adapter (composer install).
+php/**/vendor/

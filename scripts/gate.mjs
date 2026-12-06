@@ -18,9 +18,16 @@ export const STEPS = [
   ['unit', 'pnpm test'],
   // Rehydration in Chromium (Playwright). It needs the build. CI installs Chromium first.
   ['browser', 'pnpm test:browser'],
-  // The host adapters: the Rails gem (Ruby and Bundler) and the Django package (Python 3).
-  ['rails', 'pnpm test:rails'],
-  ['django', 'pnpm test:django'],
+  // Hono and the Next.js route handlers on Node, Bun, Deno, workerd and the Vercel Edge VM, with
+  // the real sidecar. The runtimes are pinned dev dependencies. It needs the build.
+  ['edge', 'pnpm test:edge'],
+  // The host adapters: the Ruby gems (Ruby and Bundler), the Python packages (Python 3) and the
+  // Laravel package (PHP and Composer).
+  ['ruby', 'pnpm test:ruby'],
+  ['python', 'pnpm test:python'],
+  ['laravel', 'pnpm test:laravel'],
+  // Each host adapter against the real render sidecar (Node). It needs the build.
+  ['hosts-e2e', 'pnpm test:hosts:e2e'],
   ['docs', 'pnpm docs:check'],
   ['site', 'pnpm site:gate'],
 ]

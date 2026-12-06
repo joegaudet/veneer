@@ -1,7 +1,8 @@
 # Veneer
 
-Veneer is a downstream distribution of Ember. It adds server-side rendering on Rails, Django and
-Node, islands, rehydration, array and object literals and template strings in templates, typed
+Veneer is a downstream distribution of Ember. It adds server-side rendering on Rails, Django,
+Laravel, FastAPI, each Rack, WSGI and ASGI app, and Node (Express, Fastify, Hono, NestJS and
+Next.js), islands, rehydration, array and object literals and template strings in templates, typed
 query params, a typed router and context. It is part of
 [Ember Workbench](https://ember-workbench.dev/).
 
@@ -27,19 +28,28 @@ Veneer has three layers. Each feature goes in the cheapest layer that can hold i
 
 Each package is built and tested. None is released yet.
 
-| Package                   | Folder                  | What it does                                                                                                   |
-| ------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `@veneer-ts/ssr`          | `packages/ssr`          | The render contract, the Ember renderers for Node (routes and islands), the render sidecar (`veneer-sidecar`). |
-| `@veneer-ts/ember`        | `packages/ember`        | `VeneerService` (the props of the host), `bootIslands`, `<Head>` and `visitWithRehydration`.                   |
-| `@veneer-ts/compiler`     | `packages/compiler`     | Array and object literals and template strings in templates: a Vite plugin and the `veneer-literals` CLI.      |
-| `@veneer-ts/query-params` | `packages/query-params` | Typed query params: codecs, defaults that stay out of the URL, a first list of Ember quirks.                   |
-| `@veneer-ts/router`       | `packages/router`       | The typed router: route types from `Router.map` (`veneer-routes`), and `typedRouter`.                          |
-| `@veneer-ts/shims`        | `packages/shims`        | Shims on private Ember APIs, pinned to Ember versions: `withArgs` (an object as named args).                   |
-| `@veneer-ts/codemod`      | `packages/codemod`      | `veneer adopt` and `veneer eject`: move an app to Veneer and back, with a test for each changed file.          |
-| `@veneer-ts/ember-source` | `ember-source`          | `ember-source` with `createContext()` (RFC 1200, ember.js #21450), and its build bot.                          |
-| `@veneer-ts/test-support` | `packages/test-support` | Request builders, and `renderToString` for fast component tests in Node.                                       |
-| `veneer-rails` (gem)      | `ruby/veneer-rails`     | `render_veneer(props:)` for a Rails controller, and `veneer_island` for a view.                                |
-| `veneer-django` (PyPI)    | `python/veneer-django`  | `veneer_django.render(request, props)` for a Django view, and `{% veneer_island %}`.                           |
+| Package                    | Folder                  | What it does                                                                                                         |
+| -------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `@veneer-ts/ssr`           | `packages/ssr`          | The render contract, the Ember renderers for Node, the render sidecar (`veneer-sidecar`) and its client, `pageHtml`. |
+| `@veneer-ts/express`       | `packages/express`      | Express 4 and 5: `veneer.render(req, res, props)` and `veneer.island(req, name, props)`.                             |
+| `@veneer-ts/fastify`       | `packages/fastify`      | Fastify 5: a plugin, `reply.veneer(props)` and `reply.veneerIsland(name, props)`.                                    |
+| `@veneer-ts/hono`          | `packages/hono`         | Hono 4 on Node, Bun, Deno, Workers and Vercel Edge: `veneer.render(c, props)` and `veneer.island(c, name, props)`.   |
+| `@veneer-ts/nestjs`        | `packages/nestjs`       | NestJS 11 on Express: `VeneerModule.forRoot()` and `VeneerService`.                                                  |
+| `@veneer-ts/next`          | `packages/next`         | Next.js 15 and later, Node and Edge runtimes: `veneer.page()` for a route handler, and `veneer.island(name, props)`. |
+| `@veneer-ts/ember`         | `packages/ember`        | `VeneerService` (the props of the host), `bootIslands`, `<Head>` and `visitWithRehydration`.                         |
+| `@veneer-ts/compiler`      | `packages/compiler`     | Array and object literals and template strings in templates: a Vite plugin and the `veneer-literals` CLI.            |
+| `@veneer-ts/query-params`  | `packages/query-params` | Typed query params: codecs, defaults that stay out of the URL, a first list of Ember quirks.                         |
+| `@veneer-ts/router`        | `packages/router`       | The typed router: route types from `Router.map` (`veneer-routes`), and `typedRouter`.                                |
+| `@veneer-ts/shims`         | `packages/shims`        | Shims on private Ember APIs, pinned to Ember versions: `withArgs` (an object as named args).                         |
+| `@veneer-ts/codemod`       | `packages/codemod`      | `veneer adopt` and `veneer eject`: move an app to Veneer and back, with a test for each changed file.                |
+| `@veneer-ts/ember-source`  | `ember-source`          | `ember-source` with `createContext()` (RFC 1200, ember.js #21450), and its build bot.                                |
+| `@veneer-ts/test-support`  | `packages/test-support` | Request builders, and `renderToString` for fast component tests in Node.                                             |
+| `veneer-core` (gem)        | `ruby/veneer-core`      | The Ruby core (`require "veneer"`), and `Veneer::Rack` for a plain Rack app, Sinatra, Roda or Hanami.                |
+| `veneer-rails` (gem)       | `ruby/veneer-rails`     | `render_veneer(props:)` for a Rails controller, and `veneer_island` for a view.                                      |
+| `veneer-core` (PyPI)       | `python/veneer-core`    | The Python core (`import veneer`): `veneer.wsgi.render()` and `veneer.asgi.render()`.                                |
+| `veneer-django` (PyPI)     | `python/veneer-django`  | `veneer_django.render(request, props)` for a Django view, and `{% veneer_island %}`.                                 |
+| `veneer-fastapi` (PyPI)    | `python/veneer-fastapi` | `await veneer_fastapi.render(request, props)` for a FastAPI route, and `veneer_fastapi.island()`.                    |
+| `joegaudet/veneer-laravel` | `php/veneer-laravel`    | Laravel 11 and 12: `Veneer::render($request, $props)`, and `@veneerIsland` for Blade.                                |
 
 ## With or without Veneer
 
@@ -92,8 +102,8 @@ The heap is 16 MB. See `pnpm --filter @veneer-ts/ssr bench`.
 
 ## Status
 
-Veneer is not released. The packages are built and tested, and no version is on npm, RubyGems
-or PyPI yet.
+Veneer is not released. The packages are built and tested, and no version is on npm, RubyGems,
+PyPI or Packagist yet.
 
 - The one-pager: [docs/one-pagers/2026-12-05-veneer/index.html](docs/one-pagers/2026-12-05-veneer/index.html)
 - The knowledge base: [docs/index.html](docs/index.html)

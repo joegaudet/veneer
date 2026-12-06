@@ -260,7 +260,7 @@ img{max-width:100%;height:auto}
       <tr><td>Codemod</td><td><code>packages/codemod/</code></td><td><code>@veneer-ts/codemod</code>: <code>veneer adopt</code> and <code>veneer eject</code>, with a test for each changed file.</td></tr>
       <tr><td>Test support</td><td><code>packages/test-support/</code></td><td>Request builders, and <code>renderToString</code> for component tests in Node.</td></tr>
       <tr><td>Patched ember-source</td><td><code>ember-source/</code></td><td>The patch set, and the release bot that applies it to each Ember tag.</td></tr>
-      <tr><td>Host adapters</td><td><code>ruby/veneer-rails/</code>, <code>python/veneer-django/</code></td><td>The Rails gem and the Django package that call the render sidecar, for pages and islands.</td></tr>
+      <tr><td>Host adapters</td><td><code>ruby/</code>, <code>python/</code>, <code>php/</code>, <code>packages/{express,fastify,hono,nestjs,next}/</code></td><td>The adapter of each server target: see "Server support" below.</td></tr>
       <tr><td>Site and plan</td><td><code>docs/site/</code>, <code>docs/</code></td><td>The marketing page, this one-pager and the knowledge base.</td></tr>
     </tbody>
   </table></div>
@@ -393,6 +393,25 @@ img{max-width:100%;height:auto}
 <section id="infrastructure">
   <h2>Infrastructure changes</h2>
   <p>Each host app runs one render sidecar: a Node or Bun process next to the Rails or Django server. A small app can embed the renderer with mini_racer (Ruby) or py_mini_racer (Python).</p>
+  <h3 id="servers">Server support</h3>
+  <p>Veneer supports each server target that another Workbench project supports. A Ruby, Python or PHP host calls the render sidecar over HTTP. A Node host renders in its own process with <code>createEmberRenderer</code>, or calls a sidecar. Each adapter renders pages and islands, and falls back to the client render when the sidecar is down.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Server</th><th>Veneer package</th><th>How it renders</th><th>Workbench precedent</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Rails 7.1 to 8.x</td><td><code>veneer-rails</code> (gem)</td><td>Sidecar over HTTP</td><td>benchdog, dovetail, scribe, ember-lattice</td><td>Built. CI tests the newest Rails; 7.1 by hand</td></tr>
+      <tr><td>Plain Rack: Sinatra, Hanami, Roda</td><td><code>veneer-core</code> (gem)</td><td>Sidecar over HTTP</td><td>benchdog</td><td>Built. CI tests plain Rack; Sinatra, Roda and Hanami by hand</td></tr>
+      <tr><td>Django 4.2 and later</td><td><code>veneer-django</code> (PyPI)</td><td>Sidecar over HTTP</td><td>benchdog, scribe</td><td>Built</td></tr>
+      <tr><td>Plain WSGI and ASGI</td><td><code>veneer-core</code> (PyPI)</td><td>Sidecar over HTTP</td><td>benchdog</td><td>Built</td></tr>
+      <tr><td>FastAPI</td><td><code>veneer-fastapi</code> (PyPI)</td><td>Sidecar over HTTP</td><td>scribe</td><td>Built</td></tr>
+      <tr><td>Laravel 11 and 12</td><td><code>joegaudet/veneer-laravel</code> (Packagist)</td><td>Sidecar over HTTP</td><td>scribe</td><td>Built. CI tests Laravel 12; 11 by hand</td></tr>
+      <tr><td>Express 4.21 and later</td><td><code>@veneer-ts/express</code></td><td>In the process, or a sidecar</td><td>benchdog, scribe</td><td>Built. The tests use Express 5</td></tr>
+      <tr><td>Fastify 5</td><td><code>@veneer-ts/fastify</code></td><td>In the process, or a sidecar</td><td>benchdog, scribe</td><td>Built</td></tr>
+      <tr><td>Hono 4: Node, Bun, Deno, Workers, Vercel Edge</td><td><code>@veneer-ts/hono</code></td><td>In the process on Node; a sidecar from an edge runtime</td><td>benchdog, scribe, dovetail</td><td>Built. CI runs it on Node, Bun, Deno, workerd and the Edge VM; no real deploy yet</td></tr>
+      <tr><td>NestJS 11</td><td><code>@veneer-ts/nestjs</code></td><td>In the process, or a sidecar</td><td>benchdog</td><td>Built. The tests use the Express platform</td></tr>
+      <tr><td>Next.js 15 and later</td><td><code>@veneer-ts/next</code></td><td>Route handlers: in the process, or a sidecar</td><td>scribe</td><td>Built. CI runs the Edge runtime in the Edge VM; no <code>next build</code> yet</td></tr>
+      <tr><td>Any other Node server</td><td><code>@veneer-ts/ssr</code></td><td><code>createEmberRenderer</code> in the process, or the sidecar</td><td>None</td><td>Built</td></tr>
+    </tbody>
+  </table></div>
   <p>The repo adds a scheduled GitHub Actions workflow, the release bot. It uses CI minutes for each Ember tag. The packages publish to npm, RubyGems.org and PyPI through trusted publishing.</p>
 </section>
 
@@ -410,6 +429,7 @@ img{max-width:100%;height:auto}
       <tr><td>Does stock Ember render in Node with no FastBoot and no bundle?</td><td>Yes. ember-source 7.4.2 is plain ESM. Node module hooks map the bare <code>@ember/*</code> names to its files. The app boots one time, and each request gets its own instance and SimpleDOM document. A small routed app renders at a mean of 1.87 ms (p95 4.13 ms) for each request, with a 16 MB heap.</td><td>The SSR spike, <code>packages/ssr/bench/render.mjs</code></td></tr>
       <tr><td>Are <code>array</code> and <code>hash</code> keywords in strict mode?</td><td>Yes, in ember-source 7.4.2. A rewritten .gjs or .gts file needs no import.</td><td><code>@ember/template-compiler/lib/plugins/auto-import-builtins.js</code> in ember-source 7.4.2</td></tr>
       <tr><td>Which apps come first: client-routed Ember apps, or new apps with Rails or Django routes?</td><td>Not known yet. The answer decides if the <code>visit()</code> renderer or an Inertia adapter comes first.</td><td>Open question</td></tr>
+      <tr><td>How does a Worker or an Edge Function reach the render sidecar?</td><td>Not known yet. A deployed Worker cannot reach 127.0.0.1 of a server, and the sidecar has no authentication. The options: a token option in each client and a check in the sidecar, or a private gateway.</td><td>Open question; <code>packages/hono/README.md</code>, "Security"</td></tr>
       <tr><td>Are SEO and the first paint enough for v1?</td><td>Yes: v1 has no rehydration. Changed on 2026-12-06: rehydration works on ember-source 7.4.2 with the FastBoot-era <code>_renderMode</code>, so it ships as an opt-in shim.</td><td>Assumption; then <code>packages/ember/tests/browser/rehydrate.test.mjs</code></td></tr>
       <tr><td>Is <code>concat</code> a keyword in strict mode?</td><td>No, in ember-source 7.4.2. A .gjs or .gts file with a template string needs <code>import { concat } from '@ember/helper'</code>, and the compiler adds it.</td><td><code>@ember/template-compiler/lib/plugins/auto-import-builtins.js</code> in ember-source 7.4.2</td></tr>
       <tr><td>Can a shim add error boundaries?</td><td>No. The Glimmer VM has no catch for a block, and the renderer stops a root after an error. It needs upstream work (RFC 1235 is open).</td><td><code>packages/shims/README.md</code>, "Not built: error boundaries"</td></tr>
@@ -429,6 +449,7 @@ img{max-width:100%;height:auto}
     <tbody>
       <tr><td>2026-12-05</td><td>Joe Gaudet</td><td>Draft, from the one-pager "Ember, Downstream".</td></tr>
       <tr><td>2026-12-06</td><td>Joe Gaudet</td><td>Added islands, Head, rehydration, template strings, the typed router, <code>withArgs</code>, the codemod and the Workbench adoption table.</td></tr>
+      <tr><td>2026-12-06</td><td>Joe Gaudet</td><td>Added the server support table, and an adapter for each server target of the Workbench projects. The gate tests each adapter against the real render sidecar.</td></tr>
     </tbody>
   </table></div>
 </section>

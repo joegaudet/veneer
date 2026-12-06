@@ -18,10 +18,13 @@ volta run --node 24.11.1 pnpm gate
 ```
 
 `pnpm gate` runs each check that CI runs, in the same order: format, build, lint, typecheck,
-unit tests, the browser test (rehydration in Chromium, with Playwright), the tests of the Rails gem
-and the Django package (Ruby with Bundler, and Python 3, must be on the machine), the docs check
-(skillsaw) and the site (`pnpm site:gate`, as `pages.yml` builds it). Playwright is a pinned dev
-dependency: CI installs its Chromium before the gate. Do not install another Playwright version.
+unit tests, the browser test (rehydration in Chromium, with Playwright), the runtime tests of
+Hono and Next.js (`pnpm test:edge`: Node, Bun, Deno, workerd and the Vercel Edge VM), the tests
+of the Ruby gems, the Python packages and the Laravel package (Ruby 3.2 or later with Bundler,
+Python 3.10 or later, and PHP 8.2 or later with Composer must be on the machine), each host
+adapter against the real render sidecar (`pnpm test:hosts:e2e`), the docs check (skillsaw) and the site
+(`pnpm site:gate`, as `pages.yml` builds it). Playwright is a pinned dev dependency: CI installs
+its Chromium before the gate. Do not install another Playwright version.
 CI runs `pnpm gate` and nothing else. `pnpm gate --from <step>` starts at a later step.
 
 ## The packages
@@ -59,8 +62,24 @@ The other parts are not in `packages/`:
   (`build.mjs`, `plan.mjs`, tests in `lib.test.mjs`). `.github/workflows/ember-source.yml` runs
   it each week. The full build installs and builds ember.js, which takes some minutes.
   `--apply-only` checks only that each patch applies.
-- `ruby/veneer-rails/`: the Rails gem (`pnpm test:rails`).
-- `python/veneer-django/`: the Django package (`pnpm test:django`).
+- `ruby/veneer-core/`: the Ruby core gem `veneer-core` (`require "veneer"`), and `Veneer::Rack`
+  for a plain Rack app, Sinatra, Roda or Hanami.
+- `ruby/veneer-rails/`: the Rails gem, on the core gem. `pnpm test:ruby` tests both gems.
+- `python/veneer-core/`: the Python core package `veneer-core` (`import veneer`), with the pages
+  for a plain WSGI or ASGI app.
+- `python/veneer-django/` and `python/veneer-fastapi/`: the Django and FastAPI packages, on the
+  core package. `pnpm test:python` tests the three packages, each in its own virtualenv.
+- `php/veneer-laravel/`: the Laravel package `joegaudet/veneer-laravel` (`pnpm test:laravel`).
+
+The gem and the PyPI package of the core are `veneer-core`, because the name `veneer` is not free
+on RubyGems.org and on PyPI. The code still loads as `veneer`.
+
+Each host adapter writes the same bytes for the state script, the island markup and the HTML
+document of a page. The fixtures of `@veneer-ts/ssr` are the reference:
+`packages/ssr/tests/fixtures/page-html.json`, and the cases of `islandMarkup` and `stateScript`.
+The Node adapters (`packages/express`, `fastify`, `hono`, `nestjs`, `next`) use `pageHtml` of
+`@veneer-ts/ssr`. They render in the process (`createEmberRenderer`) or send the request to a
+sidecar (`createSidecarClient`).
 
 ## Rules
 
@@ -75,6 +94,11 @@ The other parts are not in `packages/`:
   versions that it supports, and a test fails on another version.
 - The root entry of `@veneer-ts/ssr` imports only Node built-ins. The contract is JSON, so a Ruby
   or Python host can send it. Only the Ember renderer (`@veneer-ts/ssr/ember`) needs SimpleDOM.
+- `@veneer-ts/ssr/fetch` imports no Node built-in, so Hono and Next.js can use it on Workers and
+  on the Edge runtime. `@veneer-ts/hono` and `@veneer-ts/next` import only this entry.
+  `packages/ssr/tests/fetch-entry.test.ts` bundles them and fails on a Node built-in.
+- A relative import in `packages/*/src` ends in `.js` (`from './host.js'`), so the types load
+  in an app with `"moduleResolution": "nodenext"`. `scripts/types.test.mjs` checks the build.
 - The tests render real Ember apps in Node. `vitest.config.ts` and the Node hooks resolve the
   bare Ember names (`@ember/*`) to `ember-source` with one table: `packages/ssr/src/ember-names.ts`.
 - Commit on each gate pass. Stage explicit paths. Do not merge, tag or publish: Joe runs the

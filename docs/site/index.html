@@ -3,15 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Veneer: render your Ember app from Rails, Django or Node</title>
+    <title>Veneer: render your Ember app from Rails, Django, Laravel or Node</title>
     <meta
       name="description"
-      content="Veneer is a downstream distribution of Ember. It adds a render contract that a Rails, Django or Node server can call, array and object literals in templates, typed query params and context providers. It does not fork Ember."
+      content="Veneer is a downstream distribution of Ember. It adds a render contract that a Rails, Django, Laravel or Node server can call, array and object literals in templates, typed query params and context providers. It does not fork Ember."
     />
     <link rel="canonical" href="https://joegaudet.com/veneer/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Veneer" />
-    <meta property="og:title" content="Veneer: render your Ember app from Rails, Django or Node" />
+    <meta
+      property="og:title"
+      content="Veneer: render your Ember app from Rails, Django, Laravel or Node"
+    />
     <meta
       property="og:description"
       content="A downstream distribution of Ember: server rendering, template literals, typed query params and context providers."
@@ -22,7 +25,7 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Veneer: render your Ember app from Rails, Django or Node."
+      content="Veneer: render your Ember app from Rails, Django, Laravel or Node."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#0b0b14" />
@@ -68,14 +71,15 @@
         <div class="hero-copy">
           <p class="eyebrow">A downstream distribution of Ember 6.8 and later</p>
           <h1>
-            Render your Ember app from <span class="gradient-text">Rails, Django or Node</span>.
+            Render your Ember app from
+            <span class="gradient-text">Rails, Django, Laravel or Node</span>.
           </h1>
           <p class="hero-sub">
             Veneer is a set of packages on top of stock Ember. The first package,
-            <code>@veneer-ts/ssr</code>, has one render contract that a Rails, Django or Node server
-            can call. Later packages add array and object literals in templates, typed query params
-            and context providers. Veneer is on the bench: the plan is ready and the code has
-            started.
+            <code>@veneer-ts/ssr</code>, has one render contract that a Rails, Django, Laravel,
+            FastAPI or Node server can call. Later packages add array and object literals in
+            templates, typed query params and context providers. Veneer is on the bench: the plan is
+            ready and the code has started.
           </p>
           <div class="hero-actions">
             <a class="button" href="docs/index.html">Read the plan</a>
@@ -165,12 +169,16 @@
           </p>
           <ul class="cards">
             <li class="card">
-              <h3>Server rendering from Rails, Django or Node <span class="tag">Built</span></h3>
+              <h3>
+                Server rendering from Ruby, Python, PHP or Node <span class="tag">Built</span>
+              </h3>
               <p>
                 A host server sends a request to a render sidecar and gets the HTML of the page. The
                 host gives the data, so the Ember app does not fetch it again on the server. A small
                 app can embed the renderer with mini_racer or py_mini_racer. A small routed app
-                renders in 1.87 ms on Node 24, with no FastBoot.
+                renders in 1.87 ms on Node 24, with no FastBoot. Adapters: Rails and each Rack app,
+                Django, FastAPI and each WSGI or ASGI app, Laravel, Express, Fastify, Hono, NestJS
+                and Next.js.
               </p>
               <pre>
 render({ url, headers, props })
@@ -341,9 +349,9 @@ render({ url, headers, props })
           <h2 id="status-title">The release steps</h2>
           <p class="lead">
             Veneer is on the bench. Each package is built and tested: the renderers and the sidecar,
-            the Ember addon, the Rails gem, the Django package, the literals, the query params, the
-            typed router, the shims, the codemod and the patched <code>ember-source</code>. No
-            package is released yet.
+            the Ember addon, the host adapters for Ruby, Python, PHP and Node, the literals, the
+            query params, the typed router, the shims, the codemod and the patched
+            <code>ember-source</code>. No package is released yet.
           </p>
           <ol class="steps">
             <li>
@@ -354,7 +362,10 @@ render({ url, headers, props })
               The release bot, and <code>@veneer-ts/ember-source</code> with the context patch.
               Built. The publish step waits for a change to the release kit.
             </li>
-            <li>The Rails gem and the Django package, which call the render sidecar. Built.</li>
+            <li>
+              The host adapters: Rails and each Rack app, Django, FastAPI and each WSGI or ASGI app,
+              Laravel, Express, Fastify, Hono, NestJS and Next.js. Built.
+            </li>
             <li>
               Template literals. Built. Glint, Prettier and the linter get the same change next.
             </li>

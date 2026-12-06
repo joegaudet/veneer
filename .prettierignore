@@ -21,7 +21,10 @@ python/**/.pytest_cache/
 python/**/.ruff_cache/
 ruby/**/vendor/
 ruby/**/.bundle/
+php/**/vendor/
 
 # The fixture apps of the codemod: the tests compare them byte for byte, and Prettier cannot
 # read a Veneer literal.
 packages/codemod/tests/fixtures/
+# A Django template is written byte for byte: the same bytes as pageHtml of @veneer-ts/ssr.
+python/veneer-django/src/veneer_django/templates/
