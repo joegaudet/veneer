@@ -1,7 +1,7 @@
 {
   "name": "@veneer-ts/test-support",
   "version": "0.0.0",
-  "description": "Test helpers for Veneer: request builders, and the Harnessed harnesses when components arrive.",
+  "description": "Test helpers for Veneer: request builders, and component and route tests that render Ember in Node.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",
   "repository": {
@@ -23,6 +23,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./ember": {
+      "types": "./dist/ember.d.ts",
+      "default": "./dist/ember.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -36,9 +40,22 @@
     "prepack": "node ../../scripts/legal-files.mjs . && tsup"
   },
   "dependencies": {
-    "@veneer-ts/ssr": "workspace:*"
+    "@simple-dom/serializer": "^1.4.0",
+    "@simple-dom/void-map": "^1.4.0",
+    "@veneer-ts/ssr": "workspace:*",
+    "simple-dom": "^1.4.0"
+  },
+  "peerDependencies": {
+    "ember-source": ">=6.8.0"
+  },
+  "peerDependenciesMeta": {
+    "ember-source": {
+      "optional": true
+    }
   },
   "devDependencies": {
+    "@simple-dom/interface": "^1.4.0",
+    "ember-source": "7.4.2",
     "tsup": "^8.5.1"
   },
   "publishConfig": {

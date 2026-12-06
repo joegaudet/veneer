@@ -7,6 +7,7 @@
     "allowImportingTsExtensions": true,
     "paths": {
       "@veneer-ts/ssr/ember": ["./packages/ssr/src/ember.ts"],
+      "@veneer-ts/test-support/ember": ["./packages/test-support/src/ember.ts"],
       "@veneer-ts/*": ["./packages/*/src/index.ts"],
       "@veneer-ts/ember/services/veneer": ["./packages/ember/src/services/veneer.ts"]
     }
