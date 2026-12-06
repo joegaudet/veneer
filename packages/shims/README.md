@@ -72,6 +72,39 @@ All the paths are in `node_modules/ember-source/` of ember-source 7.4.2.
 - The merge of the args: `VM_PREPARE_ARGS_OP` (`args.named.merge(...)`) and
   `NamedArgumentsImpl.merge` in `dist/dev/packages/shared-chunks/arguments-LEaMCStR.js`.
 
+### In Ember Inspector
+
+Ember Inspector shows the debug render tree. In this tree, a child of `withArgs` has the same
+name as a child of `(component)`. `withArgs` does not make a name worse, and it does not add a
+node to the tree. `tests/with-args.test.ts` renders each case with `withArgs` and with
+`(component)`, and reads the tree as Ember Inspector does (`captureRenderTree` of
+`@ember/debug`). The names in ember-source 7.4.2:
+
+- `(withArgs Greeting @options)`, with `Greeting` a class component: `Greeting`, the name of the
+  class.
+- `(withArgs Badge @options)`, with `Badge` a template-only component:
+  `(unknown template-only component)`. `<Layout @body={{withArgs Badge this.args}} />` gives
+  `Layout`, then `(unknown template-only component)`.
+- `(component Greeting)` and `(component Badge)` give the same names.
+- Only a direct invocation, `<Badge />`, gives a template-only component its local name, `Badge`.
+- Glimmer keeps one name for each component in a renderer, and the first name stays. When a
+  template invokes `<Badge />` before the curried component renders, the curried component is
+  `Badge` too. When the curried component renders first, a later `<Badge />` in a different
+  template has no name. This is the same with `(component)`.
+
+`withArgs` cannot give the local name. In ember-source 7.4.2
+(`dist/dev/packages/shared-chunks/arguments-LEaMCStR.js`):
+
+- The template compiler gives the local name only to a direct invocation:
+  `constants.component(definition, owner, false, lexical?.at(...))` in
+  `shared-chunks/index-BYUSIu_W.js`, line 65.
+- A value in the scope of a template has no debug label: `createConstRef(value, false)` in
+  `VM_CONSTANT_REFERENCE_OP`, lines 380-384. Thus the helper cannot read the name `Badge`.
+- `VM_RESOLVE_DYNAMIC_COMPONENT_OP` and `VM_RESOLVE_CURRIED_COMPONENT_OP` give the label of the
+  invocation (`<B>`) only to a component that is not curried: lines 978-983 and 1003-1008.
+- `VM_PREPARE_ARGS_OP` gets the definition of a curried component with
+  `constants.component(resolvedDefinition, owner)`, with no name: line 1082.
+
 ## The pin
 
 `src/version.ts` has `SUPPORTED_EMBER`, `>=7.4.0 <7.7.0`. It is the same range as the peer

@@ -1,15 +1,18 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import Application from '@ember/application'
+import type ApplicationInstance from '@ember/application/instance'
 import Service from '@ember/service'
 import Component from '@glimmer/component'
 import { on } from '@ember/modifier'
-import { getOwner } from '@ember/owner'
+import { getOwner, type default as Owner } from '@ember/owner'
 import { renderSettled } from '@ember/renderer'
 import { trackedObject } from '@ember/reactive/collections'
 import { template } from '@ember/template-compiler/runtime'
 import { islandMarkup } from '@veneer-ts/ssr'
 import { bootIslands } from '@veneer-ts/ember'
+import { ConstantsImpl } from '@glimmer/program'
 import { openPage, type Page } from './support/dom'
+import { componentTree, node } from './support/render-tree'
 
 interface Post {
   title: string
@@ -167,5 +170,82 @@ describe('bootIslands', () => {
     await new Promise(done => setTimeout(done, 0))
     expect(destroyed).toEqual(['Counter'])
     expect(rootOf('Counter').innerHTML).toBe('')
+  })
+})
+
+// The components of the tests of the debug render tree. `Card` is a class component with a
+// child, `Note` is template-only, and `Shelf` renders `Card`.
+const Tag = template('<b>{{@label}}</b>')
+class Card extends Component<{ Args: { title: string } }> {
+  static {
+    template('<article>{{@title}} <Tag @label="new" /></article>', {
+      component: this,
+      scope: () => ({ Tag }),
+    })
+  }
+}
+const Note = template('<p>{{@text}}</p>')
+const Shelf = template('<section><Card @title="inner" /></section>', { scope: () => ({ Card }) })
+class Broken extends Component {
+  static {
+    template('<p>never</p>', { component: this })
+  }
+  constructor(owner: Owner, args: object) {
+    super(owner, args)
+    throw new Error('Broken cannot render')
+  }
+}
+
+// An app instance as the owner of the islands. `componentTree` gives it to `captureRenderTree`,
+// as Ember Inspector does.
+async function appOwner(): Promise<ApplicationInstance> {
+  const app = Application.create({ autoboot: false, Resolver }) as Application
+  await app.boot()
+  return app.buildInstance()
+}
+
+describe('bootIslands in the debug render tree (Ember Inspector)', () => {
+  let owner: ApplicationInstance | undefined
+  afterEach(() => {
+    owner?.destroy()
+    owner = undefined
+  })
+
+  it('names each island root by its island name, and keeps the names of its children', async () => {
+    page = openPage(island('Card', { title: 'a' }) + island('Note', { text: 'b' }))
+    owner = await appOwner()
+    const handle = bootIslands({ islands: { Card, Note }, owner })
+    expect(componentTree(owner)).toEqual([node('Card', node('Tag')), node('Note')])
+    handle.destroy()
+  })
+
+  it('keeps the name of an island component that a different island renders', async () => {
+    page = openPage(island('Card', { title: 'a' }) + island('Shelf', {}))
+    owner = await appOwner()
+    const handle = bootIslands({ islands: { Card, Shelf }, owner })
+    expect(componentTree(owner)).toEqual([
+      node('Card', node('Tag')),
+      node('Shelf', node('Card', node('Tag'))),
+    ])
+    handle.destroy()
+  })
+
+  it('uses the island name of the page, not the name of the class', async () => {
+    page = openPage(island('Featured', { title: 'a' }))
+    owner = await appOwner()
+    const handle = bootIslands({ islands: { Featured: Card }, owner })
+    expect(componentTree(owner)).toEqual([node('Featured', node('Tag'))])
+    handle.destroy()
+  })
+
+  it('puts back the Glimmer method after the render, also after an error', async () => {
+    const component = ConstantsImpl.prototype.component
+    page = openPage(island('Note', { text: 'a' }))
+    owner = await appOwner()
+    bootIslands({ islands: { Note }, owner }).destroy()
+    expect(ConstantsImpl.prototype.component).toBe(component)
+    page.document.body.innerHTML = island('Broken', {})
+    expect(() => bootIslands({ islands: { Broken }, owner })).toThrow('Broken cannot render')
+    expect(ConstantsImpl.prototype.component).toBe(component)
   })
 })

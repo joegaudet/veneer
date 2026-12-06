@@ -10,6 +10,7 @@ import { trackedObject } from '@ember/reactive/collections'
 import { template } from '@ember/template-compiler/runtime'
 import Component from '@glimmer/component'
 import { getValue } from '@glimmer/tracking/primitives/cache'
+import { captureRenderTree } from '@ember/debug'
 import { createDocument } from 'simple-dom'
 import { createEmberRenderer } from '@veneer-ts/ssr/ember'
 import { withArgs } from '@veneer-ts/shims'
@@ -68,7 +69,7 @@ const Slot = template('<div><@body /></div>')
 
 const scope = { withArgs, Greeting, Badge, Forward, Slot }
 
-function createApp(source: string, model: () => object) {
+function createApp(source: string, model: () => object, extra: object = {}) {
   const app = Application.create({ autoboot: false, Resolver } as object) as Application
   app.register('router:main', Router)
   app.register(
@@ -80,7 +81,7 @@ function createApp(source: string, model: () => object) {
     },
   )
   app.register('template:application', template('<main>{{outlet}}</main>'))
-  app.register('template:index', template(source, { scope: () => scope }))
+  app.register('template:index', template(source, { scope: () => ({ ...scope, ...extra }) }))
   return app
 }
 
@@ -114,8 +115,8 @@ afterEach(() => {
   created = 0
 })
 
-async function boot(source: string, model: object): Promise<() => string> {
-  const app = createApp(source, () => model)
+async function boot(source: string, model: object, extra: object = {}): Promise<() => string> {
+  const app = createApp(source, () => model, extra)
   await app.boot()
   const instance = app.buildInstance()
   instances.push(instance)
@@ -311,5 +312,147 @@ describe('withArgs and tracked state', () => {
     state.args = { name: 'ada', greeting: 'Hello' }
     await renderSettled()
     expect(text()).toBe('Hello, ADA')
+  })
+})
+
+// The debug render tree, as Ember Inspector reads it:
+//
+// - Ember Inspector calls `captureRenderTree(owner)` of '@ember/debug' and shows `node.name`
+//   (ember-inspector f02d5209, packages/ember-debug/lib/ember.js, line 189, and
+//   packages/ember-debug/lib/render-tree.js, lines 346 and 585-696).
+// - In ember-source 7.4.2, `captureRenderTree` reads each renderer that has a live root
+//   (dist/dev/packages/shared-chunks/capture-render-tree-BVuL_Ttu.js), and each node comes from
+//   `DebugRenderTreeImpl.capture()` (dist/dev/packages/shared-chunks/arguments-LEaMCStR.js,
+//   lines 197-326). The dev build always records the tree: `_DEBUG_RENDER_TREE` is `true`
+//   (dist/dev/packages/shared-chunks/env-g-kaAFLN.js, line 84).
+// - The name of a component is `definition.resolvedName ?? definition.debugName ??
+//   manager.getDebugName(definition.state)` (`getDebugName`, arguments-LEaMCStR.js, line 327).
+interface TreeNode {
+  name: string
+  children: TreeNode[]
+}
+const node = (name: string, ...children: TreeNode[]): TreeNode => ({ name, children })
+type Captured = ReturnType<typeof captureRenderTree>[number]
+const components = (nodes: readonly Captured[]): TreeNode[] =>
+  nodes.flatMap(captured =>
+    captured.type === 'component'
+      ? [node(captured.name, ...components(captured.children))]
+      : components(captured.children),
+  )
+
+/** The components of the index template, by name, as Ember Inspector shows them. */
+async function inspect(source: string, extra: object = {}): Promise<TreeNode[]> {
+  await boot(source, { name: 'ada', greeting: 'Hello', label: 'x', count: 1 }, extra)
+  // One app: the components of the route templates of `application` and `index`, then the
+  // components of the test.
+  const [application, ...others] = components(captureRenderTree(instances.at(-1)!))
+  expect(others).toEqual([])
+  expect(application!.children).toHaveLength(1)
+  return application!.children[0]!.children
+}
+
+// The name of a template-only component that has no local name: the default `name` of
+// `TemplateOnlyComponentDefinition` in
+// node_modules/ember-source/dist/dev/packages/shared-chunks/template-only-DHdQevpG.js.
+const UNNAMED = '(unknown template-only component)'
+
+// A class component that gives all of its args to `Badge` through `<Slot @body={{...}} />`.
+const panel = (body: string) =>
+  class Panel extends Component {
+    static {
+      template(`<Slot @body={{${body}}} />`, { component: this, scope: () => scope })
+    }
+  }
+
+// A template that renders `Badge` directly, after the curried component renders.
+const Later = template('<i><Badge @label="later" @count={{2}} /></i>', { scope: () => ({ Badge }) })
+
+describe('withArgs in the debug render tree (Ember Inspector)', () => {
+  // Each case renders the child with withArgs, and with the component keyword of stock Ember.
+  // The names are the same. Each render is a test of its own: Ember removes a destroyed app from
+  // the tree only after a microtask.
+  describe.each([
+    {
+      case: 'a class component in a let block',
+      withArgs: { source: '{{#let (withArgs Greeting @model) as |G|}}<G />{{/let}}' },
+      component: {
+        source:
+          '{{#let (component Greeting name=@model.name greeting=@model.greeting) as |G|}}<G />{{/let}}',
+      },
+      names: [node('Greeting')],
+    },
+    {
+      case: 'a template-only component in a let block',
+      withArgs: { source: '{{#let (withArgs Badge @model) as |B|}}<B />{{/let}}' },
+      component: {
+        source:
+          '{{#let (component Badge label=@model.label count=@model.count) as |B|}}<B />{{/let}}',
+      },
+      names: [node(UNNAMED)],
+    },
+    {
+      case: 'a component as the arg of a different component',
+      withArgs: { source: '<Slot @body={{withArgs Badge @model}} />' },
+      component: {
+        source: '<Slot @body={{component Badge label=@model.label count=@model.count}} />',
+      },
+      names: [node('Slot', node(UNNAMED))],
+    },
+    {
+      case: 'all the args of the parent (this.args) to a component as an arg',
+      withArgs: {
+        source: '<Panel @label="x" @count={{1}} />',
+        scope: { Panel: panel('withArgs Badge this.args') },
+      },
+      component: {
+        source: '<Panel @label="x" @count={{1}} />',
+        scope: { Panel: panel('component Badge label=@label count=@count') },
+      },
+      names: [node('Panel', node('Slot', node(UNNAMED)))],
+    },
+    {
+      case: 'a component that the same template also invokes directly',
+      withArgs: {
+        source:
+          '<Badge @label="a" @count={{1}} />{{#let (withArgs Badge @model) as |B|}}<B />{{/let}}',
+      },
+      component: {
+        source:
+          '<Badge @label="a" @count={{1}} />' +
+          '{{#let (component Badge label=@model.label count=@model.count) as |B|}}<B />{{/let}}',
+      },
+      names: [node('Badge'), node('Badge')],
+    },
+    {
+      case: 'a direct invocation in a different template, after the curried component',
+      withArgs: {
+        source: '{{#let (withArgs Badge @model) as |B|}}<B />{{/let}}<Later />',
+        scope: { Later },
+      },
+      component: {
+        source:
+          '{{#let (component Badge label=@model.label count=@model.count) as |B|}}<B />{{/let}}' +
+          '<Later />',
+        scope: { Later },
+      },
+      names: [node(UNNAMED), node('Later', node(UNNAMED))],
+    },
+  ])('$case', ({ withArgs, component, names }) => {
+    it('withArgs', async () => {
+      expect(await inspect(withArgs.source, withArgs.scope)).toEqual(names)
+    })
+
+    it('the component keyword of stock Ember', async () => {
+      expect(await inspect(component.source, component.scope)).toEqual(names)
+    })
+  })
+
+  // A direct invocation gives a template-only component its local name. A curried component
+  // (withArgs or the component keyword) cannot have it in ember-source 7.4.2. See the README.
+  it.each([
+    ['<Badge @label="x" @count={{1}} />', [node('Badge')]],
+    ['<Greeting @name="ada" @greeting="Hi" />', [node('Greeting')]],
+  ])('a direct invocation, %s, has the local name', async (source, names) => {
+    expect(await inspect(source)).toEqual(names)
   })
 })

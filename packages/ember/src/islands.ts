@@ -1,5 +1,6 @@
 import { renderComponent } from '@ember/renderer'
 import { destroy } from '@ember/destroyable'
+import { withIslandNames } from './island-names.js'
 
 /** The attribute of the outer element of an island. Its value is the name of the island. */
 export const ISLAND_ATTRIBUTE = 'data-veneer-island'
@@ -23,6 +24,7 @@ export interface Islands {
 }
 
 interface Found {
+  name: string
   component: object
   into: Element
   props: Record<string, unknown>
@@ -51,7 +53,7 @@ function read(element: Element, islands: Record<string, object>): Found {
   }
   if (!isRecord(props))
     throw new Error(`bootIslands: the props of the island "${name}" are not a JSON object`)
-  return { component, into, props }
+  return { name, component, into, props }
 }
 
 /**
@@ -65,6 +67,8 @@ function read(element: Element, islands: Record<string, object>): Found {
  *
  * It uses `renderComponent` from `@ember/renderer`
  * (https://api.emberjs.com/ember/release/functions/@ember%2Frenderer/renderComponent, RFC 1099).
+ * In the debug render tree (Ember Inspector), each island root has its island name. When two
+ * island names have the same component, the first name in the page wins.
  *
  * ```ts
  * import { bootIslands } from '@veneer-ts/ember'
@@ -79,8 +83,12 @@ export function bootIslands({ islands, owner, root = document }: BootIslandsOpti
   )
   // One owner for all the islands of the call, so they share one renderer.
   const shared = owner ?? {}
-  const results = found.map(({ component, into, props }) =>
-    renderComponent(component, { into, owner: shared, args: props }),
+  const names = new Map<object, string>()
+  for (const { name, component } of found) if (!names.has(component)) names.set(component, name)
+  const results = withIslandNames(names, () =>
+    found.map(({ component, into, props }) =>
+      renderComponent(component, { into, owner: shared, args: props }),
+    ),
   )
   return {
     destroy() {

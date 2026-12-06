@@ -114,6 +114,30 @@ Without Veneer, a Rails or Django page with Ember widgets has an empty element f
 until the bundle loads. With Veneer, the page has the server HTML of each widget, and the
 browser makes it live.
 
+### The names in Ember Inspector
+
+Ember Inspector shows the debug render tree. In this tree, each island root has its island
+name: `PostCard` for `bootIslands({ islands: { PostCard } })`. The components in an island keep
+the names that their templates give.
+
+Without the shim, `renderComponent` gives each root the name `{ROOT}`, also for a class
+component. All the islands of a `bootIslands` call share one renderer. Thus, when `PostCard` is
+an island, a `<PostCard />` in a different island also has the name `{ROOT}`.
+
+- When two island names have the same component, the first name in the page wins. Glimmer keeps
+  one name for each component in a renderer.
+- The shim uses private APIs of ember-source. While `bootIslands` renders, it changes the debug
+  name `{ROOT}` that `renderInvocation` of `@glimmer/runtime` gives to `ConstantsImpl.component`
+  of `@glimmer/program`. After the render, it puts back the method, also after an error.
+  `src/island-names.ts` has the files and the lines in ember-source 7.4.2.
+- The shim supports ember-source 7.4.x only. On a different version, it does nothing, and the
+  roots have the name `{ROOT}`. Then `tests/islands.test.ts` fails: test the shim again before
+  you change the version, then change the pin.
+- We know of no RFC or PR that changes the root name. The main branch of ember.js (4c31bb5e,
+  2026-12-05) still has `{ROOT}`.
+- The app bundle must resolve `@glimmer/program` to ember-source. Embroider does this: it is in
+  the `renamed-modules` of ember-source.
+
 ## Rehydration
 
 Render with `createEmberRenderer({ app, rehydrate: true })` on the server. Then boot the app in

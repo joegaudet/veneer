@@ -1,7 +1,8 @@
 import { defineConfig } from 'tsup'
 
 // JS only: `tsc --build` writes the declarations next to it. The app bundles the addon, so the
-// `@ember/*` names stay bare: Embroider resolves them in the app.
+// `@ember/*` and `@glimmer/*` names stay bare: Embroider resolves them in the app, to the
+// ember-source of the app (the `renamed-modules` of ember-source have `@glimmer/program`).
 export default defineConfig({
   entry: { index: 'src/index.ts', 'services/veneer': 'src/services/veneer.ts' },
   format: ['esm'],
@@ -11,5 +12,5 @@ export default defineConfig({
   sourcemap: true,
   clean: false,
   treeshake: true,
-  external: [/^@ember\//],
+  external: [/^@ember\//, /^@glimmer\//],
 })
