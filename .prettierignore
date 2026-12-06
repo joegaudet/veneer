@@ -21,3 +21,7 @@ python/**/.pytest_cache/
 python/**/.ruff_cache/
 ruby/**/vendor/
 ruby/**/.bundle/
+
+# The fixture apps of the codemod: the tests compare them byte for byte, and Prettier cannot
+# read a Veneer literal.
+packages/codemod/tests/fixtures/

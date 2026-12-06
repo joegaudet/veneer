@@ -1,0 +1,4 @@
+{{#each @rows as |row hash|}}
+  <Row @cells={{[row.a, row.b]}} @meta={{hash id=hash}} />
+{{/each}}
+{{yield (hash header=(component "data-table/header" columns=["a", "b"]))}}

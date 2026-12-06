@@ -1,0 +1,205 @@
+// The edit of the Vite config: `veneerLiterals()` from '@veneer-ts/compiler/vite' goes first in
+// the plugins list. The plugin has `enforce: 'pre'` (packages/compiler/src/vite.ts), so Vite runs
+// it before the plugins that compile the templates in each place of the list. The first place
+// makes the order clear to a reader.
+//
+// The edit is a careful text edit, not a parse: it knows one shape, a config with one
+// `plugins: [` list. For a different shape it stops with a `ViteConfigError`. After each edit,
+// content-tag parses the result, so an edit never gives a config that does not parse.
+import { Preprocessor } from 'content-tag'
+import { applyEdits, type Edit } from './changes'
+import { codeOnly, namedImports, occurrences, removeSpecifiers, wholeLines } from './script'
+
+export const PLUGIN = 'veneerLiterals'
+export const PLUGIN_MODULE = '@veneer-ts/compiler/vite'
+
+/** A Vite config that the edit does not know. */
+export class ViteConfigError extends Error {
+  override name = 'ViteConfigError'
+}
+
+/** The names of the Vite config, in the order that Vite reads them. */
+export const VITE_CONFIGS = [
+  'vite.config.js',
+  'vite.config.mjs',
+  'vite.config.ts',
+  'vite.config.cjs',
+  'vite.config.mts',
+  'vite.config.cts',
+]
+
+function pluginImport(source: string, code: string) {
+  return namedImports(source, code).find(
+    statement =>
+      statement.from === PLUGIN_MODULE &&
+      statement.specifiers.some(specifier => specifier.text === PLUGIN),
+  )
+}
+
+/** The offsets of each `veneerLiterals(` call in the code. */
+function pluginCalls(code: string): number[] {
+  return occurrences(code, PLUGIN).filter(offset =>
+    /^\s*\(/.test(code.slice(offset + PLUGIN.length)),
+  )
+}
+
+/** `true` when the config imports `veneerLiterals` and calls it. */
+export function hasVeneerLiterals(source: string): boolean {
+  const code = codeOnly(source)
+  return pluginImport(source, code) !== undefined && pluginCalls(code).length > 0
+}
+
+function checkParses(result: string, filename: string, what: string): string {
+  try {
+    new Preprocessor().parse(result, { filename })
+  } catch (error) {
+    throw new ViteConfigError(
+      `${filename}: the edit gives a config that does not parse (${String(error)}). ${what}`,
+    )
+  }
+  return result
+}
+
+const byHand = (filename: string) =>
+  `Add it by hand: import { ${PLUGIN} } from '${PLUGIN_MODULE}', and put ${PLUGIN}() first in the plugins of ${filename}.`
+
+/** Adds the import of `veneerLiterals` and the call first in the plugins list. */
+export function addVeneerLiterals(source: string, filename: string): string {
+  const code = codeOnly(source)
+  const imported = pluginImport(source, code) !== undefined
+  const called = pluginCalls(code).length > 0
+  if (imported && called) return source
+  if (imported || called || occurrences(code, PLUGIN).length > 0) {
+    throw new ViteConfigError(
+      `${filename} has ${PLUGIN}, but not the import and the call in the plugins. ${byHand(filename)}`,
+    )
+  }
+  const esm = /(?<![\w$.])(import|export)(?![\w$])/.test(code)
+  if (!esm && /(?<![\w$.])(require\s*\(|module\.exports)/.test(code)) {
+    throw new ViteConfigError(
+      `${filename} is a CommonJS module. Veneer needs a config that is an ES module (vite.config.mjs).`,
+    )
+  }
+  const lists = [...code.matchAll(/(?<![\w$])plugins\s*:\s*\[/g)]
+  if (lists.length === 0) {
+    throw new ViteConfigError(`${filename} has no "plugins: [" list. ${byHand(filename)}`)
+  }
+  if (lists.length > 1) {
+    throw new ViteConfigError(
+      `${filename} has two or more "plugins: [" lists, and the codemod does not know which one is the app's. ${byHand(filename)}`,
+    )
+  }
+  const bracket = lists[0]!.index + lists[0]![0].length - 1
+  const edits: Edit[] = [pluginEdit(source, code, bracket), importEdit(source, code)]
+  return checkParses(applyEdits(source, edits), filename, byHand(filename))
+}
+
+function pluginEdit(source: string, code: string, bracket: number): Edit {
+  const lineEnd = code.indexOf('\n', bracket)
+  const restOfLine = code.slice(bracket + 1, lineEnd === -1 ? code.length : lineEnd)
+  if (lineEnd !== -1 && /^\s*$/.test(restOfLine)) {
+    // A list on lines of its own: the plugin goes on a new line before the first item.
+    let lineStart = lineEnd + 1
+    while (/^[ \t]*\r?$/.test(source.slice(lineStart, source.indexOf('\n', lineStart)))) {
+      lineStart = source.indexOf('\n', lineStart) + 1
+    }
+    const line = source.slice(lineStart)
+    let indent = /^[ \t]*/.exec(line)![0]
+    if (line.trimStart().startsWith(']')) indent += '  '
+    const eol = source[lineEnd - 1] === '\r' ? '\r\n' : '\n'
+    return { start: lineStart, end: lineStart, text: `${indent}${PLUGIN}(),${eol}` }
+  }
+  let first = bracket + 1
+  while (/\s/.test(code[first] ?? '')) first += 1
+  if (code[first] === ']') return { start: first, end: first, text: `${PLUGIN}()` }
+  return { start: first, end: first, text: `${PLUGIN}(), ` }
+}
+
+function importEdit(source: string, code: string): Edit {
+  const statement = /import[\s\S]*?(['"])[^'"\n]*\1([ \t]*;)?/y
+  let end = -1
+  let quote = "'"
+  let semicolon = /;[ \t]*\r?$/m.test(code)
+  for (const match of code.matchAll(/(?<![\w$.])import(?=\s*[\w${*'"])/g)) {
+    statement.lastIndex = match.index
+    const parsed = statement.exec(source)
+    if (!parsed) continue
+    end = match.index + parsed[0].length
+    quote = parsed[1]!
+    semicolon = parsed[2] !== undefined
+  }
+  const text = `import { ${PLUGIN} } from ${quote}${PLUGIN_MODULE}${quote}${semicolon ? ';' : ''}`
+  if (end === -1) {
+    const start = source.startsWith('#!') ? source.indexOf('\n') + 1 : 0
+    return { start, end: start, text: `${text}\n` }
+  }
+  const newline = source.indexOf('\n', end)
+  const at = newline === -1 ? source.length : newline + 1
+  const eol = source[newline - 1] === '\r' ? '\r\n' : '\n'
+  return { start: at, end: at, text: newline === -1 ? `\n${text}` : `${text}${eol}` }
+}
+
+/** Removes the import and each call of `veneerLiterals`: the reverse of `addVeneerLiterals`. */
+export function removeVeneerLiterals(source: string, filename: string): string {
+  const code = codeOnly(source)
+  const edits: Edit[] = []
+  for (const start of pluginCalls(code)) {
+    const end = closingParen(code, code.indexOf('(', start))
+    if (end === -1) throw new ViteConfigError(`${filename}: the call of ${PLUGIN} has no ")".`)
+    edits.push(removeItem(source, code, start, end))
+  }
+  const statement = pluginImport(source, code)
+  if (statement) {
+    const removed =
+      statement.specifiers.length === 1
+        ? [wholeLines(source, statement.start, statement.end)]
+        : removeSpecifiers(source, statement, new Set([PLUGIN]))
+    if (!removed) {
+      throw new ViteConfigError(`${filename}: remove the import of ${PLUGIN} by hand.`)
+    }
+    edits.push(...removed)
+  }
+  if (edits.length === 0) return source
+  return checkParses(
+    applyEdits(source, edits),
+    filename,
+    `Remove ${PLUGIN} from ${filename} by hand.`,
+  )
+}
+
+/** The offset after the ")" that closes the "(" at `open`, or -1. */
+function closingParen(code: string, open: number): number {
+  let depth = 0
+  for (let i = open; i < code.length; i += 1) {
+    if (code[i] === '(') depth += 1
+    else if (code[i] === ')') {
+      depth -= 1
+      if (depth === 0) return i + 1
+    }
+  }
+  return -1
+}
+
+/** The edit that removes the list item at [start, end) with its comma. */
+function removeItem(source: string, code: string, start: number, end: number): Edit {
+  const lineStart = source.lastIndexOf('\n', start - 1) + 1
+  const newline = source.indexOf('\n', end)
+  const lineEnd = newline === -1 ? source.length : newline + 1
+  if (
+    /^[ \t]*$/.test(source.slice(lineStart, start)) &&
+    /^[ \t]*,?\s*$/.test(code.slice(end, lineEnd))
+  ) {
+    return { start: lineStart, end: lineEnd, text: '' }
+  }
+  let next = end
+  while (/[ \t]/.test(code[next] ?? '')) next += 1
+  if (code[next] === ',') {
+    let after = next + 1
+    while (/[ \t]/.test(code[after] ?? '')) after += 1
+    return { start, end: after, text: '' }
+  }
+  let previous = start - 1
+  while (/\s/.test(code[previous] ?? '')) previous -= 1
+  if (code[previous] === ',') return { start: previous, end, text: '' }
+  return { start, end, text: '' }
+}

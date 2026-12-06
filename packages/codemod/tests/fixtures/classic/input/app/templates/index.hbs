@@ -1,0 +1,17 @@
+{{! The cards of the home page. (array) and (hash) in a comment do not change. }}
+<h1 class="title">Home</h1>
+
+{{#each (array "red" "green" "blue") as |color|}}
+  <Swatch @color={{color}} @label={{concat "Color: " color}} />
+{{/each}}
+
+<Card
+  @title="Welcome"
+  @options={{hash
+    collapsible=true
+    tags=(array "new" "featured")
+  }}
+/>
+
+{{!-- An object literal cannot have a positional argument, so this call stays. --}}
+{{my-helper (hash "x" a=1)}}

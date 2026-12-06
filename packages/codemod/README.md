@@ -1,0 +1,169 @@
+# @veneer-ts/codemod
+
+The `veneer` command moves an Ember app to [Veneer](https://joegaudet.com/veneer/), and moves it
+back. For each file that `veneer adopt` changes, it writes a test in the app. The test shows that
+the change is safe.
+
+> Veneer is not released. The `@veneer-ts` packages are not on npm yet. After `veneer adopt`,
+> the install of the app fails until Veneer is released.
+
+## Commands
+
+```sh
+veneer adopt [path] [--features <list>] [--no-tests] [--dry-run]
+veneer eject [path] [--dry-run]
+```
+
+- `path` is the folder of the app, with its `package.json`. The default is the current folder.
+- `adopt` moves the app to Veneer. It writes a test for each file that it changes.
+- `eject` moves the app back to stock Ember. It removes the tests that `adopt` wrote.
+- `--features` gives the parts of Veneer for `adopt`, with commas. The default is
+  `literals,strings,vite,service`.
+- `--no-tests` tells `adopt` to write no tests.
+- `--dry-run` shows a unified diff of each change. It writes no file.
+
+The command does not install packages. After `adopt` or `eject`, install the dependencies with
+your package manager, then build the app and run its tests.
+
+The exit code is 0 when the command is done. It is 1 when the command found an error: then it
+writes no file. It is 2 for a usage error: an unknown command or feature, or a folder with no
+`package.json`.
+
+## Features
+
+| Feature        | What `veneer adopt` changes                                                                                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `literals`     | In `.hbs`, `.gjs` and `.gts` files: `(array a b)` becomes `[a, b]`, and `(hash k=v)` becomes `{ k: v }`. Adds `@veneer-ts/compiler` to `devDependencies`.                     |
+| `strings`      | In the same files: `(concat "a" b)` becomes `` `a${b}` ``. Adds `@veneer-ts/compiler` to `devDependencies`.                                                                   |
+| `vite`         | Adds `veneerLiterals()` from `@veneer-ts/compiler/vite` as the first plugin of the Vite config, with its import. Adds `@veneer-ts/compiler` to `devDependencies`.             |
+| `service`      | Adds `@veneer-ts/ember` (the `veneer` service) to `devDependencies`.                                                                                                          |
+| `ember-source` | Changes `ember-source` to the Veneer build: `npm:@veneer-ts/ember-source@<version>-veneer.1`. This feature is never a default. The Veneer build starts at ember-source 7.4.2. |
+
+### Literals and strings
+
+A string in double quotes becomes text of the template string: `(concat "a" b)` becomes
+`` `a${b}` ``. A different argument becomes a value in `${}`. Examples: a path, a number, a
+string in single quotes, an empty string, and a string that ends in a backslash
+(`(concat 'a' b)` becomes `` `${'a'}${b}` ``).
+
+The Veneer compiler changes each literal back to a call of `(array)`, `(hash)` or `(concat)`
+before Ember compiles the template. The compiler runs only as a Vite plugin. Thus `adopt`
+changes templates only when the Vite config runs `veneerLiterals()`, or when the `vite` feature
+adds it. An app without a Vite config must move to Vite (Embroider) first. Give
+`--features service` to add only the service.
+
+`adopt` edits the text of the template. Formatting, comments and other text do not change. No
+line is added or removed. For each call, `adopt` makes sure that the Veneer build of the new text
+is the same call. If it is not, the call does not change, and `adopt` tells you why. These calls
+do not change:
+
+- A call with a form that a literal cannot have: a positional argument of `hash`, a named
+  argument of `array` or `concat`, a key that an object literal cannot have, a key two times.
+- A call of a name that the file binds to a different value: an import with a different name, a
+  local variable, or a block param (`as |hash|`).
+- A `concat` call in a `.gjs` or `.gts` file without `import { concat } from '@ember/helper'`.
+- An `array` or `hash` call that is a full mustache in the text of the template
+  (`{{array 1 2}}`), and a call in a triple-stash.
+- A `concat` call with whitespace between its arguments that the build of a template string
+  cannot give back.
+- All calls in a file that has a Veneer literal already. Thus a second `adopt` changes nothing.
+
+For an object that is a full mustache, `adopt` writes `{{ { k: v } }}`. The Veneer build of this
+text is `{{ hash k=v }}`, with a space after `{{` and before `}}`. Glimmer ignores these spaces.
+
+In a `.gjs` or `.gts` file, `adopt` removes `array` and `hash` from the import from
+`@ember/helper` when the file has no other use of them. It does this only for ember-source 7.1
+and later (in `package.json` and in `node_modules`). In these versions, `array` and `hash` are
+keywords in strict mode, and the template needs no import
+([CHANGELOG, #21334 and #21336](https://github.com/emberjs/ember.js/blob/v7.4.2/CHANGELOG.md)).
+`concat` is not a keyword, so its import stays.
+
+### The Vite config
+
+`adopt` edits the Vite config as text (`vite.config.js`, `.mjs`, `.ts`, `.cjs`, `.mts` or
+`.cts`). It finds the `plugins: [` list and puts `veneerLiterals()` first. When the config has a
+different shape, `adopt` stops with an error and changes no file. Examples: no `plugins: [` list,
+two lists, or a CommonJS config. Then add the plugin yourself:
+
+```js
+import { veneerLiterals } from '@veneer-ts/compiler/vite'
+
+export default defineConfig({
+  plugins: [veneerLiterals(), ember(), babel({ babelHelpers: 'runtime', extensions })],
+})
+```
+
+## The tests that adopt writes
+
+`adopt` writes the tests in `tests/veneer/`, at the path of the file that they test. For
+example, the test of `app/components/card.gjs` is `tests/veneer/app/components/card.gjs.test.mjs`.
+Each test starts with the line `// Written by veneer adopt.`. `eject` removes only the files
+with this line.
+
+`adopt` also adds this script to `package.json`:
+
+```json
+"test:veneer": "node --test \"tests/veneer/**/*.test.mjs\""
+```
+
+Run the tests with `npm run test:veneer`. The tests use only Node (`node:test`) and
+`@veneer-ts/compiler`. They need Node 22 or later. The script gives a glob, because
+`node --test tests/veneer/` does not find the tests in a folder.
+
+| File            | The test                                                                                                                                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A template      | Keeps the text of the file from before `adopt`. It builds the file with `transformModule` from `@veneer-ts/compiler`, and makes sure that the result is that text. Ember thus gets the same template as before. |
+| `vite.config.*` | Makes sure that the config imports `veneerLiterals` and calls it in `plugins`, and that the plugin runs before the other plugins (`enforce: 'pre'`).                                                            |
+| `package.json`  | Makes sure that the Veneer packages are in `devDependencies`, that `ember-source` is the Veneer build (with the `ember-source` feature), and that `test:veneer` runs the tests.                                 |
+
+The build of a template is not always the old text exactly. The test lists each difference with
+its line and column, and tells why. There are two differences:
+
+- The space after `{{` and before `}}` of an object that is a full mustache.
+- The import of `array` or `hash` that `adopt` removed.
+
+When you change a template after `adopt`, its test can fail. Then run `eject` and `adopt` again,
+or remove the test.
+
+## veneer eject
+
+`eject` does these steps:
+
+- For each template with a Veneer literal, it writes the text from before `adopt`, when the test
+  of the file has this text and the Veneer build of the file is still the same. Else it writes
+  the Veneer build: `(array)`, `(hash)` and `(concat)` in place of each literal.
+- It removes `veneerLiterals()` and its import from the Vite config.
+- It removes `@veneer-ts/compiler`, `@veneer-ts/ember` and the `test:veneer` script from
+  `package.json`.
+- It gives back the range of `ember-source` from before `adopt`. The test of `package.json` has
+  this range.
+- It removes the tests that `adopt` wrote, and the folders that become empty.
+
+`adopt` and then `eject` give back each file byte for byte, when no file changed between the two
+commands.
+
+## Use as a library
+
+The package also exports the functions of the command. `planAdopt` and `planEject` read the app
+and give a plan. `writePlan` writes a plan, and `planDiff` gives its unified diff. A plan with an
+error has `ok: false`. `rewriteTemplate` and `rewriteModule` change one file.
+
+```ts
+import { planAdopt, writePlan } from '@veneer-ts/codemod'
+
+const plan = planAdopt({ root: '/path/to/app', features: ['literals', 'vite'] })
+if (plan.ok) writePlan(plan)
+```
+
+## Limits
+
+- `adopt` does not change a file that has a Veneer literal already. Thus it cannot finish a file
+  that a person moved to Veneer partly.
+- The edit of the Vite config uses text, not a parser. A config that it cannot read stops the
+  command.
+- When a template changed after `adopt`, `eject` writes the Veneer build. Then the spaces of
+  `{{ hash ... }}` stay, and the import of `array` or `hash` does not come back.
+- When `tests/veneer/package.json.test.mjs` is not there, `eject` cannot know the old range of
+  `ember-source`. It writes the version of the alias, and tells you.
+- The `ember-source` feature writes an alias to `@veneer-ts/ember-source`. This package is not on
+  npm yet.

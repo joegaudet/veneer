@@ -34,7 +34,9 @@
     "README.md",
     "LICENSE"
   ],
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/cli.js"
+  ],
   "scripts": {
     "build": "tsc --build --force && tsup",
     "prepack": "node ../../scripts/legal-files.mjs . && tsup"

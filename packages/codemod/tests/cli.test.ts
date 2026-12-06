@@ -1,0 +1,270 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { spawnSync } from 'node:child_process'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { unifiedDiff } from '../src/diff'
+
+// The CLI test runs the build (`pnpm build` runs before the unit tests in `pnpm gate`).
+const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url))
+const fixtures = fileURLToPath(new URL('fixtures', import.meta.url))
+// The tests that veneer adopt writes import @veneer-ts/compiler. In the temporary app, a link in
+// node_modules points to the compiler package of this repository (its build is in dist).
+const compiler = fileURLToPath(new URL('../../compiler', import.meta.url))
+
+let temp = ''
+beforeEach(() => {
+  temp = mkdtempSync(join(tmpdir(), 'veneer-codemod-'))
+})
+afterEach(() => {
+  rmSync(temp, { recursive: true, force: true })
+})
+
+/** Each file under the folder (not node_modules), by path, with its text. */
+function tree(folder: string): Record<string, string> {
+  const files: Record<string, string> = {}
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    )) {
+      if (entry.name === 'node_modules') continue
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) walk(path)
+      else files[relative(folder, path)] = readFileSync(path, 'utf8')
+    }
+  }
+  walk(folder)
+  return files
+}
+
+/** Each folder under the folder (not node_modules). */
+function folders(folder: string): string[] {
+  const found: string[] = []
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name === 'node_modules') continue
+      found.push(relative(folder, join(dir, entry.name)))
+      walk(join(dir, entry.name))
+    }
+  }
+  walk(folder)
+  return found.sort()
+}
+
+/** Copies the input app of a fixture to a temporary folder. */
+function app(name: string): string {
+  const root = join(temp, name)
+  cpSync(join(fixtures, name, 'input'), root, { recursive: true })
+  return root
+}
+
+function run(...args: string[]) {
+  if (!existsSync(cli)) throw new Error(`${cli} is missing: run pnpm build first`)
+  const result = spawnSync(process.execPath, [cli, ...args], { cwd: temp, encoding: 'utf8' })
+  return { status: result.status, stdout: result.stdout, stderr: result.stderr }
+}
+
+/** Runs the tests that veneer adopt wrote, as `npm run test:veneer` does. */
+function runWrittenTests(root: string) {
+  mkdirSync(join(root, 'node_modules/@veneer-ts'), { recursive: true })
+  symlinkSync(compiler, join(root, 'node_modules/@veneer-ts/compiler'), 'dir')
+  const result = spawnSync(process.execPath, ['--test', 'tests/veneer/**/*.test.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  return { status: result.status, output: result.stdout + result.stderr }
+}
+
+function write(root: string, path: string, text: string): void {
+  mkdirSync(dirname(join(root, path)), { recursive: true })
+  writeFileSync(join(root, path), text)
+}
+
+const ALL = 'literals,strings,vite,service,ember-source'
+
+// The classic app runs the default features. The modern app runs all the features.
+const cases = [
+  {
+    name: 'classic',
+    features: [] as string[],
+    corrupt: ['app/templates/index.hbs', '"green", "blue"]', '"green", "pink"]'],
+  },
+  {
+    name: 'modern',
+    features: ['--features', ALL],
+    corrupt: ['app/components/profile-card.gjs', '[1, 2]', '[1, 3]'],
+  },
+] as const
+
+describe('veneer', () => {
+  it('starts with a hashbang, so npm can link it as a bin', () => {
+    if (!existsSync(cli)) throw new Error(`${cli} is missing: run pnpm build first`)
+    expect(readFileSync(cli, 'utf8').startsWith('#!/usr/bin/env node\n')).toBe(true)
+  })
+
+  it('--help shows the usage and says that Veneer is not released', () => {
+    const result = run('--help')
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('usage: veneer adopt [path]')
+    expect(result.stdout).toContain('Veneer is not released.')
+  })
+})
+
+describe.each(cases)('veneer adopt: the $name app', ({ name, features, corrupt }) => {
+  const expected = join(fixtures, name, 'expected')
+
+  it('gives the expected files', () => {
+    const root = app(name)
+    const result = run('adopt', root, ...features)
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('Veneer is not released.')
+    expect(tree(root)).toEqual(tree(expected))
+  })
+
+  it('writes tests that pass with node --test', () => {
+    const root = app(name)
+    expect(run('adopt', root, ...features).status).toBe(0)
+    const result = runWrittenTests(root)
+    expect(result.output).toMatch(/^(?:#|ℹ) fail 0$/m)
+    expect(result.status).toBe(0)
+  })
+
+  it('writes a test that fails when a changed template has a different Veneer build', () => {
+    const root = app(name)
+    expect(run('adopt', root, ...features).status).toBe(0)
+    const [file, from, to] = corrupt
+    const text = readFileSync(join(root, file), 'utf8')
+    expect(text).toContain(from)
+    writeFileSync(join(root, file), text.replace(from, to))
+    const result = runWrittenTests(root)
+    expect(result.status).toBe(1)
+    expect(result.output).toContain(
+      `${file}: the Veneer build is the template from before veneer adopt`,
+    )
+    expect(result.output).toMatch(/^(?:#|ℹ) fail 1$/m)
+  })
+
+  it('changes nothing when it runs a second time', () => {
+    const root = app(name)
+    expect(run('adopt', root, ...features).status).toBe(0)
+    const result = run('adopt', root, ...features)
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('veneer adopt: changed 0 files, and wrote 0 tests.')
+    expect(tree(root)).toEqual(tree(expected))
+  })
+
+  it('with --dry-run, shows the diff of each change and writes no file', () => {
+    const root = app(name)
+    const before = tree(root)
+    const result = run('adopt', root, ...features, '--dry-run')
+    expect(result.status).toBe(0)
+    expect(tree(root)).toEqual(before)
+    const after = tree(expected)
+    const paths = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    const diffs = paths
+      .filter(path => before[path] !== after[path])
+      .map(path => unifiedDiff(path, before[path] ?? null, after[path] ?? null))
+    const shown = result.stdout.slice(0, result.stdout.indexOf('veneer adopt: would change'))
+    for (const diff of diffs) expect(shown).toContain(diff)
+    expect(shown.length).toBe(diffs.reduce((length, diff) => length + diff.length, 0))
+  })
+
+  it('then veneer eject gives back each file byte for byte', () => {
+    const root = app(name)
+    const files = tree(root)
+    const dirs = folders(root)
+    expect(run('adopt', root, ...features).status).toBe(0)
+    const result = run('eject', root)
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+    expect(tree(root)).toEqual(files)
+    expect(folders(root)).toEqual(dirs)
+  })
+})
+
+describe('veneer adopt', () => {
+  it('with --no-tests, writes no test and no test:veneer script', () => {
+    const root = app('modern')
+    expect(run('adopt', root, '--features', ALL, '--no-tests').status).toBe(0)
+    const files = tree(join(fixtures, 'modern', 'expected'))
+    const want = Object.fromEntries(
+      Object.entries(files).filter(([path]) => !path.startsWith('tests/veneer/')),
+    )
+    want['package.json'] = want['package.json']!.replace(
+      ',\n    "test:veneer": "node --test \\"tests/veneer/**/*.test.mjs\\""',
+      '',
+    )
+    expect(tree(root)).toEqual(want)
+  })
+
+  it('stops with exit 1 and changes no file when a feature cannot change the app', () => {
+    // An app without a Vite config: the Veneer compiler runs only as a Vite plugin.
+    const root = join(temp, 'no-vite')
+    write(
+      root,
+      'package.json',
+      '{\n  "name": "a",\n  "devDependencies": {\n    "ember-source": "~5.12.0"\n  }\n}\n',
+    )
+    write(root, 'app/templates/a.hbs', '{{foo (array 1)}}\n')
+    const before = tree(root)
+    const result = run('adopt', root)
+    expect(result.status).toBe(1)
+    expect(result.stdout).toContain('veneer adopt: changed no file, because of the errors below.')
+    expect(result.stderr).toContain('error: vite: the app has no vite.config.js')
+    expect(result.stderr).toContain('--features')
+    expect(tree(root)).toEqual(before)
+  })
+
+  it('with only the features that can change the app, changes the app', () => {
+    const root = join(temp, 'no-vite')
+    write(
+      root,
+      'package.json',
+      '{\n  "name": "a",\n  "devDependencies": {\n    "ember-source": "~5.12.0"\n  }\n}\n',
+    )
+    write(root, 'app/templates/a.hbs', '{{foo (array 1)}}\n')
+    const result = run('adopt', root, '--features', 'service')
+    expect(result.status).toBe(0)
+    expect(tree(root)['package.json']).toContain('"@veneer-ts/ember": "^0.0.0"')
+    expect(tree(root)['app/templates/a.hbs']).toBe('{{foo (array 1)}}\n')
+  })
+
+  it('stops with exit 2 for an unknown feature, an unknown command or a folder with no package.json', () => {
+    const feature = run('adopt', temp, '--features', 'literals,nope')
+    expect(feature.status).toBe(2)
+    expect(feature.stderr).toContain('unknown feature "nope"')
+    const command = run('frob')
+    expect(command.status).toBe(2)
+    expect(command.stderr).toContain('unknown command "frob"')
+    const folder = run('adopt', temp)
+    expect(folder.status).toBe(2)
+    expect(folder.stderr).toContain('has no package.json')
+  })
+})
+
+describe('veneer eject', () => {
+  it('stops with exit 2 for --features and --no-tests', () => {
+    expect(run('eject', temp, '--features', 'literals').status).toBe(2)
+    expect(run('eject', temp, '--no-tests').status).toBe(2)
+  })
+
+  it('says that ember-source has its range from before veneer adopt again', () => {
+    const root = app('modern')
+    expect(run('adopt', root, '--features', ALL).status).toBe(0)
+    const result = run('eject', root)
+    expect(result.stdout).toContain(
+      'ember-source: "npm:@veneer-ts/ember-source@7.4.2-veneer.1" became "^7.4.2" again.',
+    )
+  })
+})

@@ -1,0 +1,603 @@
+// The template rewrite: `(array a b)` becomes `[a, b]`, `(hash k=v)` becomes `{ k: v }` and
+// `(concat "a" b)` becomes `` `a${b}` `` (a template string).
+//
+// @glimmer/syntax finds the calls. The rewrite changes only the text of each call, at the
+// offsets that Glimmer gives, so the other text (formatting, comments) stays. A call changes
+// only when the Veneer compiler gives back the same text: `rewriteLiterals(code)` must be the
+// source, with a space after "{{" and before "}}" of each object that is a full mustache
+// (`padding`). Glimmer ignores these spaces.
+import { preprocess, type ASTv1 } from '@glimmer/syntax'
+import { rewriteLiterals } from '@veneer-ts/compiler'
+
+/** A helper that an array or object literal replaces. */
+export type Helper = 'array' | 'hash'
+
+export const HELPERS: readonly Helper[] = ['array', 'hash']
+
+/** A helper that the rewrite can replace: `concat` becomes a template string. */
+export type Kind = Helper | 'concat'
+
+export interface RewriteOptions {
+  /** The helpers to rewrite. The default is `array` and `hash`. */
+  helpers?: ReadonlySet<Kind>
+  /**
+   * The helpers that the module binds to a different value (a .gjs or .gts module). A call of
+   * such a name stays as it is.
+   */
+  shadowed?: ReadonlySet<string>
+}
+
+/** A call that the rewrite does not change, and the reason. */
+export interface Skipped {
+  /** Lines and columns start at 1. A column counts UTF-16 code units. */
+  line: number
+  column: number
+  /** The text of the call. */
+  call: string
+  reason: string
+}
+
+export interface TemplateResult {
+  /** The template text after the rewrite. */
+  code: string
+  /** The number of calls that changed. */
+  rewritten: number
+  /** The number of calls of each helper that changed. */
+  rewrittenBy: Record<Kind, number>
+  /**
+   * The offsets in the source where the Veneer build of `code` has a space that the source does
+   * not have: after "{{" and before "}}" of an object that is a full mustache.
+   */
+  padding: number[]
+  skipped: Skipped[]
+  /**
+   * The paths that start with the name of each helper and that stay after the rewrite (calls,
+   * values and block params). A .gjs or .gts module needs the import of a helper while this
+   * count is not 0.
+   */
+  references: Record<Helper, number>
+}
+
+/** A template that Glimmer cannot parse. */
+export class TemplateParseError extends SyntaxError {
+  override name = 'TemplateParseError'
+}
+
+interface Range {
+  start: number
+  end: number
+}
+
+interface Pair {
+  key: string
+  keyStart: number
+  keyEnd: number
+  value: Range
+}
+
+/** How a `concat` call becomes a template string. */
+interface StringPlan {
+  /** For each param: its text in the template string, or `null` for a `${value}`. */
+  texts: (string | null)[]
+  /** The spaces after "${" and before "}" of each value. */
+  lead: string[]
+  trail: string[]
+}
+
+interface Call extends Range {
+  helper: Kind
+  /** `true` for a full mustache, `{{array 1}}`; `false` for a sub-expression, `(array 1)`. */
+  whole: boolean
+  pathStart: number
+  pathEnd: number
+  /** The offset of ")" or of the "}}" (or "~}}") that closes the call. */
+  closeStart: number
+  params: Range[]
+  pairs: Pair[]
+  /** The calls in this call that can change, and that are not in a different one of them. */
+  children: Call[]
+  /** The plan of a `concat` call. */
+  string?: StringPlan
+}
+
+// A key of an object literal: the characters of a Handlebars ID, but not ":". This is the key
+// rule of the Veneer compiler (`KEY_CHAR` in packages/compiler/src/scan.ts).
+const KEY = /^[^\s!"#%&'()*+,./:;<=>@[\\\]^`{|}~]+$/
+
+/**
+ * Rewrites each `(array)` and `(hash)` call of a template that a literal can express. Throws a
+ * `TemplateParseError` when Glimmer cannot parse the template.
+ */
+export function rewriteTemplate(source: string, options: RewriteOptions = {}): TemplateResult {
+  return new TemplateRewrite(source, options).run()
+}
+
+class TemplateRewrite {
+  private readonly source: string
+  private readonly helpers: ReadonlySet<Kind>
+  private readonly shadowed: ReadonlySet<string>
+  private readonly calls: Call[] = []
+  private readonly skipped: (Skipped & { offset: number })[] = []
+  private readonly references: Record<Helper, number> = { array: 0, hash: 0 }
+  private readonly blockParams = new Set<string>()
+  private readonly accepted = new Set<Call>()
+  private readonly position: (offset: number) => { line: number; column: number }
+
+  constructor(source: string, options: RewriteOptions) {
+    this.source = source
+    this.helpers = options.helpers ?? new Set(HELPERS)
+    this.shadowed = options.shadowed ?? new Set()
+    this.position = locator(source)
+  }
+
+  run(): TemplateResult {
+    let ast: ASTv1.Template
+    try {
+      ast = preprocess(this.source, { mode: 'codemod' })
+    } catch (error) {
+      throw new TemplateParseError(error instanceof Error ? error.message : String(error))
+    }
+    this.collectBlockParams(ast)
+    this.visit(ast, null)
+    const roots = nest(this.calls)
+    // Outer calls first: an outer call can change with its inner calls as they are.
+    for (const call of [...this.calls].sort((a, b) => a.start - b.start)) {
+      this.accepted.add(call)
+      const { code, padding } = this.emitAll(roots)
+      if (!this.roundTrips(code, padding)) {
+        this.accepted.delete(call)
+        this.skip(
+          call,
+          'the Veneer compiler does not give back the same text (spaces that a literal cannot keep)',
+        )
+      }
+    }
+    const { code, padding } = this.emitAll(roots)
+    const rewrittenBy: Record<Kind, number> = { array: 0, hash: 0, concat: 0 }
+    for (const call of this.accepted) {
+      if (call.helper !== 'concat') this.references[call.helper] -= 1
+      rewrittenBy[call.helper] += 1
+    }
+    return {
+      code,
+      rewritten: this.accepted.size,
+      rewrittenBy,
+      padding,
+      skipped: this.skipped
+        .sort((a, b) => a.offset - b.offset)
+        .map(({ line, column, call, reason }) => ({ line, column, call, reason })),
+      references: this.references,
+    }
+  }
+
+  private roundTrips(code: string, padding: readonly number[]): boolean {
+    try {
+      return rewriteLiterals(code) === insertSpaces(this.source, padding)
+    } catch {
+      return false
+    }
+  }
+
+  private collectBlockParams(node: ASTv1.Node): void {
+    if (node.type === 'Block' || node.type === 'ElementNode') {
+      for (const name of node.blockParams) this.blockParams.add(name)
+    }
+    for (const child of childrenOf(node)) this.collectBlockParams(child)
+  }
+
+  private visit(node: ASTv1.Node, parent: ASTv1.Node | null): void {
+    if (node.type === 'PathExpression') this.reference(node.head)
+    if (node.type === 'ElementNode') this.reference(node.path.head)
+    if (node.type === 'SubExpression' || node.type === 'MustacheStatement') {
+      this.consider(node, parent)
+    }
+    for (const child of childrenOf(node)) this.visit(child, node)
+  }
+
+  private reference(head: ASTv1.PathHead): void {
+    if (head.type === 'VarHead' && (head.name === 'array' || head.name === 'hash')) {
+      this.references[head.name] += 1
+    }
+  }
+
+  /** Adds the call to the calls that can change, or tells why it cannot. */
+  private consider(
+    node: ASTv1.SubExpression | ASTv1.MustacheStatement,
+    parent: ASTv1.Node | null,
+  ): void {
+    const path = node.path
+    if (path.type !== 'PathExpression' || path.head.type !== 'VarHead' || path.tail.length > 0) {
+      return
+    }
+    const name = path.head.name
+    if ((name !== 'array' && name !== 'hash' && name !== 'concat') || !this.helpers.has(name)) {
+      return
+    }
+    const range = span(node)
+    const params = node.params.map(span)
+    const pairs = node.hash.pairs
+    const hasArguments = params.length > 0 || pairs.length > 0
+    const whole = node.type === 'MustacheStatement'
+    if (name === 'concat') return this.considerConcat(node, range, params)
+    // A full mustache in the text of the template, or in an attribute with text, is not an
+    // argument value. A mustache with no arguments can be a value, not a call: `{{hash}}`.
+    if (whole && parent?.type !== 'AttrNode') {
+      if (hasArguments) {
+        this.skipAt(
+          range,
+          'a call that is a full mustache in the text of the template stays as it is',
+        )
+      }
+      return
+    }
+    if (this.shadowed.has(name)) {
+      return this.skipAt(
+        range,
+        `the module binds "${name}" to a different value: a literal needs the ${name} helper`,
+      )
+    }
+    if (this.blockParams.has(name)) {
+      return this.skipAt(
+        range,
+        `the template has a block param "${name}", and the Veneer compiler stops for it`,
+      )
+    }
+    if (whole && node.trusting) return this.skipAt(range, 'a triple-stash stays as it is')
+    if (whole && !hasArguments) {
+      return this.skipAt(range, 'a full mustache with no arguments can be a value, not a call')
+    }
+    if (name === 'array' && pairs.length > 0) {
+      return this.skipAt(range, 'an array literal cannot have a named argument')
+    }
+    if (name === 'hash' && params.length > 0) {
+      return this.skipAt(range, 'an object literal cannot have a positional argument')
+    }
+    const keys = new Set<string>()
+    const literalPairs: Pair[] = []
+    for (const pair of pairs) {
+      const keyStart = span(pair).start
+      const keyEnd = keyStart + pair.key.length
+      if (!KEY.test(pair.key) || this.source.slice(keyStart, keyEnd) !== pair.key) {
+        return this.skipAt(range, `"${pair.key}" is not a key of an object literal`)
+      }
+      if (keys.has(pair.key)) {
+        return this.skipAt(range, `the key "${pair.key}" occurs two times`)
+      }
+      keys.add(pair.key)
+      literalPairs.push({ key: pair.key, keyStart, keyEnd, value: span(pair.value) })
+    }
+    const pathRange = span(path)
+    const closeStart = whole ? range.end - (node.strip.close ? 3 : 2) : range.end - 1
+    this.calls.push({
+      helper: name,
+      whole,
+      start: range.start,
+      end: range.end,
+      pathStart: pathRange.start,
+      pathEnd: pathRange.end,
+      closeStart,
+      params,
+      pairs: literalPairs,
+      children: [],
+    })
+  }
+
+  /**
+   * A `concat` call becomes a template string in each place, a full mustache in the text too:
+   * `{{concat "a" b}}` becomes `` {{`a${b}`}} ``.
+   */
+  private considerConcat(
+    node: ASTv1.SubExpression | ASTv1.MustacheStatement,
+    range: Range,
+    params: Range[],
+  ): void {
+    if (this.shadowed.has('concat')) {
+      return this.skipAt(
+        range,
+        `the module has no import of concat from '@ember/helper', or binds "concat" to a different value`,
+      )
+    }
+    if (this.blockParams.has('concat')) {
+      return this.skipAt(
+        range,
+        'the template has a block param "concat", and the Veneer compiler stops for it',
+      )
+    }
+    if (node.hash.pairs.length > 0) {
+      return this.skipAt(range, 'a template string cannot have a named argument')
+    }
+    if (params.length === 0) {
+      return this.skipAt(range, 'a concat with no arguments is not a template string')
+    }
+    const whole = node.type === 'MustacheStatement'
+    const pathRange = span(node.path)
+    const closeStart = whole
+      ? range.end - (node.strip.close ? 3 : 2) - (node.trusting ? 1 : 0)
+      : range.end - 1
+    // A string in double quotes can be text. The Handlebars lexer changes only `\"` to `"` in
+    // a string, so the source text is the value with `\"` in place of each `"`.
+    const texts = node.params.map((param, index) => {
+      if (param.type !== 'StringLiteral') return null
+      const raw = this.source.slice(params[index]!.start, params[index]!.end)
+      if (!raw.startsWith('"') || raw !== `"${param.value.replace(/"/g, '\\"')}"`) return null
+      return param.value === '' || param.value.endsWith('\\') ? null : param.value
+    })
+    const last = params.at(-1)!
+    const spaces = [
+      this.source.slice(pathRange.end, params[0]!.start),
+      ...params.slice(1).map((param, index) => this.source.slice(params[index]!.end, param.start)),
+      whole ? '' : this.source.slice(last.end, closeStart),
+    ]
+    const plan = planString(texts, spaces)
+    if (!plan) {
+      return this.skipAt(
+        range,
+        'the Veneer compiler does not give back the same text (spaces that a template string cannot keep)',
+      )
+    }
+    this.calls.push({
+      helper: 'concat',
+      whole,
+      start: range.start,
+      end: range.end,
+      pathStart: pathRange.start,
+      pathEnd: pathRange.end,
+      closeStart,
+      params,
+      pairs: [],
+      children: [],
+      string: plan,
+    })
+  }
+
+  private skipAt(range: Range, reason: string): void {
+    const { line, column } = this.position(range.start)
+    const call = this.source.slice(range.start, range.end)
+    this.skipped.push({ offset: range.start, line, column, call, reason })
+  }
+
+  private skip(call: Call, reason: string): void {
+    this.skipAt(call, reason)
+  }
+
+  private emitAll(roots: Call[]): { code: string; padding: number[] } {
+    const padding: number[] = []
+    const code = this.emit(0, this.source.length, roots, padding)
+    return { code, padding: padding.sort((a, b) => a - b) }
+  }
+
+  /** The text of [start, end) of the source, with each accepted call in it as a literal. */
+  private emit(start: number, end: number, calls: readonly Call[], padding: number[]): string {
+    let out = ''
+    let at = start
+    for (const call of calls) {
+      if (call.start < start || call.end > end) continue
+      out += this.source.slice(at, call.start)
+      out += this.accepted.has(call)
+        ? this.literal(call, padding)
+        : this.emit(call.start, call.end, call.children, padding)
+      at = call.end
+    }
+    return out + this.source.slice(at, end)
+  }
+
+  private literal(call: Call, padding: number[]): string {
+    if (call.helper === 'concat') return this.templateString(call, padding)
+    return call.helper === 'array' ? this.array(call, padding) : this.object(call, padding)
+  }
+
+  // `(concat "a" b)` becomes `` `a${b}` ``. The compiler gives `(concat ` and then each text
+  // part (as a string in double quotes) and each value, with one space between two parts. The
+  // other spaces go in the "${}" of a value (`planString`).
+  private templateString(call: Call, padding: number[]): string {
+    const plan = call.string!
+    let body = ''
+    call.params.forEach((param, index) => {
+      const text = plan.texts[index]
+      if (text === null || text === undefined) {
+        const value = this.emit(param.start, param.end, call.children, padding)
+        body += `\${${plan.lead[index]}${value}${plan.trail[index]}}`
+      } else {
+        body += text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${')
+      }
+    })
+    const literal = `\`${body}\``
+    if (!call.whole) return literal
+    const s = this.source
+    return (
+      s.slice(call.start, call.pathStart) + literal + s.slice(call.params.at(-1)!.end, call.end)
+    )
+  }
+
+  // `(array a b)` becomes `[a, b]`. The compiler adds a space after "(array" when no space is
+  // after "[", so one space goes. Each other space stays. A comma goes after each item but the
+  // last: the compiler removes it.
+  private array(call: Call, padding: number[]): string {
+    const s = this.source
+    const items = call.params
+    const last = items.at(-1)
+    if (!last) return `[${s.slice(call.pathEnd, call.closeStart)}]`
+    const lead = s.slice(call.pathEnd, items[0]!.start)
+    let inner = lead === ' ' ? '' : lead
+    items.forEach((item, index) => {
+      if (index > 0) inner += `,${s.slice(items[index - 1]!.end, item.start)}`
+      inner += this.emit(item.start, item.end, call.children, padding)
+    })
+    if (!call.whole) return `[${inner}${s.slice(last.end, call.closeStart)}]`
+    // `{{array 1 2}}` becomes `{{[1, 2]}}`: the compiler gives back `{{array 1 2}}`.
+    return `${s.slice(call.start, call.pathStart)}[${inner}]${s.slice(last.end, call.end)}`
+  }
+
+  // `(hash a=1 b=2)` becomes `{ a: 1, b: 2 }`. The compiler removes a space before "}" that is
+  // on the same line, so the rewrite adds one.
+  private object(call: Call, padding: number[]): string {
+    const s = this.source
+    const pairs = call.pairs
+    const last = pairs.at(-1)
+    if (!last) return `{${s.slice(call.pathEnd, call.closeStart)}}`
+    let inner = s.slice(call.pathEnd, pairs[0]!.keyStart)
+    pairs.forEach((pair, index) => {
+      if (index > 0) inner += `,${s.slice(pairs[index - 1]!.value.end, pair.keyStart)}`
+      // "key=value" becomes "key: value". A newline around "=" stays.
+      const gap = s.slice(pair.keyEnd, pair.value.start)
+      const equals = gap.indexOf('=')
+      const after = gap.slice(equals + 1)
+      inner += `${pair.key}${gap.slice(0, equals)}:${after === '' ? ' ' : after}`
+      inner += this.emit(pair.value.start, pair.value.end, call.children, padding)
+    })
+    const tail = s.slice(last.value.end, call.closeStart)
+    if (!call.whole) return `{${inner}${tail === '' ? ' ' : tail}}`
+    // `{{hash a=1}}` becomes `{{ { a: 1 } }}`. "{{{" opens a triple-stash, so a space must come
+    // after "{{". The compiler gives back `{{ hash a=1 }}`.
+    const open = s.slice(call.start, call.pathStart)
+    let out = open
+    if (/^\{\{~?$/.test(open)) {
+      out += ' '
+      padding.push(call.pathStart)
+    }
+    if (tail === '' || tail.includes('\n')) {
+      out += `{${inner}${tail === '' ? ' ' : tail}} `
+      padding.push(call.closeStart)
+    } else {
+      out += `{${inner} }${tail}`
+    }
+    return out + s.slice(call.closeStart, call.end)
+  }
+}
+
+/**
+ * Plans a template string for a `concat` call: which params are text, and where the spaces of the
+ * call go. `texts` has the text of each param that can be text (else `null`). `spaces` has the
+ * spaces after "concat", between two params and before ")" (the last is "" for a full
+ * mustache, as those spaces stay out of the template string). Gives `null` when no template
+ * string gives back the same call.
+ */
+export function planString(
+  texts: readonly (string | null)[],
+  spaces: readonly string[],
+): StringPlan | null {
+  const count = texts.length
+  // Two text parts in a row become one text: the second is a value, `${"b"}`.
+  const kinds: (string | null)[] = [...texts]
+  for (let index = 1; index < count; index += 1) {
+    if (kinds[index] !== null && kinds[index - 1] !== null) kinds[index] = null
+  }
+  // With no "${}", the compiler gives a string, not a concat call.
+  if (!kinds.includes(null)) kinds[count - 1] = null
+  for (;;) {
+    const lead = new Array<string>(count).fill('')
+    const trail = new Array<string>(count).fill('')
+    const isValue = (index: number) => kinds[index] === null
+    let retry: number | null = null
+    // The compiler writes one space after "concat".
+    const first = spaces[0]!
+    if (!first.startsWith(' ')) return null
+    lead[0] = first.slice(1)
+    if (lead[0] !== '' && !isValue(0)) retry = 0
+    for (let index = 1; index < count && retry === null; index += 1) {
+      const between = spaces[index]!
+      const before = index - 1
+      if (isValue(before) && isValue(index)) {
+        const space = between.indexOf(' ')
+        if (space === -1) return null
+        trail[before] = between.slice(0, space)
+        lead[index] = between.slice(space + 1)
+      } else if (isValue(index)) {
+        if (between.startsWith(' ')) lead[index] = between.slice(1)
+        else retry = before
+      } else if (between.endsWith(' ')) {
+        trail[before] = between.slice(0, -1)
+      } else {
+        retry = index
+      }
+    }
+    const end = spaces[count]!
+    if (retry === null && end !== '') {
+      if (isValue(count - 1)) trail[count - 1] = end
+      else retry = count - 1
+    }
+    if (retry === null) return { texts: kinds, lead, trail }
+    kinds[retry] = null
+  }
+}
+
+function span(node: { loc: ASTv1.Node['loc'] }): Range {
+  const start = node.loc.getStart().offset
+  const end = node.loc.getEnd().offset
+  if (start === null || end === null) throw new TemplateParseError('A node has no location.')
+  return { start, end }
+}
+
+/** The children of a node, in the order of the source. */
+function childrenOf(node: ASTv1.Node): ASTv1.Node[] {
+  switch (node.type) {
+    case 'Template':
+    case 'Block':
+      return node.body
+    case 'MustacheStatement':
+    case 'SubExpression':
+    case 'ElementModifierStatement':
+      return [node.path, ...node.params, node.hash]
+    case 'BlockStatement':
+      return [
+        node.path,
+        ...node.params,
+        node.hash,
+        node.program,
+        ...(node.inverse ? [node.inverse] : []),
+      ]
+    case 'ElementNode':
+      return [...node.attributes, ...node.modifiers, ...node.comments, ...node.children]
+    case 'AttrNode':
+      return [node.value]
+    case 'ConcatStatement':
+      return node.parts
+    case 'Hash':
+      return node.pairs
+    case 'HashPair':
+      return [node.value]
+    default:
+      return []
+  }
+}
+
+/** Puts each call in the call that contains it. Gives the calls that no call contains. */
+function nest(calls: readonly Call[]): Call[] {
+  const roots: Call[] = []
+  const stack: Call[] = []
+  for (const call of [...calls].sort((a, b) => a.start - b.start || b.end - a.end)) {
+    while (stack.length > 0 && stack.at(-1)!.end <= call.start) stack.pop()
+    const parent = stack.at(-1)
+    if (parent) parent.children.push(call)
+    else roots.push(call)
+    stack.push(call)
+  }
+  return roots
+}
+
+/** The text with a space at each offset. */
+export function insertSpaces(text: string, offsets: readonly number[]): string {
+  let result = ''
+  let at = 0
+  for (const offset of [...offsets].sort((a, b) => a - b)) {
+    result += `${text.slice(at, offset)} `
+    at = offset
+  }
+  return result + text.slice(at)
+}
+
+/** Gives the line and the column (from 1, in UTF-16 code units) of an offset. */
+export function locator(source: string): (offset: number) => { line: number; column: number } {
+  const starts = [0]
+  for (let i = source.indexOf('\n'); i !== -1; i = source.indexOf('\n', i + 1)) starts.push(i + 1)
+  return offset => {
+    let low = 0
+    let high = starts.length - 1
+    while (low < high) {
+      const middle = (low + high + 1) >> 1
+      if (starts[middle]! <= offset) low = middle
+      else high = middle - 1
+    }
+    return { line: low + 1, column: offset - starts[low]! + 1 }
+  }
+}

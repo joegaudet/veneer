@@ -1,0 +1,5 @@
+<nav>
+  {{#each @links as |link|}}
+    <LinkTo @route={{link.route}}>{{link.label}}</LinkTo>
+  {{/each}}
+</nav>
