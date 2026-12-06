@@ -12,7 +12,7 @@ const site = fileURLToPath(new URL('../../docs/site', import.meta.url))
 /** Starts the servers and the browser before the tests of the file, and stops them after. */
 export function useDemo(name) {
   const demo = {}
-  let siteServer
+  let siteServer, browser
   before(async () => {
     const served = await serveSite(site)
     siteServer = served.server
@@ -21,13 +21,21 @@ export function useDemo(name) {
     // The test fulfills the explainer from a route, so Chromium does not know that it came from a
     // local address, and its Local Network Access check then blocks the frame on 127.0.0.1. On
     // the site, both pages are public, so the check does not apply there.
-    demo.browser = await require('playwright').chromium.launch({
+    browser = await require('playwright').chromium.launch({
       args: ['--disable-features=LocalNetworkAccessChecks'],
     })
+    // The tests do not use the internet: a request to another host (the web fonts of the site)
+    // gets an empty answer. A slow font server in CI held the load event of the first page.
+    demo.browser = await browser.newContext()
+    await demo.browser.route(
+      url => url.hostname !== '127.0.0.1',
+      route => route.fulfill({ status: 200, body: '' }),
+    )
     demo.explainer = `${served.url}veneer/demos/${name}/`
   })
   after(async () => {
     await demo.browser?.close()
+    await browser?.close()
     await demo.demos?.close()
     siteServer?.close()
   })
