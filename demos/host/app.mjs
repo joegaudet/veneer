@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { createVeneer } from '@veneer-ts/hono'
 import { createSidecarClient } from '@veneer-ts/ssr/fetch'
 import { navFor } from '../nav.mjs'
+import { currentLog, logged, logScript, pageEntry, withLog } from './log.mjs'
 import syntax from '../template-syntax/generated.json'
 
 const POST = { id: 42, title: 'Ship the spike', date: '2026-12-05', comments: 2 }
@@ -21,7 +22,13 @@ const shell = ({ title, body, script, nav = navFor('ssr') }) =>
 
 export function createHost({ sidecarUrl, parentOrigin, token, timeout = 15_000 }) {
   // A cold start of the sidecar function can take some seconds.
-  const sidecar = createSidecarClient({ url: sidecarUrl, timeout, token })
+  const client = createSidecarClient({ url: sidecarUrl, timeout, token })
+  // The path of the sidecar, such as /api: each call goes to the request log of the page.
+  const base = new URL(sidecarUrl).pathname.replace(/\/$/, '')
+  const sidecar = {
+    render: logged(`${base}/render`, client.render),
+    renderIsland: logged(`${base}/island`, client.renderIsland),
+  }
   const veneer = script =>
     createVeneer({
       render: sidecar.render,
@@ -36,15 +43,31 @@ export function createHost({ sidecarUrl, parentOrigin, token, timeout = 15_000 }
 
   const app = new Hono()
 
-  // Only the site can frame a demo, and the frame script reads the origin of the site here.
-  app.use('*', async (c, next) => {
-    await next()
-    if (c.res.headers.get('content-type')?.startsWith('text/html')) {
-      const html = (await c.res.text()).replace('</head>', `${meta}</head>`)
-      c.res = new Response(html, { status: c.res.status, headers: c.res.headers })
-    }
-    c.res.headers.set('content-security-policy', `frame-ancestors ${parentOrigin}`)
-  })
+  // Only the site can frame a demo, and the frame script reads the origin of the site here. Each
+  // page also gets its request log, which the frame script sends to the explainer.
+  app.use('*', (c, next) =>
+    withLog(async () => {
+      const start = performance.now()
+      await next()
+      if (c.res.headers.get('content-type')?.startsWith('text/html')) {
+        const html = await c.res.text()
+        const { pathname, search } = new URL(c.req.url)
+        const page = pageEntry({
+          method: c.req.method,
+          path: `${pathname}${search}`,
+          status: c.res.status,
+          start,
+          html,
+        })
+        const head = `${meta}${logScript([page, ...currentLog()])}</head>`
+        c.res = new Response(html.replace('</head>', head), {
+          status: c.res.status,
+          headers: c.res.headers,
+        })
+      }
+      c.res.headers.set('content-security-policy', `frame-ancestors ${parentOrigin}`)
+    }),
+  )
 
   app.get('/', c => c.redirect('/ssr/1'))
   app.get('/ssr', c => c.redirect('/ssr/1'))
@@ -58,7 +81,7 @@ export function createHost({ sidecarUrl, parentOrigin, token, timeout = 15_000 }
       props: { post: POST },
     }
     const result = await sidecar.render(request)
-    const path = `${new URL(sidecarUrl).pathname.replace(/\/$/, '')}/render`
+    const path = `${base}/render`
     return c.html(
       shell({
         title: 'The request and the result',

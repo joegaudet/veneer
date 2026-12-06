@@ -15,6 +15,53 @@ function show(step) {
     panel.hidden = Number(panel.dataset.step) !== step
 }
 
+const NAMES = { browser: 'Browser', host: 'Hono host', sidecar: 'Sidecar' }
+const list = document.querySelector('.demo-log-list')
+
+/** An element with text only: the log has HTML of the demo, which must not become markup here. */
+function element(tag, className, text) {
+  const node = document.createElement(tag)
+  if (className) node.className = className
+  if (text !== undefined) node.textContent = text
+  return node
+}
+
+/** Shows the request log of the step: one line for each request, with its body and answer. */
+function showLog(log) {
+  list.replaceChildren(
+    ...log.map(entry => {
+      const item = element('li', 'demo-log-entry')
+      const line = element('div', 'demo-log-line')
+      const ends = element('span', 'demo-log-ends', `${NAMES[entry.from]} → ${NAMES[entry.to]}`)
+      ends.dataset.from = entry.from
+      ends.dataset.to = entry.to
+      const status = element('span', 'demo-log-status', String(entry.status))
+      status.dataset.ok = String(entry.status < 400)
+      line.append(
+        ends,
+        element('code', 'demo-log-request-line', `${entry.method} ${entry.path}`),
+        status,
+        element('span', 'demo-log-ms', `${entry.ms} ms`),
+      )
+      item.append(line)
+      if (entry.request !== undefined || entry.response !== undefined) {
+        const details = element('details')
+        details.append(element('summary', '', 'Body and answer'))
+        if (entry.request !== undefined) {
+          details.append(element('p', 'demo-log-label', 'Request'))
+          details.append(element('pre', 'demo-log-request', entry.request))
+        }
+        if (entry.response !== undefined) {
+          details.append(element('p', 'demo-log-label', 'Answer'))
+          details.append(element('pre', 'demo-log-response', entry.response))
+        }
+        item.append(details)
+      }
+      return item
+    }),
+  )
+}
+
 function mark(step) {
   for (const button of buttons)
     if (Number(button.dataset.step) === step) button.setAttribute('aria-current', 'step')
@@ -36,6 +83,7 @@ window.addEventListener('message', event => {
   if (!state) return
   mark(state.step)
   show(state.step)
+  showLog(state.log)
   status.textContent = `The demo shows step ${state.step} of ${steps}.`
 })
 
