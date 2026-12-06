@@ -618,6 +618,34 @@ pre {
   color: var(--muted);
 }
 
+/* The comparison of Veneer, FastBoot and React (section #speed). */
+#speed h3 {
+  margin: 2.25rem 0 0.75rem;
+}
+
+/* On a phone the table scrolls in its box; each column keeps a width that reads well. */
+.compare th[scope='row'] {
+  min-width: 7.5rem;
+  text-align: left;
+}
+
+.compare td {
+  min-width: 13rem;
+  vertical-align: top;
+  font-size: 0.92rem;
+}
+
+.compare-sources {
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.speedups h4 {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+}
+
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--line);

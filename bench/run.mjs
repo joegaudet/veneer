@@ -1,8 +1,8 @@
 // node run.mjs [--quick] [--runs 5] [--warmup 3] [--c1 5] [--c10 10]
-//              [--variants fastboot,veneer,veneer-sidecar] [--pages about,posts,post]
+//              [--variants fastboot,veneer,veneer-sidecar,react] [--pages about,posts,post]
 //              [--machine NAME]
 //
-// The server render benchmark: FastBoot and Veneer on the same Ember app. Build first
+// The server render benchmark: FastBoot, Veneer and React on the same blog. Build first
 // (`pnpm build` in this folder). README.md tells what the harness measures, and how.
 //
 // 1. The HTML check: each variant renders each page one time, and the harness stops when the

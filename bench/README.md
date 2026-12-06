@@ -1,19 +1,22 @@
-# Server render benchmark: FastBoot and Veneer
+# Server render benchmark: FastBoot, Veneer and React
 
-This folder compares FastBoot with Veneer server rendering. Three variants render the same
-Ember app in Node, with the same templates, components and data:
+This folder compares FastBoot, Veneer and React server rendering. Four variants render the same
+blog in Node, with the same markup and data. Three of them render one Ember app, with the same
+templates and components:
 
 1. **FastBoot**: a classic ember-cli app, served by the `fastboot` package.
 2. **Veneer in the process**: `createEmberRenderer` of `@veneer-ts/ssr/ember`, in the process of
    the Node host.
 3. **Veneer sidecar**: the `veneer-sidecar` CLI in a process of its own. A Node host calls it over
    HTTP with `createSidecarClient`. A Rails, Django or Laravel host pays the same extra hop.
+4. **React**: the same blog in React 19, rendered with `renderToString` of `react-dom/server`,
+   in the process of the Node host. It is the reference for a framework that renders to a string.
 
 The harness (`run.mjs`) measures the cold start, the latency, the throughput and the memory of
 each variant. Before it measures, it makes sure that each variant gives the same HTML.
 
-> The results below come from a shared cloud container. Use them to compare the variants with
-> each other. They are not absolute values for your servers.
+> Compare the variants of one run with each other. The values are not absolute values for your
+> servers, and the values of two machines do not compare.
 
 ## The app
 
@@ -44,7 +47,7 @@ blueprint of ember-cli 7.4 (`componentAuthoringFormat` and `routeAuthoringFormat
 `"strict"`). The app uses plain links, not `<LinkTo>`: `<LinkTo>` writes an Ember id
 (`id="ember123"`) that is different in each process.
 
-## The three variants
+## The variants
 
 ### FastBoot
 
@@ -93,7 +96,24 @@ blueprint of ember-cli 7.4 (`componentAuthoringFormat` and `routeAuthoringFormat
   3. The sidecar parses and checks the request, renders as above, and sends the result as JSON.
   4. The host parses the result, makes the document with `pageHtml()`, and sends it.
 
-The three servers have no framework, no compression and no log line for each request.
+### React
+
+- Build: `react/build.mjs` bundles `react/ssr.jsx` with esbuild into one minified ES module,
+  `react/dist/ssr.js`, with `NODE_ENV` set to `"production"`, so React loads its production
+  build. `servers/react.mjs` does not start with another build.
+- The app: `react/app.jsx` has one component for each component of `shared/`, with the same
+  markup. Its routes get their data as props, as the routes of the Veneer app do. No
+  `StrictMode`.
+- Server: `servers/react.mjs`. For each request:
+  1. The host loads the data from the same module as the other variants (`servers/props.mjs`).
+  2. `renderToString` renders the page in one string, as FastBoot and Veneer do
+     (https://react.dev/reference/react-dom/server/renderToString). React can also stream
+     (`renderToPipeableStream`); the harness measures to the last byte, so the string is the
+     same work.
+  3. The document has the root (`<div id="root">`) and the data in a JSON script for
+     `hydrateRoot`, as Veneer has its state script and FastBoot its shoebox.
+
+The four servers have no framework, no compression and no log line for each request.
 
 ## Versions
 
@@ -115,6 +135,7 @@ The three servers have no framework, no compression and no log line for each req
 | @babel/core (both builds)               | 7.29.17         |
 | babel-plugin-ember-template-compilation | 2.4.1           |
 | content-tag                             | 4.3.0           |
+| react, react-dom                        | 19.3.1          |
 
 FastBoot 6 runs ember-source 7.4.2. The FastBoot build of ember-cli 7.4.0 and the render work,
 and the HTML check passes. Note: ember-cli-fastboot 6.0.0 tests ember-source 6.12 in its own
@@ -226,13 +247,94 @@ These are all the normalisations:
 3. Veneer: the harness keeps the part between `<body>` and `</body>`. The state script
    (`<script type="application/json" id="veneer-state">`) goes. The `props` of its JSON are the
    data of the page.
-4. White space: each run of white space between two tags goes, and each other run of white
+4. React: the harness keeps the part in `<div id="root">`. The data script
+   (`<script type="application/json" id="react-data">`) goes; its JSON is the data of the page.
+   React writes `<!-- -->` between two text parts side by side (`@<!-- -->ada`), so that
+   `hydrateRoot` can split them again, and Ember writes no marker there: each `<!-- -->` goes.
+   React writes the attribute `dateTime` with a capital T. HTML attribute names have no letter
+   case, so it becomes `datetime`.
+5. White space: each run of white space between two tags goes, and each other run of white
    space becomes one space.
 
 Then the rendered HTML of each variant must be the same, and the data must be the same (deep
-equality). In the runs below, the rendered HTML is the same, byte for byte, before step 4.
+equality). In the runs of the cloud container, the rendered HTML is the same, byte for byte, before step 5. With React, it is the same after steps 4 and 5.
 
-## Results
+## Results: four variants on an Apple M4
+
+Machine: a MacBook with an Apple M4 (10 cores), 24 GiB of memory, macOS (Darwin 27.0.0) and
+Node 24.11.1. Date: 2026-12-06. Files:
+[`results/2026-12-06-macbook-m4.json`](results/2026-12-06-macbook-m4.json) and
+[`results/2026-12-06-macbook-m4.md`](results/2026-12-06-macbook-m4.md). The full run took 25.5
+minutes. The laptop ran other work too: compare the variants with each other.
+
+Each value is the median of 5 runs. "c=1" and "c=10" are the concurrency. The factor compares
+with FastBoot: more than 1× is faster.
+
+| Page                | FastBoot, c=1 | Veneer in the process, c=1 | Veneer sidecar, c=1 | React, c=1      | FastBoot, req/s c=10 | Veneer in the process, req/s c=10 | Veneer sidecar, req/s c=10 | React, req/s c=10 |
+| ------------------- | ------------- | -------------------------- | ------------------- | --------------- | -------------------- | --------------------------------- | -------------------------- | ----------------- |
+| /about (static)     | 0.60 ms       | 0.42 ms (1.43×)            | 0.93 ms (0.64×)     | 0.04 ms (14.5×) | 1917                 | 2722 (1.42×)                      | 2526 (1.32×)               | 71997 (37.6×)     |
+| /posts (100 rows)   | 12.8 ms       | 7.70 ms (1.66×)            | 9.40 ms (1.36×)     | 0.64 ms (19.9×) | 79.7                 | 130 (1.63×)                       | 128 (1.61×)                | 1759 (22.1×)      |
+| /posts/:id (detail) | 1.25 ms       | 0.77 ms (1.62×)            | 1.49 ms (0.84×)     | 0.08 ms (16.5×) | 768                  | 1242 (1.62×)                      | 1154 (1.50×)               | 20616 (26.9×)     |
+
+On /posts: cold start 456 ms (FastBoot), 120 ms (Veneer in the process), 164 ms (Veneer
+sidecar) and 100 ms (React); live heap 29.0, 15.4, 22.9 and 9.1 MB.
+
+React renders 12 to 20 times faster than Veneer. React writes HTML text from the components;
+Ember builds a SimpleDOM tree for each request and then serializes it. Veneer is 1.4 to 1.7
+times faster than FastBoot.
+
+### Where the time of Veneer goes
+
+Two CPU profiles of Veneer in the process (`node --cpu-prof`, 400 requests of /posts). The first
+profile is of the bundle as it is. The second is of an unminified bundle (for the names), with the
+fix of the next experiment. Each value is a share of the time of the profile.
+
+| Part                                                          | Profile 1 | Profile 2 |
+| ------------------------------------------------------------- | --------- | --------- |
+| Garbage collection                                            | 20.5%     | 23.4%     |
+| `new URL()` in the protocol check of Glimmer (see below)      | 16.5%     | 0%        |
+| The opcode loop of the Glimmer VM (`next`, self time)         |           | 9.5%      |
+| `_execute` and `isMachine` of the Glimmer VM (self time)      |           | 5.7%      |
+| The serialization of the SimpleDOM tree (`serializeChildren`) |           | 7.4%      |
+| The destroy of the app instance (`destroy`)                   |           | 3.4–4.1%  |
+| The JSON copy of the props in the host (`jsonProps`)          | 1.5%      | 1.4%      |
+
+### Experiment: the protocol check of ember.js #21826
+
+`experiments/ember-url-scheme.mjs`. For each dynamic `href`, Glimmer finds the protocol of the
+URL to block `javascript:` links. When the global `URL` is a function, as on Node and in
+browsers, ember-source 7.4.2 calls `new URL(value)`, and a relative link (`/posts/42`) throws
+(`findProtocolForURL`). FastBoot does not pay this cost: its sandbox sets `URL` to the `url`
+module of Node (fastboot 6.0.0, `src/sandbox.js`), which takes the other branch.
+
+[ember.js #21826](https://github.com/emberjs/ember.js/pull/21826) (merged on 2026-12-05, in no
+release yet) checks for a scheme first and calls `new URL` only when there is one. Veneer
+carries it as `ember-source/patches/0003-skip-new-url-without-scheme.patch` until a release has
+it. The experiment puts the check of #21826 into the Veneer bundle, makes sure that each page
+gives the same HTML, then times the render. The median of 5 runs of 300 renders:
+
+| Page      | ember-source 7.4.2 | With #21826 | Change          |
+| --------- | ------------------ | ----------- | --------------- |
+| /about    | 0.42 ms            | 0.43 ms     | none (no links) |
+| /posts    | 8.31 ms            | 5.84 ms     | 30% less time   |
+| /posts/42 | 0.77 ms            | 0.73 ms     | 6% less time    |
+
+### Experiment: a pool of sidecar processes
+
+`experiments/sidecar-pool.mjs`. The sidecar is one Node process, so it uses one core. With
+`node:cluster`, several sidecar processes serve one port (`experiments/sidecar-cluster.mjs`). The
+host and the load client are the ones of `run.mjs`: 10 s at concurrency 10, after a warm-up.
+
+| Sidecar processes | /posts, req/s | /posts, mean | /posts/42, req/s | /posts/42, mean |
+| ----------------- | ------------- | ------------ | ---------------- | --------------- |
+| 1                 | 118           | 84.6 ms      | 1131             | 8.83 ms         |
+| 2                 | 211           | 47.3 ms      | 1853             | 5.39 ms         |
+| 4                 | 302           | 33.0 ms      | 2348             | 4.24 ms         |
+
+With 4 processes, the sidecar serves 2.6 times more requests of /posts. On /posts/42 the host
+(one process) starts to be the limit.
+
+## Results: three variants in a cloud container
 
 Machine: a shared cloud container with 4 vCPUs (Intel Xeon at 2.10 GHz), 15.7 GiB of memory,
 Ubuntu 24.04.5 LTS and Node 24.11.1. Date: 2026-12-06. Files:

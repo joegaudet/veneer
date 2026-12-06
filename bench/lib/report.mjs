@@ -68,7 +68,7 @@ export function markdown(result) {
   const { settings, environment, htmlCheck, summary, variants, pages } = result
   const { machine, node, packages } = environment
   const out = []
-  out.push(`# Server render benchmark: FastBoot and Veneer (${result.mode} run)`)
+  out.push(`# Server render benchmark: FastBoot, Veneer and React (${result.mode} run)`)
   out.push('')
   out.push(
     `${result.date}. ${machine.cpuModel}, ${machine.cpus} cores (${machine.availableParallelism} for Node), ` +

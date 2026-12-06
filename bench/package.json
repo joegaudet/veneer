@@ -2,11 +2,11 @@
   "name": "veneer-bench",
   "version": "0.0.0",
   "private": true,
-  "description": "Benchmarks that compare FastBoot with Veneer server rendering on the same Ember app.",
+  "description": "Benchmarks that compare FastBoot, Veneer and React server rendering on the same blog app.",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "pnpm --filter fastboot-app build && node veneer/build.mjs",
+    "build": "pnpm --filter fastboot-app build && node veneer/build.mjs && node react/build.mjs",
     "bench": "node run.mjs",
     "bench:quick": "node run.mjs --quick"
   },
@@ -18,7 +18,9 @@
     "content-tag": "4.3.0",
     "ember-source": "7.4.2",
     "esbuild": "0.27.7",
-    "fastboot": "6.0.0"
+    "fastboot": "6.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "engines": {
     "node": ">=24.11.0"

@@ -49,7 +49,7 @@
         <ul>
           <li class="wide-only"><a href="#adds">What it adds</a></li>
           <li class="wide-only"><a href="#layers">Layers</a></li>
-          <li class="wide-only"><a href="#speed">Speed</a></li>
+          <li class="wide-only"><a href="#speed">Compare</a></li>
           <li><a href="demos/index.html">Demos</a></li>
           <li><a href="docs/index.html">Plan</a></li>
           <li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
@@ -410,6 +410,15 @@
                   <td>The same</td>
                   <td>7.5 and later</td>
                 </tr>
+                <tr>
+                  <td><code>0003-skip-new-url-without-scheme.patch</code></td>
+                  <td>Faster renders of links: no exception for a link with no scheme</td>
+                  <td>
+                    <a href="https://github.com/emberjs/ember.js/pull/21826">ember.js #21826</a>,
+                    merged
+                  </td>
+                  <td>7.4.2 and later, until a release has it</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -496,12 +505,111 @@
 
       <section class="section soft" id="speed" aria-labelledby="speed-title">
         <div class="container">
-          <p class="eyebrow">Speed</p>
-          <h2 id="speed-title">Veneer and FastBoot on the same app</h2>
+          <p class="eyebrow">Compare</p>
+          <h2 id="speed-title">Veneer, FastBoot and React server rendering</h2>
           <p class="lead">
-            FastBoot 6 and Veneer render one Ember app with ember-source 7.4.2, and each gives the
-            same HTML. Each value is the mean time for each request, the median of 5 runs on Node
-            24. A factor of more than 1× is faster than FastBoot.
+            React renders much faster than Veneer, and Veneer renders faster than FastBoot. Veneer
+            renders the Ember app that you have, from the server that you have. The tables give what
+            each one does, the numbers of one run, and the work that makes Veneer faster.
+          </p>
+          <h3>What each one does</h3>
+          <div class="table-wrap">
+            <table class="compare">
+              <thead>
+                <tr>
+                  <th scope="col"></th>
+                  <th scope="col">React (<code>react-dom/server</code>)</th>
+                  <th scope="col">Ember FastBoot</th>
+                  <th scope="col">Veneer</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">The render</th>
+                  <td>
+                    Calls the components and writes an HTML string or stream. There is no DOM on the
+                    server.
+                  </td>
+                  <td>
+                    Boots an app instance for each request in a Node <code>vm</code> sandbox,
+                    renders to a SimpleDOM tree, then serializes the tree.
+                  </td>
+                  <td>
+                    Boots an app instance for each request in the process, with no sandbox. It
+                    renders to a SimpleDOM tree, then serializes the tree.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">The data</th>
+                  <td>
+                    The app loads it, or the framework does (for example the loaders of a router).
+                  </td>
+                  <td>The app loads it in the model hooks, on the server.</td>
+                  <td>
+                    The host (Rails, Django, Laravel or Node) loads it and sends it as props. A
+                    route reads it with <code>take()</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Data for the browser</th>
+                  <td>Plain React sends none: the app or the framework writes it.</td>
+                  <td>The shoebox: one script tag for each key.</td>
+                  <td>One state script with the props, from the host.</td>
+                </tr>
+                <tr>
+                  <th scope="row">The browser takes over</th>
+                  <td>
+                    <code>hydrateRoot</code> keeps the server DOM. A mismatch is a bug; React
+                    recovers from some.
+                  </td>
+                  <td>
+                    By default, the browser app clears the server HTML and renders again.
+                    Rehydration is experimental.
+                  </td>
+                  <td>
+                    <code>visitWithRehydration</code> keeps the server DOM (ember-source 7.4.x), or
+                    <code>bootIslands</code> makes only the islands live.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Streaming</th>
+                  <td>
+                    Yes: <code>renderToPipeableStream</code> sends the shell first, and Suspense
+                    fills in the rest.
+                  </td>
+                  <td>No: the whole page in one answer.</td>
+                  <td>No: the whole page in one answer.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Server</th>
+                  <td>A JavaScript runtime: Node, Deno, Bun or an edge runtime.</td>
+                  <td>Node.</td>
+                  <td>
+                    Any server: Node in the process, or each other server through the sidecar and
+                    its JSON contract.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="compare-sources">
+            Sources:
+            <a href="https://react.dev/reference/react-dom/server/renderToString">renderToString</a
+            >,
+            <a href="https://react.dev/reference/react-dom/server/renderToPipeableStream"
+              >renderToPipeableStream</a
+            >, <a href="https://react.dev/reference/react-dom/client/hydrateRoot">hydrateRoot</a>;
+            fastboot 6.0.0, <code>src/sandbox.js</code> and <code>src/ember-app.js</code>
+            (<code>EXPERIMENTAL_RENDER_MODE_SERIALIZE</code>), and ember-cli-fastboot 6.0.0,
+            <code>addon/initializers/render-mode.js</code>.
+          </p>
+
+          <h3>Speed on the same blog</h3>
+          <p>
+            Each variant renders the same blog with the same data, and the harness checks that each
+            one gives the same HTML before it measures. Each value is the mean time of one request,
+            the median of 5 runs, on an Apple M4 with Node 24.11.1. A factor compares with FastBoot:
+            more than 1× is faster.
           </p>
           <div class="table-wrap">
             <table>
@@ -511,48 +619,127 @@
                   <th scope="col">FastBoot</th>
                   <th scope="col">Veneer in the process</th>
                   <th scope="col">Veneer sidecar</th>
+                  <th scope="col">React</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td><code>/about</code>, static</td>
-                  <td>3.02 ms</td>
-                  <td>2.35 ms (1.28×)</td>
-                  <td>3.46 ms (0.87×)</td>
+                  <td>0.60 ms</td>
+                  <td>0.42 ms (1.43×)</td>
+                  <td>0.93 ms (0.64×)</td>
+                  <td>0.04 ms (14.5×)</td>
                 </tr>
                 <tr>
                   <td><code>/posts</code>, 100 rows</td>
-                  <td>36.8 ms</td>
-                  <td>23.5 ms (1.56×)</td>
-                  <td>30.2 ms (1.22×)</td>
+                  <td>12.8 ms</td>
+                  <td>7.70 ms (1.66×)</td>
+                  <td>9.40 ms (1.36×)</td>
+                  <td>0.64 ms (19.9×)</td>
                 </tr>
                 <tr>
                   <td><code>/posts/42</code>, detail</td>
-                  <td>4.88 ms</td>
-                  <td>3.48 ms (1.40×)</td>
-                  <td>4.83 ms (1.01×)</td>
+                  <td>1.25 ms</td>
+                  <td>0.77 ms (1.62×)</td>
+                  <td>1.49 ms (0.84×)</td>
+                  <td>0.08 ms (16.5×)</td>
                 </tr>
                 <tr>
-                  <td>Cold start</td>
-                  <td>505 to 669 ms</td>
-                  <td>182 to 245 ms</td>
-                  <td>305 to 398 ms</td>
+                  <td>Cold start, <code>/posts</code></td>
+                  <td>456 ms</td>
+                  <td>120 ms</td>
+                  <td>164 ms</td>
+                  <td>100 ms</td>
                 </tr>
                 <tr>
-                  <td>Live heap</td>
-                  <td>27 to 29 MB</td>
-                  <td>14 to 15 MB</td>
-                  <td>24 to 25 MB, two processes</td>
+                  <td>Live heap, <code>/posts</code></td>
+                  <td>29.0 MB</td>
+                  <td>15.4 MB</td>
+                  <td>22.9 MB, two processes</td>
+                  <td>9.1 MB</td>
                 </tr>
               </tbody>
             </table>
           </div>
           <p>
-            The values come from a shared cloud container: compare the variants with each other. The
-            sidecar adds a hop over HTTP, the cost of a Rails, Django or Laravel host. See
-            <code>bench/README.md</code> for the fairness rules, and run <code>pnpm bench</code> on
-            your own machine.
+            The laptop ran other work too: compare the variants with each other, not with your
+            servers. The sidecar adds a hop over HTTP, the cost of a Rails, Django or Laravel host.
+            <code>bench/README.md</code> has the fairness rules, each table of the run and the
+            experiments below. Run <code>pnpm bench</code> on your own machine.
           </p>
+          <h3>Where the time goes, and how to make Veneer faster</h3>
+          <p>
+            React writes HTML strings. Ember builds a DOM tree for each request, then writes it out,
+            so most of the gap comes from the design of the renderer, not from one slow function. A
+            CPU profile of Veneer on <code>/posts</code> shows where the time goes. Each proposal
+            names its part of that profile.
+          </p>
+          <ol class="layers speedups">
+            <li>
+              <h4>
+                Check links without exceptions <span class="tag">Measured: 30% less time</span>
+              </h4>
+              <p>
+                For each dynamic <code>href</code>, Glimmer finds the protocol, to block
+                <code>javascript:</code> links. Ember 7.4.2 calls <code>new URL(value)</code>, and a
+                relative link such as <code>/posts/42</code> throws. That took 16.5% of the time,
+                and made more garbage. Ember fixed it in
+                <a href="https://github.com/emberjs/ember.js/pull/21826">ember.js #21826</a>, which
+                is in no release yet. Veneer carries the fix as a patch of
+                <code>@veneer-ts/ember-source</code> until a release has it. With it, a render of
+                <code>/posts</code> takes 5.84 ms, not 8.31 ms (the median of 5 runs of 300
+                renders), and the HTML stays the same.
+              </p>
+            </li>
+            <li>
+              <h4>Write HTML, not a tree <span class="tag">Not measured</span></h4>
+              <p>
+                Garbage collection takes 23% of the time and the serialization of the SimpleDOM tree
+                takes 7%. A builder that writes HTML text in the render, as React does, removes the
+                tree. This is a change to the server builder of Glimmer, so it needs a spike and an
+                RFC first.
+              </p>
+            </li>
+            <li>
+              <h4>
+                Destroy the app instance after the answer <span class="tag">Not measured</span>
+              </h4>
+              <p>
+                The renderer destroys the app instance of each request before it returns, about 4%
+                of the time. If it sends the answer first and destroys the instance next, each
+                answer comes sooner. The CPU work for each request stays the same.
+              </p>
+            </li>
+            <li>
+              <h4>Do not copy the props two times <span class="tag">Not measured</span></h4>
+              <p>
+                The host copies the props as JSON before the render (1.4%), and writes them again
+                for the state script. A host that gives plain JSON data can skip the first copy.
+              </p>
+            </li>
+            <li>
+              <h4>
+                A pool of sidecar processes <span class="tag">Measured: 2.6× the requests</span>
+              </h4>
+              <p>
+                The sidecar is one Node process, so it uses one core. With four processes on one
+                port (<code>node:cluster</code>), the sidecar serves 302 requests of
+                <code>/posts</code> each second, not 118, and the mean time at 10 requests at once
+                goes from 84.6 ms to 33.0 ms. Next step: a <code>--workers</code> option of
+                <code>veneer-sidecar</code>.
+              </p>
+            </li>
+            <li>
+              <h4>A sidecar in Rust? <span class="tag">Not now</span></h4>
+              <p>
+                The sidecar hop costs about 0.5 ms (<code>/about</code>: 0.93 ms through the
+                sidecar, 0.42 ms in the process). The Ember render is the rest. A Rust server that
+                runs Ember in an embedded V8 makes only the hop faster. A render in Rust needs a
+                compiler from Glimmer templates to Rust or WebAssembly, which is a new project. The
+                pool and the fixes above give more for less work.
+              </p>
+            </li>
+          </ol>
         </div>
       </section>
 
