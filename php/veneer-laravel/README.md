@@ -1,0 +1,365 @@
+# joegaudet/veneer-laravel
+
+The Laravel adapter of [Veneer](https://joegaudet.com/veneer/). A Laravel route loads the data
+for a page and sends it to the Veneer render sidecar as props. The sidecar renders the Ember app
+in Node. The package writes the HTML and the state of the page into a Blade view. The Ember app
+in the browser reads the props from the page, so it does not fetch the data again.
+
+> Veneer is not released. Do not use this package in production yet.
+
+The package does the same things as the Rails gem (`ruby/veneer-rails`) and the Django package
+(`python/veneer-django`). The state script, the markup of an island and the HTML document of a
+page have the same bytes as the functions of `@veneer-ts/ssr` in Node.
+
+## How it works
+
+1. A browser requests a page from Laravel, for example `/posts/1`.
+2. The route loads the data and calls `Veneer::render($request, [...])`.
+3. The package sends a render request to the sidecar: `POST /render` with
+   `{ "url": "/posts/1", "headers": { ... }, "props": { ... } }`.
+4. The sidecar renders the Ember app for the URL and sends the result: the status, the HTML for
+   the `<head>` and the `<body>`, the headers and the state.
+5. The package renders the view `veneer::page` with the HTML and a state script,
+   `<script type="application/json" id="veneer-state">`. The script has the same bytes as
+   `stateScript()` of `@veneer-ts/ssr`.
+
+The render contract is in `packages/ssr/src/contract.ts` of the monorepo.
+
+## Install
+
+The package is not on Packagist. Add it from a clone of the monorepo with a path repository in
+the `composer.json` of your app:
+
+```json
+{
+  "repositories": [{ "type": "path", "url": "../veneer/php/veneer-laravel" }]
+}
+```
+
+Then run:
+
+```bash
+composer require "joegaudet/veneer-laravel:@dev"
+```
+
+The package needs PHP 8.2 or later and Laravel 11 or 12. Laravel finds the service provider
+`Veneer\Laravel\VeneerServiceProvider` and the facade `Veneer` itself (package discovery).
+
+Start the render sidecar next to the Laravel server. It is the `veneer-sidecar` command of
+`@veneer-ts/ssr`:
+
+```bash
+npx veneer-sidecar dist/ssr/ssr.js --port 4300 --host 127.0.0.1
+```
+
+## Configure
+
+The config works with no change. To change it, publish the file `config/veneer.php`:
+
+```bash
+php artisan vendor:publish --tag=veneer-config
+```
+
+| Key               | Default                                        | Description                                                                                                                |
+| ----------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `sidecar_url`     | `env('VENEER_URL')` or `http://127.0.0.1:4300` | The URL of the render sidecar.                                                                                             |
+| `timeout`         | `2`                                            | The time limit in seconds to connect to the sidecar, and for all of one request.                                           |
+| `forward_headers` | `['accept-language']`                          | The request headers that go to the sidecar. The package writes each name in lower case. No other header goes.              |
+| `fallback`        | `true`                                         | When the sidecar is not available, render the page for the browser only. When `false`, throw `Veneer\Laravel\Unavailable`. |
+| `view`            | `'veneer::page'`                               | The view of `Veneer::render()`. `'veneer::page'` is the view of the package.                                               |
+| `assets`          | no tags                                        | The tags of the Ember app: `styles` and `scripts` (lists of URLs), `head` and `body` (HTML). See [The page](#the-page).    |
+| `lang`            | `null`                                         | The `lang` attribute of `<html>`, for example `'en'`. With `null`, `<html>` has no `lang`.                                 |
+| `root_id`         | `null`                                         | The id of a `<div>` around the HTML of the app. With `null`, the `<body>` is the root element of the app, as in Rails.     |
+
+## The route
+
+Without Veneer, the route renders a Blade view, or the page of a client-only Ember app:
+
+```php
+Route::get('/posts/{post}', function (Post $post) {
+    return view('posts.show', ['post' => $post]);
+});
+```
+
+With Veneer, the route sends the data to the Ember app as props:
+
+```php
+use Illuminate\Http\Request;
+use Veneer\Laravel\Facades\Veneer;
+
+Route::get('/posts/{post}', function (Request $request, Post $post) {
+    return Veneer::render($request, ['post' => new PostResource($post)]);
+});
+```
+
+The response macro `veneer()` does the same with the current request:
+
+```php
+return response()->veneer(['post' => new PostResource($post)]);
+```
+
+`Veneer::render($request, $props = [], $status = null, $view = null, $data = [])`:
+
+- `props`: the data of the page. It must be a JSON object: an array with string keys, a
+  `stdClass` object, a model, an API resource, or a different `Arrayable` or
+  `JsonSerializable` object. An empty array is `{}`. A list, for example `[1, 2]`, is not an
+  object: the package throws `InvalidArgumentException` and sends no request.
+- `status`: the HTTP status of the response. Without it, the status of the sidecar applies. For
+  example, the sidecar sends 404 when no route of the Ember app matches the URL.
+- `view`: the view of the page. The default is the config `veneer.view`.
+- `data`: more data for the view.
+
+The sidecar gets the path and the query of the request as the URL, the request headers of
+`forward_headers`, and the props. The package adds the headers of the result to the response.
+When the URL of the request is not a path on this site, `render()` throws
+`NotFoundHttpException` and sends no request.
+
+When the Ember app redirects, the sidecar sends a 3xx status and a `location` header. The
+package then sends a redirect to that location. The location must be a path on this site: for a
+different location, for example `//evil.example/`, the package throws
+`Veneer\Laravel\UnsafeRedirect`.
+
+The package writes the props as `JSON.stringify()` of JavaScript writes them. For example, the
+float `1.0` is `1`, and the key `"2"` comes before the key `"a"`. Thus the state of the page has
+the same bytes as the state from Node.
+
+The Ember app reads the props with the `veneer` service of `@veneer-ts/ember`:
+
+```ts
+export default class PostRoute extends Route {
+  @service declare veneer: VeneerService
+  model({ id }: { id: string }) {
+    return this.veneer.take<Post>('post') ?? this.store.findRecord('post', id)
+  }
+}
+```
+
+## The page
+
+The view of the package is `veneer::page`. It writes the head HTML of the sidecar in the
+`<head>`. It writes the body HTML and the state script in the `<body>`. Without `root_id`, the
+sidecar renders the app into the `<body>`, so the `<body>` is the root element of the app.
+
+The view does not know the script and style tags of your Ember app. Give them in the config
+`assets`:
+
+```php
+'assets' => [
+    'styles' => ['/build/app.css'],
+    'scripts' => ['/build/app.js'],
+    'head' => '',
+    'body' => '',
+],
+'lang' => 'en',
+```
+
+With this config, the page of `/posts/1` is:
+
+```text
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hello</title>
+    <link rel="stylesheet" href="/build/app.css">
+    <script type="module" src="/build/app.js"></script>
+  </head>
+  <body><main>...</main><script type="application/json" id="veneer-state">{"url":"/posts/1","props":{"post":{"title":"Hello"}}}</script></body>
+</html>
+```
+
+The view writes the same bytes as `pageHtml()` of `@veneer-ts/ssr`, with the same options.
+`Veneer::pageHtml($page)` gives this document with the options of the config, and
+`Veneer::fallbackPageHtml($state)` gives the page for the browser only. For other options, call
+`Veneer\Laravel\Markup::pageHtml($page, $assets, $lang, $rootId)`. The Rails gem
+(`Veneer.page_html`) and Node give the same bytes for the same page.
+
+For Vite, publish the view and write `@vite(...)` in its `<head>`:
+
+```bash
+php artisan vendor:publish --tag=veneer-views
+```
+
+Laravel then uses `resources/views/vendor/veneer/page.blade.php` of your app. To use a
+different view, set the config `view`, or give `view:` to `Veneer::render()`. The view gets these
+variables:
+
+- `$veneerHead`: the HTML for the `<head>`: the title and the meta tags of the page.
+- `$veneerBody`: the HTML of the app. It is empty in the page for the browser (the fallback).
+- `$veneerState`: the state script. Put it after `$veneerBody`.
+- `$veneerAssets`, `$veneerLang` and `$veneerRootId`: the config `assets`, `lang` and `root_id`.
+
+`$veneerHead`, `$veneerBody` and `$veneerState` are `HtmlString` objects, so `{{ }}` writes them
+with no escapes. These names replace the same names in `data`.
+
+## The fallback
+
+When the sidecar is not available, `Veneer::render()` renders the page for the browser. The view
+gets an empty body and the state script with the props. The Ember app then renders the page in
+the browser from the props. The status is 200, or the `status` of `Veneer::render()`. The
+package writes a warning to the Laravel log.
+
+The sidecar is not available when:
+
+- the connection fails, for example because the sidecar does not run,
+- the time limit (`timeout`) goes by,
+- the sidecar sends a 5xx status,
+- the answer does not keep the render contract, for example when it is not JSON.
+
+When the sidecar refuses the request (a 4xx status), `Veneer::render()` throws
+`Veneer\Laravel\RenderError` with the message of the sidecar. A fallback does not help in this
+case: the request does not keep the contract. Fix the code of the host.
+
+To turn off the fallback, set `'fallback' => false`. `Veneer::render()` then throws
+`Veneer\Laravel\Unavailable`.
+
+## Islands
+
+An island is one Ember component in a page that Laravel renders. The sidecar renders the
+component on the server, and the Ember app boots the component in the browser. An island does
+not use the Ember router. Thus a page can have Blade views and one or more islands.
+
+The module of the sidecar must export `renderIsland` next to `render`.
+`createIslandRenderer({ islands: { PostCard } })` of `@veneer-ts/ssr/ember` makes it.
+
+Write an island in a Blade view with the directive `@veneerIsland(name, props)`:
+
+```blade
+<h1>{{ $post->title }}</h1>
+@veneerIsland('PostCard', ['post' => new PostResource($post)])
+```
+
+In PHP, `Veneer::island($name, $props = [], $request = null)` gives the same markup as an
+`HtmlString`.
+
+- `name`: the name of the island in `renderIsland`, for example `'PostCard'`. The name must
+  match `/^[A-Za-z][A-Za-z0-9_.-]*$/`. For a different name, the package throws
+  `InvalidArgumentException` and sends no request.
+- `props`: the args of the component. They are a JSON object, as the props of a page.
+- `request`: the request of the forwarded headers. The default is the current request.
+
+The sidecar gets the request headers of `forward_headers`, the name and the props:
+`POST /island` with `{ "name": "PostCard", "props": { ... }, "headers": { ... } }`.
+
+The directive writes this markup on one line. It has the props and the server HTML of the
+component:
+
+```text
+<div data-veneer-island="PostCard"><script type="application/json" data-veneer-props>{"post":{"title":"Hello"}}</script><div data-veneer-root><article>...</article></div></div>
+```
+
+The props script has the same escapes as the state script. In the browser,
+`bootIslands({ islands: { PostCard }, owner })` of `@veneer-ts/ember` finds each island, reads
+its props and renders the component into the `data-veneer-root` element. The component replaces
+the server HTML.
+
+`Veneer\Laravel\Markup::island($name, $props, $body)` gives the markup with no sidecar. It has
+the same bytes as `islandMarkup()` of `@veneer-ts/ssr`.
+
+### The fallback of an island
+
+When the sidecar is not available (for the causes in [The fallback](#the-fallback)), the
+directive writes the markup with the props and an empty `data-veneer-root` element:
+
+```text
+<div data-veneer-island="PostCard"><script type="application/json" data-veneer-props>{"post":{"title":"Hello"}}</script><div data-veneer-root></div></div>
+```
+
+The package writes a warning to the Laravel log. The Ember app then renders the island in the
+browser from the props. The status of the page does not change.
+
+When the sidecar refuses the request (a 4xx status), the directive throws
+`Veneer\Laravel\RenderError`. For example, the sidecar sends 404 when `renderIsland` has no
+island with the name. Laravel shows the error in a `ViewException`, and the `RenderError` is
+its previous exception.
+
+To turn off the fallback, set `'fallback' => false`. The directive then throws
+`Veneer\Laravel\Unavailable`.
+
+## The client
+
+`Veneer::client()` gives a client with the config. You can also make one:
+
+```php
+use Veneer\Laravel\Client;
+use Veneer\Laravel\Markup;
+
+$client = new Client('http://127.0.0.1:4300', timeout: 2);
+$result = $client->render('/posts/1', ['accept-language' => 'en'], ['post' => ['title' => 'Hello']]);
+$result->status;       // 200
+$result->head;         // '<title>Hello</title>'
+$result->body;         // '<main>...</main>'
+$result->isRedirect(); // false
+Markup::stateScript($result->state); // HtmlString: '<script type="application/json" id="veneer-state">...</script>'
+$client->island('PostCard', ['post' => ['title' => 'Hello']], ['accept-language' => 'en']);
+// '<div data-veneer-island="PostCard">...</div>'
+$client->healthy();    // true when GET /health answers 200
+```
+
+`render()` and `island()` throw `Veneer\Laravel\RenderError` for a 4xx status and
+`Veneer\Laravel\Unavailable` for the other failures. Both are kinds of
+`Veneer\Laravel\VeneerException`. Their `status` is the HTTP status of the sidecar, or `null`
+when no answer came. `island()`
+throws `InvalidArgumentException` for a bad name or for props that are not a JSON object, and
+then sends no request. The client uses the HTTP client of Laravel (`Http`), so `Http::fake()`
+works in the tests of your app. It does not use the HTTP proxy of the environment.
+
+## Security
+
+- Run the sidecar on a private address only, for example `127.0.0.1`. The sidecar trusts the
+  host. The package writes the HTML of the sidecar into the page as it is.
+- The props are in the source of the page, in the state script or in the props script of an
+  island. Each user who can see the page can read them. Send only the data that the user may
+  see. Do not send a secret, a token or the data of a different user. An API resource helps you
+  select the fields.
+- Only the headers of `forward_headers` go to the sidecar. Do not add `cookie` or
+  `authorization`: load the data in Laravel and send it as props.
+- The state script and the props script of an island escape `<`, `>`, `&`, U+2028 and U+2029, so
+  a prop cannot close the script. The name of an island must match
+  `/^[A-Za-z][A-Za-z0-9_.-]*$/`, so it cannot close the attribute.
+- The package sends a redirect only to a path on this site, and it renders only a request URL
+  that is a path on this site.
+
+## Tests
+
+```bash
+composer install
+vendor/bin/pest
+```
+
+`vendor/bin/pest` runs the suite `default` and needs no Node. It has unit tests, tests of the
+client with `Http::fake()` and with real sockets, and feature tests through the routes of a
+small app (`workbench/`) with Orchestra Testbench.
+
+The suite `e2e` starts the real sidecar with the blog app of the tests of `@veneer-ts/ssr`
+(`packages/ssr/tests/fixtures/blog-app.mjs`):
+
+```bash
+vendor/bin/pest --testsuite=e2e
+```
+
+It needs Node 24 on the `PATH` and the built packages: run `pnpm build` in the root of the
+monorepo first. `VENEER_NODE` sets the node command, and `VENEER_ROOT` sets the root of the
+monorepo. The suite fails when it cannot start the sidecar.
+
+The expected state scripts, island markup, JSON and pages are in `tests/Fixtures`. They come
+from the cases of the Rails gem and the Django package, and from `stateScript()`,
+`islandMarkup()`, `pageHtml()` and `JSON.stringify()` in Node. To make them again, run
+`composer fixtures` and copy each string into its file. The tests also read the shared cases of
+`packages/ssr/tests/fixtures/page-html.json` and `island-markup.json`.
+
+The composer scripts `test`, `e2e` and `fixtures` run the same commands.
+
+## Release
+
+The release kit of the monorepo has no Packagist step. Packagist reads a package from the root
+of a Git repository, so the package must go into its own repository. The plan of Scribe
+(`joegaudet/scribe-laravel`, ADR 0016) is the model: a `git subtree split` of
+`php/veneer-laravel` into the repository `joegaudet/veneer-laravel`, a tag, and a call to the
+update API of Packagist. `.gitattributes` keeps the tests, the workbench app and
+`composer.lock` out of the archive of the package.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

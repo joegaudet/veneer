@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+// The config of Veneer. Publish it with:
+//
+//     php artisan vendor:publish --tag=veneer-config
+
+return [
+    // The URL of the render sidecar. Use a private address only: the sidecar trusts the host.
+    // The default is the env var VENEER_URL, or http://127.0.0.1:4300.
+    'sidecar_url' => env('VENEER_URL') ?: 'http://127.0.0.1:4300',
+
+    // The time limit, in seconds, to connect to the sidecar, and for all of one request.
+    'timeout' => 2,
+
+    // The request headers that go to the sidecar. The Ember app can read only these headers.
+    // The names go in lower case. Do not add "cookie" or "authorization": load the data in
+    // Laravel and send it as props.
+    'forward_headers' => ['accept-language'],
+
+    // When the sidecar is not available, send the page for the browser only: an empty body and
+    // the state script with the props. The Ember app then renders the page in the browser. When
+    // false, Veneer::render() and the islands throw Veneer\Laravel\Unavailable.
+    'fallback' => true,
+
+    // The view of the page. "veneer::page" is the view of the package. It writes the same bytes
+    // as pageHtml() of @veneer-ts/ssr, with the options below.
+    'view' => 'veneer::page',
+
+    // The tags of the Ember app in the page of "veneer::page" (the options of pageHtml() of
+    // @veneer-ts/ssr):
+    // - styles: the URLs of the style sheets: <link rel="stylesheet" href="URL">.
+    // - scripts: the URLs of the module scripts: <script type="module" src="URL"></script>.
+    // - head: more HTML for the end of the <head>, as it is.
+    // - body: more HTML for the end of the <body>, after the state script, as it is.
+    // For Vite, publish the views (php artisan vendor:publish --tag=veneer-views) and write
+    // @vite(...) in the <head> of resources/views/vendor/veneer/page.blade.php.
+    'assets' => [
+        'styles' => [],
+        'scripts' => [],
+        'head' => '',
+        'body' => '',
+    ],
+
+    // The lang attribute of <html>, for example "en". With null, <html> has no lang.
+    'lang' => null,
+
+    // The id of a <div> around the HTML of the app. With null, the HTML of the app goes directly
+    // in <body>: the root element of the Ember app is then <body>, as in the layout of the Rails
+    // gem. The Django template uses "veneer-root".
+    'root_id' => null,
+];

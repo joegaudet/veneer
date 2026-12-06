@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The default run is the suite "default": it needs no Node. The suite "e2e" starts the real
+     render sidecar of @veneer-ts/ssr with Node 24. Run it with `composer e2e` (README.md has
+     the command for Pest). -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" bootstrap="vendor/autoload.php" colors="true" defaultTestSuite="default">
+    <testsuites>
+        <testsuite name="default">
+            <directory suffix="Test.php">tests/Unit</directory>
+            <directory suffix="Test.php">tests/Client</directory>
+            <directory suffix="Test.php">tests/Feature</directory>
+        </testsuite>
+        <testsuite name="e2e">
+            <directory suffix="Test.php">tests/E2E</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

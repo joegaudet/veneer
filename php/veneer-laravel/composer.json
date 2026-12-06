@@ -1,0 +1,64 @@
+{
+  "name": "joegaudet/veneer-laravel",
+  "description": "The Laravel adapter of Veneer: render an Ember app on the server with the Veneer render sidecar.",
+  "type": "library",
+  "license": "MIT",
+  "homepage": "https://joegaudet.com/veneer/",
+  "authors": [
+    {
+      "name": "Joe Gaudet",
+      "email": "joe@joegaudet.com"
+    }
+  ],
+  "require": {
+    "php": "^8.2",
+    "guzzlehttp/guzzle": "^7.8",
+    "illuminate/contracts": "^11.0 || ^12.0",
+    "illuminate/http": "^11.0 || ^12.0",
+    "illuminate/routing": "^11.0 || ^12.0",
+    "illuminate/support": "^11.0 || ^12.0",
+    "illuminate/view": "^11.0 || ^12.0"
+  },
+  "require-dev": {
+    "orchestra/testbench": "^9.0 || ^10.0",
+    "pestphp/pest": "^3.0 || ^4.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Veneer\\Laravel\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Veneer\\Laravel\\Tests\\": "tests/",
+      "Workbench\\App\\": "workbench/app/"
+    }
+  },
+  "scripts": {
+    "test": "pest",
+    "e2e": "pest --testsuite=e2e",
+    "fixtures": "@php tests/Fixtures/generate.php"
+  },
+  "scripts-descriptions": {
+    "test": "Runs the tests with no sidecar (unit, Http::fake and feature tests).",
+    "e2e": "Runs the e2e tests with the real render sidecar. They need Node 24 and pnpm build in the root of the monorepo.",
+    "fixtures": "Writes the fixture strings again from the code of @veneer-ts/ssr in Node."
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Veneer\\Laravel\\VeneerServiceProvider"
+      ],
+      "aliases": {
+        "Veneer": "Veneer\\Laravel\\Facades\\Veneer"
+      }
+    }
+  },
+  "config": {
+    "allow-plugins": {
+      "pestphp/pest-plugin": true
+    },
+    "sort-packages": true
+  },
+  "minimum-stability": "stable"
+}

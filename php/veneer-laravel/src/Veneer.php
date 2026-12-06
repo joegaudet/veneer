@@ -1,0 +1,224 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Veneer\Laravel;
+
+use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Container\Container;
+use Illuminate\Contracts\Routing\ResponseFactory;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Routing\Redirector;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\HtmlString;
+use InvalidArgumentException;
+use stdClass;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * The service of Veneer: the page render, the islands and the client of the sidecar.
+ * The facade Veneer\Laravel\Facades\Veneer, the response macro veneer() and the Blade
+ * directive @veneerIsland use it.
+ */
+final class Veneer
+{
+    public function __construct(private readonly Container $container, private readonly Repository $config) {}
+
+    /**
+     * Renders the page of the Ember app for the request, through the render sidecar.
+     *
+     * - props: the data of the page, a JSON object (see Json::object()): an array with string
+     *   keys, a model, a resource or a presenter. The props are in the page source: send only
+     *   data that the user may see.
+     * - status: the HTTP status of the response. Without it, the status of the sidecar applies,
+     *   for example 404 when no route of the app matches.
+     * - view: the view of the page. The default is the config "veneer.view".
+     * - data: more data for the view. The view also gets $veneerHead, $veneerBody and
+     *   $veneerState (HtmlString), and the options of the document: $veneerAssets, $veneerLang
+     *   and $veneerRootId (see pageHtml()). These names replace the same names in data.
+     *
+     * The sidecar gets the path and the query of the request, the request headers of the config
+     * "veneer.forward_headers" and the props. When the app redirects, the response is a
+     * redirect to the same path. When the sidecar is not available and the config
+     * "veneer.fallback" is true, the page has an empty body and the state script, and a warning
+     * goes to the log: the Ember app renders the page in the browser.
+     *
+     * @throws InvalidArgumentException when the props are not a JSON object, before a request
+     * @throws NotFoundHttpException when the URL of the request is not a path on this site
+     * @throws RenderError when the sidecar refuses the request (4xx)
+     * @throws Unavailable when the sidecar is not available and the fallback is off
+     * @throws UnsafeRedirect when the app redirects to a location that is not a path on this site
+     */
+    public function render(Request $request, mixed $props = [], ?int $status = null, ?string $view = null, array $data = []): Response|RedirectResponse
+    {
+        $props = Json::object($props, 'the props of a page');
+        $url = $request->getRequestUri();
+        if (! self::isPath($url)) {
+            throw new NotFoundHttpException('the URL is not a path on this site');
+        }
+        $view ??= (string) $this->config->get('veneer.view');
+
+        try {
+            $result = $this->client()->render($url, $this->forwardedHeaders($request), $props);
+        } catch (Unavailable $error) {
+            if (! $this->config->get('veneer.fallback')) {
+                throw $error;
+            }
+            Log::warning("veneer: the sidecar is not available ({$error->getMessage()}). The page renders in the browser only.");
+
+            return $this->page($view, $data, '', '', (object) ['url' => $url, 'props' => $props], $status ?? 200);
+        }
+
+        if ($result->isRedirect()) {
+            $location = (string) $result->location();
+            if (! self::isPath($location)) {
+                throw new UnsafeRedirect('the sidecar sent a redirect to a location that is not a path on this site: '.json_encode($location, JSON_UNESCAPED_SLASHES));
+            }
+            $response = $this->container->make(Redirector::class)->to($location, $result->status);
+        } else {
+            $response = $this->page($view, $data, $result->head, $result->body, $result->state, $status ?? $result->status);
+        }
+        foreach ($result->headers as $name => $value) {
+            if ($name !== 'location') {
+                $response->headers->set($name, $value);
+            }
+        }
+
+        return $response;
+    }
+
+    /**
+     * The markup of one island: the server HTML of an Ember component and its props. The Ember
+     * app boots the island in the browser with bootIslands() of @veneer-ts/ember.
+     *
+     * - name: the name of the island in the sidecar module, for example "PostCard". It must match
+     *   Markup::ISLAND_NAME.
+     * - props: the args of the component, a JSON object (see Json::object()). The props are in
+     *   the page source: send only data that the user may see.
+     * - request: the request of the forwarded headers. The default is the current request.
+     *
+     * When the sidecar is not available and the config "veneer.fallback" is true, the markup has
+     * an empty body and a warning goes to the log: the island renders in the browser only.
+     *
+     * @throws InvalidArgumentException for a bad name or props that are not a JSON object, before a request
+     * @throws RenderError when the sidecar refuses the request (4xx), for example for an unknown island
+     * @throws Unavailable when the sidecar is not available and the fallback is off
+     */
+    public function island(mixed $name, mixed $props = [], ?Request $request = null): HtmlString
+    {
+        $name = Markup::islandName($name);
+        $props = Json::object($props, 'the props of an island');
+        $request ??= $this->container->bound('request') ? $this->container->make('request') : null;
+
+        try {
+            return new HtmlString($this->client()->island($name, $props, $this->forwardedHeaders($request)));
+        } catch (Unavailable $error) {
+            if (! $this->config->get('veneer.fallback')) {
+                throw $error;
+            }
+            Log::warning("veneer: the sidecar is not available ({$error->getMessage()}). The island {$name} renders in the browser only.");
+
+            return Markup::island($name, $props, '');
+        }
+    }
+
+    /** A client of the sidecar with the URL and the timeout of the config. */
+    public function client(): Client
+    {
+        return new Client((string) $this->config->get('veneer.sidecar_url'), (float) $this->config->get('veneer.timeout'));
+    }
+
+    /**
+     * The request headers that go to the sidecar: the headers of the config
+     * "veneer.forward_headers" that the request has, with names in lower case.
+     *
+     * @return array<string, string>
+     */
+    public function forwardedHeaders(?Request $request): array
+    {
+        $headers = [];
+        foreach ((array) $this->config->get('veneer.forward_headers', []) as $name) {
+            $name = strtolower((string) $name);
+            $value = $request?->headers->get($name);
+            if ($value !== null) {
+                $headers[$name] = $value;
+            }
+        }
+
+        return $headers;
+    }
+
+    /**
+     * True for a path on this site: it starts with one "/", and it has no space, no control
+     * character and no backslash. A browser reads "//host" and "/\host" as a URL of a different
+     * host. It is isPath() of packages/ssr/src/parse.ts, with the backslash of the Django package.
+     */
+    public static function isPath(string $url): bool
+    {
+        return str_starts_with($url, '/')
+            && ! str_starts_with($url, '//')
+            && preg_match('/[\s\p{Z}\p{Cc}\\\\]/u', $url) === 0;
+    }
+
+    /**
+     * The full HTML document of a page with the options of the config ("veneer.assets",
+     * "veneer.lang" and "veneer.root_id"): Markup::pageHtml(). The view "veneer::page" writes
+     * the same bytes. For other options, call Markup::pageHtml().
+     *
+     * @throws InvalidArgumentException when the page or the assets do not have the right form
+     */
+    public function pageHtml(array|object $page): string
+    {
+        return Markup::pageHtml($page, $this->assets(), $this->lang(), $this->rootId());
+    }
+
+    /**
+     * The page for the browser only, with the options of the config: Markup::fallbackPageHtml().
+     *
+     * @throws InvalidArgumentException when the state or the assets do not have the right form
+     */
+    public function fallbackPageHtml(array|object $state): string
+    {
+        return Markup::fallbackPageHtml($state, $this->assets(), $this->lang(), $this->rootId());
+    }
+
+    private function page(string $view, array $data, string $head, string $body, stdClass $state, int $status): Response
+    {
+        $variables = [
+            'veneerHead' => new HtmlString($head),
+            'veneerBody' => new HtmlString($body),
+            'veneerState' => Markup::stateScript($state),
+            'veneerAssets' => $this->assets(),
+            'veneerLang' => $this->lang(),
+            'veneerRootId' => $this->rootId(),
+        ];
+
+        return $this->container->make(ResponseFactory::class)->view($view, [...$data, ...$variables], $status);
+    }
+
+    /**
+     * The assets of the config "veneer.assets", with each key.
+     *
+     * @return array{styles: list<string>, scripts: list<string>, head: string, body: string}
+     */
+    private function assets(): array
+    {
+        return Markup::assets((array) $this->config->get('veneer.assets', []));
+    }
+
+    private function lang(): ?string
+    {
+        $lang = $this->config->get('veneer.lang');
+
+        return $lang === null ? null : (string) $lang;
+    }
+
+    private function rootId(): ?string
+    {
+        $rootId = $this->config->get('veneer.root_id');
+
+        return $rootId === null ? null : (string) $rootId;
+    }
+}
