@@ -1,4 +1,4 @@
-import type { VeneerState } from './contract'
+import type { VeneerState } from './contract.js'
 
 /** The id of the script tag with the state. The `veneer` service of the app reads this tag. */
 export const STATE_ID = 'veneer-state'

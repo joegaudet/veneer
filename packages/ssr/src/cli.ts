@@ -8,8 +8,8 @@ import { register } from 'node:module'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import type { HookData } from './hooks'
-import { createSidecar, type Render, type RenderIsland } from './index'
+import type { HookData } from './hooks.js'
+import { createSidecar, type Render, type RenderIsland } from './index.js'
 
 const usage = 'usage: veneer-sidecar <module> [--port 4300] [--host 127.0.0.1]'
 const { values, positionals } = parseArgs({

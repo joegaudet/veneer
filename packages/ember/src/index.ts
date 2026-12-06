@@ -5,8 +5,8 @@ export {
   type StateSource,
   type VeneerRequest,
   type VeneerState,
-} from './services/veneer'
-export { bootIslands, ISLAND_ATTRIBUTE, type BootIslandsOptions, type Islands } from './islands'
+} from './services/veneer.js'
+export { bootIslands, ISLAND_ATTRIBUTE, type BootIslandsOptions, type Islands } from './islands.js'
 export {
   Head,
   HEAD_ATTRIBUTE,
@@ -14,11 +14,11 @@ export {
   type HeadLink,
   type HeadMeta,
   type HeadSignature,
-} from './head'
+} from './head.js'
 export {
   canRehydrate,
   REHYDRATION_EMBER_VERSIONS,
   SERIALIZATION_FIRST_NODE,
   visitWithRehydration,
   type RehydrationOptions,
-} from './rehydrate'
+} from './rehydrate.js'

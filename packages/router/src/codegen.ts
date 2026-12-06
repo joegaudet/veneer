@@ -1,4 +1,4 @@
-import type { RouteEntry } from './route-map'
+import type { RouteEntry } from './route-map.js'
 
 export interface GenerateOptions {
   /** The router file, as the header of the output names it: `../app/router.ts`. */

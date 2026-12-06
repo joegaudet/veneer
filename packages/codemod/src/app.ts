@@ -11,19 +11,19 @@ import {
 } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { LiteralError, transformModule } from '@veneer-ts/compiler'
-import { applyChanges, type Change } from './changes'
-import { unifiedDiff } from './diff'
-import { keysAt, removeProperty, setProperty } from './json'
-import { rewriteModule } from './module'
-import type { Helper, Kind } from './template'
-import { atLeast, lowerBound, parseVersion, veneerAlias, veneerAliasVersion } from './version'
+import { applyChanges, type Change } from './changes.js'
+import { unifiedDiff } from './diff.js'
+import { keysAt, removeProperty, setProperty } from './json.js'
+import { rewriteModule } from './module.js'
+import type { Helper, Kind } from './template.js'
+import { atLeast, lowerBound, parseVersion, veneerAlias, veneerAliasVersion } from './version.js'
 import {
   addVeneerLiterals,
   hasVeneerLiterals,
   removeVeneerLiterals,
   VITE_CONFIGS,
   ViteConfigError,
-} from './vite'
+} from './vite.js'
 import {
   isWrittenTest,
   packageJsonTest,
@@ -34,7 +34,7 @@ import {
   testPath,
   viteTest,
   type WrittenTest,
-} from './written-tests'
+} from './written-tests.js'
 
 /** A part of the move to Veneer. */
 export type Feature = 'literals' | 'strings' | 'vite' | 'service' | 'ember-source'

@@ -1,5 +1,5 @@
-import type { IslandRequest, RenderRequest } from './contract'
-import { ISLAND_NAME, isPlainObject } from './island'
+import type { IslandRequest, RenderRequest } from './contract.js'
+import { ISLAND_NAME, isPlainObject } from './island.js'
 
 /** A request that does not keep the contract. The message names the bad field. */
 export class RenderRequestError extends Error {

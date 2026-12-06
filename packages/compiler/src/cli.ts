@@ -6,8 +6,8 @@
 import { readdirSync, readFileSync, statSync, writeFileSync, type Stats } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { transformModule } from './module'
-import { LiteralError } from './scan'
+import { transformModule } from './module.js'
+import { LiteralError } from './scan.js'
 
 const usage = `usage: veneer-literals <rollback|check> <file or folder...> [--import-helpers]
 

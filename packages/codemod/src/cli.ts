@@ -15,8 +15,8 @@ import {
   writePlan,
   type Feature,
   type Plan,
-} from './app'
-import { TEST_SCRIPT } from './written-tests'
+} from './app.js'
+import { TEST_SCRIPT } from './written-tests.js'
 
 const usage = `usage: veneer adopt [path] [--features <list>] [--no-tests] [--dry-run]
        veneer eject [path] [--dry-run]

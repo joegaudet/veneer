@@ -1,5 +1,5 @@
-export { parseRouter, RouterSyntaxError, type ParseOptions, type RouterMap } from './parse'
-export { generateRouteTypes, type GenerateOptions } from './codegen'
+export { parseRouter, RouterSyntaxError, type ParseOptions, type RouterMap } from './parse.js'
+export { generateRouteTypes, type GenerateOptions } from './codegen.js'
 export type {
   RouteEntry,
   RouteKind,
@@ -7,7 +7,7 @@ export type {
   RouteWarning,
   Segment,
   SourceLocation,
-} from './route-map'
+} from './route-map.js'
 export {
   typedRouter,
   type RouteArgs,
@@ -16,4 +16,4 @@ export {
   type RouteModelObject,
   type TransitionOptions,
   type TypedRouter,
-} from './typed-router'
+} from './typed-router.js'

@@ -21,7 +21,7 @@ import { capabilities, setHelperManager } from '@ember/helper'
 import { createCapturedArgs, curry, EMPTY_POSITIONAL, type CurriedValue } from '@glimmer/runtime'
 import { createComputeRef, type Reference } from '@glimmer/reference'
 import type { Arguments, CurriedComponent, Owner } from '@glimmer/interfaces'
-import { assertSupportedEmber } from './version'
+import { assertSupportedEmber } from './version.js'
 
 /** The `withArgs` helper. Use it in a template: `(withArgs Component args)`. */
 export interface WithArgs {

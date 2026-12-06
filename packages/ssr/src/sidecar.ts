@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import type { Render, RenderIsland } from './contract'
-import { parseIslandRequest, parseRenderRequest, RenderRequestError } from './parse'
+import type { Render, RenderIsland } from './contract.js'
+import { parseIslandRequest, parseRenderRequest, RenderRequestError } from './parse.js'
 
 export interface SidecarOptions {
   /** The renderer, for example `createEmberRenderer({ app })`. */

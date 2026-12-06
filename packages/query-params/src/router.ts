@@ -1,7 +1,7 @@
 import type RouterService from '@ember/routing/router-service'
 import type Route from '@ember/routing/route'
 import type Transition from '@ember/routing/transition'
-import type { QueryParamShape, QueryParamsDefinition, ValuesOf } from './define'
+import type { QueryParamShape, QueryParamsDefinition, ValuesOf } from './define.js'
 
 /** The options of each key in `Route#queryParams`. */
 export interface RouteQueryParamOptions {

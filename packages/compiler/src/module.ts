@@ -8,8 +8,8 @@ import {
   type HelperName,
   type LiteralKind,
   type Position,
-} from './scan'
-import { sourceMap, type SourceMap } from './source-map'
+} from './scan.js'
+import { sourceMap, type SourceMap } from './source-map.js'
 
 export interface TransformOptions {
   /**

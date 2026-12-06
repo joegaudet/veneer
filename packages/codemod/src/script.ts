@@ -1,7 +1,7 @@
 // A small reader for the JavaScript of a .gjs or .gts module and of a Vite config. It is not a
 // parser: it finds the comments, the strings and the regular expressions, so that a search for
 // a name or a token sees only code.
-import type { Edit } from './changes'
+import type { Edit } from './changes.js'
 
 const KEYWORDS_BEFORE_A_VALUE = new Set([
   'return',

@@ -1,8 +1,8 @@
 // The rewrite of one file: a .hbs template, or a .gjs or .gts module with <template> tags.
 import { Preprocessor } from 'content-tag'
 import { LiteralError, transformModule } from '@veneer-ts/compiler'
-import { applyChanges, applyEdits, type Change, type Edit } from './changes'
-import { codeOnly, namedImports, occurrences, removeSpecifiers } from './script'
+import { applyChanges, applyEdits, type Change, type Edit } from './changes.js'
+import { codeOnly, namedImports, occurrences, removeSpecifiers } from './script.js'
 import {
   HELPERS,
   locator,
@@ -11,7 +11,7 @@ import {
   type Helper,
   type Kind,
   type Skipped,
-} from './template'
+} from './template.js'
 
 export interface ModuleOptions {
   /** The helpers to rewrite. The default is `array` and `hash`. */

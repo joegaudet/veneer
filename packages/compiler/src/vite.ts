@@ -1,5 +1,5 @@
 import type { Plugin } from 'vite'
-import { transformModule, type TransformOptions } from './module'
+import { transformModule, type TransformOptions } from './module.js'
 
 const templates = /\.(gjs|gts|hbs)$/
 
@@ -20,4 +20,4 @@ export function veneerLiterals(options: TransformOptions = {}): Plugin {
   }
 }
 
-export type { TransformOptions as VeneerLiteralsOptions } from './module'
+export type { TransformOptions as VeneerLiteralsOptions } from './module.js'

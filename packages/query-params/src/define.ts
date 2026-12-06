@@ -1,4 +1,4 @@
-import { escapeItem, isListCodec, type Codec, type Param } from './codecs'
+import { escapeItem, isListCodec, type Codec, type Param } from './codecs.js'
 
 /** The params of a definition: a codec (no default) or a param with a default, for each key. */
 export type QueryParamShape = Record<string, Codec<unknown> | Param<unknown>>

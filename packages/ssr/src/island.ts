@@ -1,4 +1,4 @@
-import { scriptJson } from './state'
+import { scriptJson } from './state.js'
 
 /**
  * The pattern of an island name. The markup puts the name in an attribute with no escaping, so

@@ -5,8 +5,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, relative, sep } from 'node:path'
 import { parseArgs } from 'node:util'
-import { generateRouteTypes } from './codegen'
-import { parseRouter, RouterSyntaxError, type RouterMap } from './parse'
+import { generateRouteTypes } from './codegen.js'
+import { parseRouter, RouterSyntaxError, type RouterMap } from './parse.js'
 
 const usage = `usage: veneer-routes <generate|check> [--router <file>] [--out <file>]
 

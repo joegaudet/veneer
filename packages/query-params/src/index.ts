@@ -10,7 +10,7 @@ export {
   string,
   type Codec,
   type Param,
-} from './codecs'
+} from './codecs.js'
 export {
   defineQueryParams,
   type QueryParamShape,
@@ -18,11 +18,11 @@ export {
   type QueryParamValues,
   type QueryParamsDefinition,
   type ValuesOf,
-} from './define'
+} from './define.js'
 export {
   queryParamsFor,
   routeQueryParams,
   type QueryParamsHandle,
   type RouteQueryParamOptions,
   type UpdateOptions,
-} from './router'
+} from './router.js'

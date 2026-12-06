@@ -12,8 +12,8 @@ import type {
   RenderIsland,
   RenderRequest,
   RenderResult,
-} from './contract'
-import { badIslandName, ISLAND_NAME, islandMarkup, IslandNotFoundError } from './island'
+} from './contract.js'
+import { badIslandName, ISLAND_NAME, islandMarkup, IslandNotFoundError } from './island.js'
 
 /**
  * The parts of an Ember `Application` that the renderer uses. Make the app with

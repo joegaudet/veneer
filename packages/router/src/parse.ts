@@ -13,7 +13,7 @@ import {
   type RouteOptions,
   type RouteWarning,
   type SourceLocation,
-} from './route-map'
+} from './route-map.js'
 
 // The Babel node types come from the types that @babel/parser exports.
 type Statement = File['program']['body'][number]

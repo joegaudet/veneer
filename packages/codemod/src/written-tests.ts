@@ -5,8 +5,8 @@
 // `veneer eject` reads two values back from a test: the text of a template file from before
 // `veneer adopt` (with the changes of its Veneer build), and the ember-source range from before
 // the alias. It removes only the files that start with the marker.
-import type { Change } from './changes'
-import { locator } from './template'
+import type { Change } from './changes.js'
+import { locator } from './template.js'
 
 /** The first words of each test that `veneer adopt` writes. */
 export const MARKER = '// Written by veneer adopt.'

@@ -1,7 +1,7 @@
 // Node module hooks: resolve the bare Ember names (`@ember/application`) to ember-source, as a
 // bundler does. `@veneer-ts/ssr/register` installs them. Use them to run an Ember app in Node
 // with no bundle, in development and in tests. A production sidecar loads a Vite SSR bundle.
-import { emberSourceCandidates } from './ember-names'
+import { emberSourceCandidates } from './ember-names.js'
 
 interface ResolveContext {
   conditions: string[]

@@ -7,8 +7,8 @@
 // `plugins: [` list. For a different shape it stops with a `ViteConfigError`. After each edit,
 // content-tag parses the result, so an edit never gives a config that does not parse.
 import { Preprocessor } from 'content-tag'
-import { applyEdits, type Edit } from './changes'
-import { codeOnly, namedImports, occurrences, removeSpecifiers, wholeLines } from './script'
+import { applyEdits, type Edit } from './changes.js'
+import { codeOnly, namedImports, occurrences, removeSpecifiers, wholeLines } from './script.js'
 
 export const PLUGIN = 'veneerLiterals'
 export const PLUGIN_MODULE = '@veneer-ts/compiler/vite'

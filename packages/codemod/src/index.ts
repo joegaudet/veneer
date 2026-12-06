@@ -14,10 +14,10 @@ export {
   type FileChange,
   type Message,
   type Plan,
-} from './app'
-export { applyChanges, type Change } from './changes'
-export { unifiedDiff } from './diff'
-export { rewriteModule, type ModuleOptions, type ModuleResult } from './module'
+} from './app.js'
+export { applyChanges, type Change } from './changes.js'
+export { unifiedDiff } from './diff.js'
+export { rewriteModule, type ModuleOptions, type ModuleResult } from './module.js'
 export {
   rewriteTemplate,
   TemplateParseError,
@@ -26,8 +26,13 @@ export {
   type RewriteOptions,
   type Skipped,
   type TemplateResult,
-} from './template'
-export { addVeneerLiterals, hasVeneerLiterals, removeVeneerLiterals, ViteConfigError } from './vite'
+} from './template.js'
+export {
+  addVeneerLiterals,
+  hasVeneerLiterals,
+  removeVeneerLiterals,
+  ViteConfigError,
+} from './vite.js'
 export {
   MARKER,
   packageJsonTest,
@@ -37,4 +42,4 @@ export {
   testPath,
   viteTest,
   type WrittenTest,
-} from './written-tests'
+} from './written-tests.js'

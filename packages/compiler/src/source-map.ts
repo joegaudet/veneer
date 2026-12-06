@@ -1,4 +1,4 @@
-import type { Edit } from './scan'
+import type { Edit } from './scan.js'
 
 /** A source map, version 3: https://tc39.es/ecma426/ */
 export interface SourceMap {
