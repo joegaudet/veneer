@@ -1,2 +1,5 @@
 .vercel
 .env*
+
+# Written by build.mjs from source.mjs.
+template-syntax/generated.json

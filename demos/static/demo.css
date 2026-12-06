@@ -66,7 +66,8 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-button.like {
+button.like,
+button.add {
   padding: 0.2rem 0.8rem;
   border: 1px solid var(--accent);
   border-radius: 999px;
@@ -76,10 +77,16 @@ button.like {
   font-weight: 600;
   cursor: pointer;
 }
+/* The outline marks each island: the part of the page that Ember owns. */
 [data-veneer-island] {
+  display: inline-block;
+  padding: 0.25rem 0.5rem;
   outline: 2px dashed var(--accent);
-  outline-offset: 3px;
-  border-radius: 999px;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+#result p {
+  margin: 0.25rem 0;
 }
 .kept {
   display: inline-block;

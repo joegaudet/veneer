@@ -91,10 +91,35 @@ async function func(name, entry) {
   )
 }
 
+/**
+ * The code of the template syntax demo, from the real compiler and codemod (their builds): the
+ * template that Ember gets, and the module that `veneer adopt` writes. `veneer eject` writes
+ * the stock form back with the same compiler.
+ */
+async function templateSyntax() {
+  const { TEMPLATE, STOCK } = await import(join(here, 'template-syntax/source.mjs'))
+  const { rewriteLiterals } = await import(join(root, 'packages/compiler/dist/index.js'))
+  const { rewriteModule } = await import(join(root, 'packages/codemod/dist/index.js'))
+  const adopted = rewriteModule(STOCK, 'card.gjs', { removeImports: true })
+  if (adopted.status !== 'rewritten') throw new Error(`veneer adopt: ${adopted.status}`)
+  const generated = {
+    source: TEMPLATE,
+    compiled: rewriteLiterals(TEMPLATE),
+    stock: STOCK,
+    adopted: adopted.code,
+  }
+  writeFileSync(
+    join(here, 'template-syntax/generated.json'),
+    `${JSON.stringify(generated, null, 2)}\n`,
+  )
+}
+
 rmSync(out, { recursive: true, force: true })
 mkdirSync(join(out, 'static'), { recursive: true })
 cpSync(join(here, 'static'), join(out, 'static'), { recursive: true })
+await templateSyntax()
 await browser({ dir: 'ssr-islands', path: 'ssr' }, ['framed', 'islands', 'rehydrate'])
+await browser({ dir: 'template-syntax', path: 'syntax' }, ['framed', 'islands'])
 await func('host', 'host/function.mjs')
 await func('api/sidecar', 'sidecar/function.mjs')
 writeFileSync(

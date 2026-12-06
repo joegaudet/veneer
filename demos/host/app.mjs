@@ -3,7 +3,8 @@
 import { Hono } from 'hono'
 import { createVeneer } from '@veneer-ts/hono'
 import { createSidecarClient } from '@veneer-ts/ssr/fetch'
-import { NAV } from '../ssr-islands/nav.mjs'
+import { navFor } from '../nav.mjs'
+import syntax from '../template-syntax/generated.json'
 
 const POST = { id: 42, title: 'Ship the spike', date: '2026-12-05', comments: 2 }
 
@@ -11,12 +12,12 @@ const HTML = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
 const escape = text => String(text).replace(/[&<>"]/g, char => HTML[char])
 const json = value => escape(JSON.stringify(value, null, 2))
 
-/** A page of the host itself (steps 1 and 3), with the same shell as a Veneer page. */
-const shell = ({ title, body, script }) =>
+/** A page of the host itself, with the same shell as a Veneer page. */
+const shell = ({ title, body, script, nav = navFor('ssr') }) =>
   '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width, initial-scale=1">' +
   `<title>${escape(title)}</title><link rel="stylesheet" href="/demo.css">` +
-  `<script type="module" src="${script}"></script></head><body>${NAV}<main>${body}</main></body></html>`
+  `<script type="module" src="${script}"></script></head><body>${nav}<main>${body}</main></body></html>`
 
 export function createHost({ sidecarUrl, parentOrigin, timeout = 15_000 }) {
   // A cold start of the sidecar function can take some seconds.
@@ -81,12 +82,57 @@ export function createHost({ sidecarUrl, parentOrigin, timeout = 15_000 }) {
         script: '/ssr/assets/islands.js',
         body:
           `<article><h1>${escape(POST.title)}</h1><p>Posted on ${POST.date}.</p>` +
-          `<p>${POST.comments} comments · ${island}</p></article>`,
+          // A <div>, not a <p>: the island root is a <div>, which would close a paragraph.
+          `<div class="meta">${POST.comments} comments · ${island}</div></article>`,
       }),
     )
   })
 
   app.get('/ssr/4', c => rehydrating.render(c, { post: POST }))
+
+  // The template syntax demo: the code comes from the real compiler and codemod (build.mjs), and
+  // the result is the island, rendered by the sidecar. Only step 3 boots it.
+  app.get('/syntax', c => c.redirect('/syntax/1'))
+  const syntaxPage = async (c, { script = '/syntax/assets/framed.js', code }) => {
+    const island = await islands.island(c, 'SyntaxDemo', { count: 3 })
+    return c.html(
+      shell({
+        title: 'Template syntax',
+        nav: navFor('syntax'),
+        script,
+        body: `${code}<h2>The result, from the sidecar</h2>${island}`,
+      }),
+    )
+  }
+  app.get('/syntax/1', c =>
+    syntaxPage(c, {
+      code: `<h2>The template, in Veneer syntax</h2><pre id="source">${escape(syntax.source)}</pre>`,
+    }),
+  )
+  app.get('/syntax/2', c =>
+    syntaxPage(c, {
+      code: `<h2>The template that Ember gets</h2><pre id="compiled">${escape(syntax.compiled)}</pre>`,
+    }),
+  )
+  app.get('/syntax/3', c =>
+    syntaxPage(c, {
+      script: '/syntax/assets/islands.js',
+      code: `<h2>The template that Ember gets</h2><pre id="compiled">${escape(syntax.compiled)}</pre>`,
+    }),
+  )
+  app.get('/syntax/4', c =>
+    c.html(
+      shell({
+        title: 'veneer adopt and veneer eject',
+        nav: navFor('syntax'),
+        script: '/syntax/assets/framed.js',
+        body:
+          `<h2>A stock Ember module</h2><pre id="stock">${escape(syntax.stock)}</pre>` +
+          `<h2>After veneer adopt</h2><pre id="adopted">${escape(syntax.adopted)}</pre>` +
+          '<p class="label">veneer eject writes the stock module back.</p>',
+      }),
+    ),
+  )
   app.get('/health', c => c.text('ok'))
   return app
 }

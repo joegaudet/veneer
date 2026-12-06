@@ -9,7 +9,7 @@ import { template } from '@ember/template-compiler/runtime'
 import { Head } from '@veneer-ts/ember'
 import VeneerService from '@veneer-ts/ember/services/veneer'
 import { PostLikes } from './islands.mjs'
-import { NAV } from './nav.mjs'
+import { navFor } from '../nav.mjs'
 
 // The server boots with `isBrowser: false`, so Ember uses the 'none' location there.
 class Router extends EmberRouter {
@@ -43,7 +43,7 @@ export function createApp() {
   app.register('router:main', Router)
   app.register('service:veneer', VeneerService)
   app.register('route:step', StepRoute)
-  app.register('template:application', template(`${NAV}<main>{{outlet}}</main>`))
+  app.register('template:application', template(`${navFor('ssr')}<main>{{outlet}}</main>`))
   app.register(
     'template:step',
     template(

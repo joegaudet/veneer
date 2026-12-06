@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo: template syntax · Veneer</title>
+    <meta
+      name="description"
+      content="A live demo of Veneer: array and object literals and template strings in an Ember template, the stock template that the compiler writes, and the codemod in both directions."
+    />
+    <link rel="canonical" href="https://joegaudet.com/veneer/demos/template-syntax/" />
+    <meta name="theme-color" content="#0b0b14" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+    />
+    <link rel="stylesheet" href="../../site.css" />
+    <script type="module" src="../explainer.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <nav class="site-nav" aria-label="Site">
+      <div class="container">
+        <a href="../../index.html" class="brand-link"
+          ><img src="../../logo.svg" alt="" width="28" height="28" />Veneer</a
+        >
+        <ul>
+          <li><a href="../index.html">Demos</a></li>
+          <li><a href="../../docs/index.html">Plan</a></li>
+          <li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <main id="main" class="section">
+      <div class="container demo">
+        <p class="eyebrow">Demo 2 of 2</p>
+        <h1>Literals and template strings</h1>
+        <p class="lead">
+          Veneer adds array and object literals and template strings to Ember templates. The
+          compiler changes them to the helpers of stock Ember before Ember sees the template, so the
+          app runs on stock ember-source. Click each step: the demo on the right moves to that step.
+        </p>
+
+        <div class="demo-grid">
+          <ol class="demo-steps" aria-label="Steps">
+            <li>
+              <button type="button" data-step="1">
+                <b>1. The Veneer syntax</b><small>Literals and a template string</small>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-step="2">
+                <b>2. The compiler writes stock Ember</b><small>@veneer-ts/compiler/vite</small>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-step="3">
+                <b>3. The result is live</b><small>A template string is reactive</small>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-step="4">
+                <b>4. Adopt and eject</b><small>veneer adopt, veneer eject</small>
+              </button>
+            </li>
+          </ol>
+
+          <div class="demo-stage">
+            <div class="demo-window">
+              <p class="demo-status" role="status">Starting the demo server…</p>
+              <iframe
+                class="demo-frame"
+                title="The live demo"
+                data-demo="template-syntax"
+                data-steps="4"
+                data-path="/syntax/"
+                data-demo-origin="https://veneer-demos.vercel.app"
+              ></iframe>
+            </div>
+
+            <div class="demo-explain" data-step="1">
+              <h2>The Veneer syntax</h2>
+              <p>
+                An array literal, an object literal and a template string, in the forms of the RFCs.
+                The sidecar renders the component on the server: the result is in the frame.
+              </p>
+              <pre
+                data-lang="handlebars"
+              ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#F0F3F6">[</span><span style="color:#ADDCFF">"ember"</span><span style="color:#ADDCFF"> "ssr"</span><span style="color:#F0F3F6">]</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#FFB757">name</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"Tom"</span><span style="color:#FFB757"> lang</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"en"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#F0F3F6">`${</span><span style="color:#FFB757">this.state.count</span><span style="color:#F0F3F6">} </span><span style="color:#FFB757">new</span><span style="color:#F0F3F6">`</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span></code></pre>
+            </div>
+
+            <div class="demo-explain" data-step="2" hidden>
+              <h2>The compiler writes stock Ember</h2>
+              <p>
+                The Vite plugin of <code>@veneer-ts/compiler</code> changes each literal to
+                <code>array</code> or <code>hash</code>, and each template string to
+                <code>concat</code>. Ember sees only helpers that it knows. The line numbers stay
+                the same, so an error points to your line. The frame shows the real output of the
+                compiler.
+              </p>
+              <pre
+                data-lang="handlebars"
+              ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#FFB757">array</span><span style="color:#ADDCFF"> "ember"</span><span style="color:#ADDCFF"> "ssr"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#FFB757">hash</span><span style="color:#FFB757"> name</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"Tom"</span><span style="color:#FFB757"> lang</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"en"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#FFB757">concat</span><span style="color:#FFB757"> this.state.count</span><span style="color:#ADDCFF"> " new"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span></code></pre>
+            </div>
+
+            <div class="demo-explain" data-step="3" hidden>
+              <h2>The result is live</h2>
+              <p>
+                The island boots in the browser. Click <b>Add one</b> in the demo: the template
+                string changes with the count, the same as a <code>concat</code> helper.
+              </p>
+              <pre
+                data-lang="ts"
+              ><code><span class="line"><span style="color:#BDC4CC">// vite.config.mjs</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { veneerLiterals } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/compiler/vite'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> default</span><span style="color:#FFB757"> { </span><span style="color:#F0F3F6">plugins: [</span><span style="color:#DBB7FF">veneerLiterals</span><span style="color:#F0F3F6">()] </span><span style="color:#FFB757">}</span></span></code></pre>
+            </div>
+
+            <div class="demo-explain" data-step="4" hidden>
+              <h2>Adopt and eject</h2>
+              <p>
+                <code>veneer adopt</code> moves an app to Veneer: it writes the literals into each
+                stock module and removes the imports that it does not need.
+                <code>veneer eject</code> writes the stock form back, so the syntax is not a
+                lock-in. The frame shows the real output of the codemod.
+              </p>
+              <pre
+                data-lang="bash"
+              ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#91CBFF"> --dry-run</span><span style="color:#BDC4CC">  # show the diff</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#BDC4CC">            # write the literals</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> eject</span><span style="color:#BDC4CC">            # back to stock Ember</span></span></code></pre>
+            </div>
+          </div>
+        </div>
+
+        <p class="demo-source">
+          The code of this demo:
+          <a href="https://github.com/joegaudet/veneer/tree/main/demos/template-syntax"
+            >demos/template-syntax</a
+          >
+          and the host,
+          <a href="https://github.com/joegaudet/veneer/tree/main/demos/host">demos/host</a>.
+        </p>
+      </div>
+    </main>
+  </body>
+</html>
