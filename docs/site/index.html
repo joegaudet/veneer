@@ -180,9 +180,10 @@
                 app, Django, FastAPI and each WSGI or ASGI app, Laravel, Express, Fastify, Hono,
                 NestJS and Next.js.
               </p>
-              <pre>
-render({ url, headers, props })
-// =&gt; { status, head, body, state }</pre>
+              <pre
+                data-lang="ts"
+              ><code><span class="line"><span style="color:#DBB7FF">render</span><span style="color:#F0F3F6">({ url, headers, props })</span></span>
+<span class="line"><span style="color:#BDC4CC">// => { status, head, body, state }</span></span></code></pre>
             </li>
             <li class="card">
               <h3>Islands, Head and rehydration <span class="tag">Built</span></h3>
@@ -193,14 +194,16 @@ render({ url, headers, props })
                 writes the title and the meta tags. Rehydration keeps the server DOM in the browser,
                 on ember-source 7.4.x only, and a Chromium test proves it.
               </p>
-              <pre>
-// app/components/post-card.gjs
-&lt;template&gt;
-  &lt;h2&gt;{{@post.title}}&lt;/h2&gt;
-&lt;/template&gt;
-
-&lt;%# app/views/posts/show.html.erb %&gt;
-&lt;%= veneer_island "PostCard", post: @post %&gt;</pre>
+              <pre
+                data-lang="glimmer-js"
+              ><code><span class="line"><span style="color:#BDC4CC">// app/components/post-card.gjs</span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#72F088">h2</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@post.title</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">h2</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+              <pre
+                data-lang="erb"
+              ><code><span class="line"><span style="color:#BDC4CC">&#x3C;%# app/views/posts/show.html.erb %></span></span>
+<span class="line"><span style="color:#FF9492">&#x3C;%=</span><span style="color:#F0F3F6"> veneer_island </span><span style="color:#ADDCFF">"PostCard"</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">post:</span><span style="color:#F0F3F6"> @post </span><span style="color:#FF9492">%></span></span></code></pre>
             </li>
             <li class="card">
               <h3>Literals, template strings and private fields <span class="tag">Built</span></h3>
@@ -212,11 +215,12 @@ render({ url, headers, props })
                 the same, with a source map. A codemod writes stock Ember back. Glint, Prettier and
                 the template linter do not know the syntax yet.
               </p>
-              <pre>
-&lt;Tags @tags={{["ember" "ssr"]}} /&gt;
-&lt;Greet @to={{name="Tom" lang="en"}} /&gt;
-&lt;Badge @label={{`${@count} new`}} /&gt;
-Hello {{this.#target}}</pre>
+              <pre
+                data-lang="handlebars"
+              ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#F0F3F6">[</span><span style="color:#ADDCFF">"ember"</span><span style="color:#ADDCFF"> "ssr"</span><span style="color:#F0F3F6">]</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#FFB757">name</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"Tom"</span><span style="color:#FFB757"> lang</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"en"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#F0F3F6">`${@</span><span style="color:#FFB757">count</span><span style="color:#F0F3F6">} </span><span style="color:#FFB757">new</span><span style="color:#F0F3F6">`</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">Hello </span><span style="color:#91CBFF">{{</span><span style="color:#FFB757">this.</span><span style="color:#F0F3F6">#</span><span style="color:#FFB757">target</span><span style="color:#91CBFF">}}</span></span></code></pre>
             </li>
             <li class="card">
               <h3>Typed query params <span class="tag">Built</span></h3>
@@ -225,12 +229,13 @@ Hello {{this.#target}}</pre>
                 on the public router service of stock Ember. The first list of quirks has seven
                 items, each with a test.
               </p>
-              <pre>
-const search = defineQueryParams({
-  page: integer.default(1),
-  tags: list(string).default([]),
-})
-// ?page=abc gives 1, not NaN</pre>
+              <pre
+                data-lang="ts"
+              ><code><span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> search</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> defineQueryParams</span><span style="color:#F0F3F6">({</span></span>
+<span class="line"><span style="color:#F0F3F6">  page: integer.</span><span style="color:#DBB7FF">default</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">),</span></span>
+<span class="line"><span style="color:#F0F3F6">  tags: </span><span style="color:#DBB7FF">list</span><span style="color:#F0F3F6">(string).</span><span style="color:#DBB7FF">default</span><span style="color:#F0F3F6">([]),</span></span>
+<span class="line"><span style="color:#F0F3F6">})</span></span>
+<span class="line"><span style="color:#BDC4CC">// ?page=abc gives 1, not NaN</span></span></code></pre>
             </li>
             <li class="card">
               <h3>A typed router <span class="tag">Built</span></h3>
@@ -239,11 +244,12 @@ const search = defineQueryParams({
                 route and its params. <code>typedRouter</code> makes a missing or extra param a type
                 error in <code>transitionTo</code> and <code>urlFor</code>.
               </p>
-              <pre>
-const r = typedRouter&lt;RouteModels&gt;(router)
-r.urlFor('archive', 2026, 12) // ok
-r.transitionTo('post.coment', post)
-// type error: 'post.coment' is not a route</pre>
+              <pre
+                data-lang="ts"
+              ><code><span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> r</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> typedRouter</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">RouteModels</span><span style="color:#F0F3F6">>(router)</span></span>
+<span class="line"><span style="color:#F0F3F6">r.</span><span style="color:#DBB7FF">urlFor</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'archive'</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">2026</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">12</span><span style="color:#F0F3F6">) </span><span style="color:#BDC4CC">// ok</span></span>
+<span class="line"><span style="color:#F0F3F6">r.</span><span style="color:#DBB7FF">transitionTo</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.coment'</span><span style="color:#F0F3F6">, post)</span></span>
+<span class="line"><span style="color:#BDC4CC">// type error: 'post.coment' is not a route</span></span></code></pre>
             </li>
             <li class="card">
               <h3>Spread args <span class="tag">Built</span></h3>
@@ -251,14 +257,15 @@ r.transitionTo('post.coment', post)
                 <code>withArgs</code> gives an object to a component as its named args, and keeps
                 them reactive. It is a shim on private APIs, pinned to ember-source 7.4 to 7.6.
               </p>
-              <pre>
-import { withArgs } from '@veneer-ts/shims'
-
-&lt;template&gt;
-  {{#let (withArgs Child @options) as |C|}}
-    &lt;C @extra="x" /&gt;
-  {{/let}}
-&lt;/template&gt;</pre>
+              <pre
+                data-lang="glimmer-js"
+              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { withArgs } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/shims'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#91CBFF">  {{#</span><span style="color:#FF9492">let</span><span style="color:#FF9492"> (withArgs</span><span style="color:#91CBFF"> Child @options</span><span style="color:#FF9492">) as</span><span style="color:#91CBFF"> |C|}}</span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#FFB757">C</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">extra</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"x"</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
             </li>
             <li class="card">
               <h3>A codemod in and out <span class="tag">Built</span></h3>
@@ -266,10 +273,11 @@ import { withArgs } from '@veneer-ts/shims'
                 <code>veneer adopt</code> moves an app to Veneer and writes a test for each file
                 that it changes. <code>veneer eject</code> moves the app back to stock Ember.
               </p>
-              <pre>
-npx veneer adopt --dry-run  # the diff
-npx veneer adopt            # to Veneer
-npx veneer eject            # to stock Ember</pre>
+              <pre
+                data-lang="bash"
+              ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#91CBFF"> --dry-run</span><span style="color:#BDC4CC">  # the diff</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#BDC4CC">            # to Veneer</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> eject</span><span style="color:#BDC4CC">            # to stock Ember</span></span></code></pre>
             </li>
             <li class="card">
               <h3>Context providers <span class="tag">Built</span></h3>
@@ -277,15 +285,16 @@ npx veneer eject            # to stock Ember</pre>
                 A patched <code>ember-source</code> adds <code>createContext()</code> from RFC 1200,
                 with the code of ember.js #21450. When that PR merges, Veneer removes the patch.
               </p>
-              <pre>
-import { createContext } from '@ember/helper'
-const Theme = createContext('light')
-
-&lt;template&gt;
-  &lt;Theme.Provide @value="dark"&gt;
-    &lt;Toolbar /&gt;
-  &lt;/Theme.Provide&gt;
-&lt;/template&gt;</pre>
+              <pre
+                data-lang="glimmer-js"
+              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createContext } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span></span>
+<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> Theme</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> createContext</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'light'</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">Theme.Provide</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">value</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"dark"</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#FFB757">Toolbar</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;/</span><span style="color:#FFB757">Theme.Provide</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
             </li>
           </ul>
         </div>
@@ -322,9 +331,10 @@ const Theme = createContext('light')
               </p>
             </li>
           </ol>
-          <pre>
-// package.json
-"ember-source": "npm:@veneer-ts/ember-source@&lt;version&gt;"</pre>
+          <pre
+            data-lang="jsonc"
+          ><code><span class="line"><span style="color:#BDC4CC">// package.json</span></span>
+<span class="line"><span style="color:#ADDCFF">"ember-source"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"npm:@veneer-ts/ember-source@&#x3C;version>"</span></span></code></pre>
         </div>
       </section>
 
