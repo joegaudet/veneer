@@ -24,9 +24,15 @@ test('each patch in the folder names its upstream and the files it changes', () 
     [
       ['0001-create-context.patch', false],
       ['0002-create-context-type-tests.patch', true],
+      ['0003-skip-new-url-without-scheme.patch', true],
     ],
   )
-  for (const patch of list) assert.match(patch.upstream, /RFC 1200/)
+  for (const patch of list.slice(0, 2)) assert.match(patch.upstream, /RFC 1200/)
+  assert.match(list[2].upstream, /ember\.js\/pull\/21826/)
+  assert.deepEqual(list[2].files, [
+    'packages/@glimmer-workspace/integration-tests/test/sanitized-values-test.ts',
+    'packages/@glimmer/runtime/lib/dom/sanitized-values.ts',
+  ])
   assert.ok(list[0].files.includes('packages/@ember/helper/index.ts'))
   assert.deepEqual(list[1].files, ['type-tests/@ember/helper-tests.ts'])
 })

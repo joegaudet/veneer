@@ -16,7 +16,14 @@
 // 3. Veneer: the part between `<body>` and `</body>`. The state script
 //    (`<script type="application/json" id="veneer-state">JSON</script>`) goes. The `props` of
 //    its JSON are the data of the page.
-// 4. Each run of white space between two tags goes, and each other run of white space becomes
+// 4. React: the part in `<div id="root">`. The data script
+//    (`<script type="application/json" id="react-data">JSON</script>`) is after the root: its JSON
+//    is the data of the page. React writes `<!-- -->` between two text parts side by side, so
+//    that hydrateRoot can split them again; Ember writes no marker there. Each `<!-- -->` goes.
+//    React writes the attribute `dateTime` with a capital T. HTML attribute names have no letter
+//    case (https://html.spec.whatwg.org/multipage/syntax.html#attributes-2), so it becomes
+//    `datetime`, as Ember writes it.
+// 5. Each run of white space between two tags goes, and each other run of white space becomes
 //    one space. The report also tells if the bodies are the same before this step.
 import { isDeepStrictEqual } from 'node:util'
 
@@ -24,6 +31,9 @@ const BODY_START = '<script type="x/boundary" id="fastboot-body-start"></script>
 const BODY_END = '<script type="x/boundary" id="fastboot-body-end"></script>'
 const SHOEBOX = /<script type="fastboot\/shoebox" id="shoebox-([^"]+)">([\s\S]*?)<\/script>/g
 const STATE = /<script type="application\/json" id="veneer-state">([\s\S]*?)<\/script>/
+const REACT_ROOT = '<div id="root">'
+const REACT_DATA = /<script type="application\/json" id="react-data">([\s\S]*?)<\/script>/
+const REACT_TEXT_MARKER = /<!-- -->/g
 
 function between(html, start, end, what) {
   const from = html.indexOf(start)
@@ -51,7 +61,24 @@ export function veneerParts(html) {
   return { body: inner.replace(STATE, ''), data: JSON.parse(match[1]).props }
 }
 
-/** Step 4 of the normalisations: white space only. */
+/** The part that React renders, and the data of the page, of a React document. */
+export function reactParts(html) {
+  const from = html.indexOf(REACT_ROOT)
+  const data = REACT_DATA.exec(html)
+  if (from === -1) throw new Error('the answer has no React root (<div id="root">)')
+  if (!data) throw new Error('the answer has no React data script')
+  // The root ends where the data script starts: </div> and then the script.
+  const to = html.lastIndexOf('</div>', data.index)
+  return {
+    body: html
+      .slice(from + REACT_ROOT.length, to)
+      .replace(REACT_TEXT_MARKER, '')
+      .replace(/ dateTime="/g, ' datetime="'),
+    data: JSON.parse(data[1]),
+  }
+}
+
+/** Step 5 of the normalisations: white space only. */
 export function normalizeWhitespace(html) {
   return html.replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim()
 }
@@ -70,7 +97,12 @@ function firstDifference(a, b) {
  */
 export function compareAnswers(page, answers) {
   const entries = Object.entries(answers).map(([variant, html]) => {
-    const parts = variant === 'fastboot' ? fastbootParts(html) : veneerParts(html)
+    const parts =
+      variant === 'fastboot'
+        ? fastbootParts(html)
+        : variant === 'react'
+          ? reactParts(html)
+          : veneerParts(html)
     return { variant, bytes: Buffer.byteLength(html), ...parts }
   })
   const [reference, ...others] = entries

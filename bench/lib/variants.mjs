@@ -1,4 +1,4 @@
-// The three variants and the three pages of the benchmark.
+// The four variants and the three pages of the benchmark.
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
@@ -77,6 +77,19 @@ export const VARIANTS = {
             script: 'servers/veneer-sidecar-host.mjs',
             env: { PORT: String(port), VENEER_URL: `http://127.0.0.1:${sidecarPort}` },
           }),
+        ],
+      }
+    },
+  },
+  react: {
+    label: 'React (renderToString)',
+    async start() {
+      const port = await freePort()
+      return {
+        port,
+        startedAt: performance.now(),
+        processes: [
+          startProcess({ name: 'react', script: 'servers/react.mjs', env: { PORT: String(port) } }),
         ],
       }
     },

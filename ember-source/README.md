@@ -7,10 +7,11 @@ unnecessary. When an Ember release includes that change, the patch goes away.
 
 ## The patches
 
-| Patch                                  | Adds                                   | Upstream                                                                                                        | Applies to      |
-| -------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------- |
-| `0001-create-context.patch`            | `createContext()` from `@ember/helper` | [RFC 1200](https://github.com/emberjs/rfcs/pull/1200), [#21450](https://github.com/emberjs/ember.js/pull/21450) | 7.4.2 and later |
-| `0002-create-context-type-tests.patch` | The type tests of 0001 (optional)      | The same                                                                                                        | 7.5 and later   |
+| Patch                                    | Adds                                                        | Upstream                                                                                                        | Applies to      |
+| ---------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------- |
+| `0001-create-context.patch`              | `createContext()` from `@ember/helper`                      | [RFC 1200](https://github.com/emberjs/rfcs/pull/1200), [#21450](https://github.com/emberjs/ember.js/pull/21450) | 7.4.2 and later |
+| `0002-create-context-type-tests.patch`   | The type tests of 0001 (optional)                           | The same                                                                                                        | 7.5 and later   |
+| `0003-skip-new-url-without-scheme.patch` | No exception for an attribute URL with no scheme (optional) | [#21826](https://github.com/emberjs/ember.js/pull/21826), merged on 2026-12-05                                  | 7.4.2 and later |
 
 The patches come from the branch of ember.js #21450. They apply with no change to
 `v7.4.2-ember-source`, `v7.5.0-beta.4-ember-source` and `v7.6.0-alpha.5-ember-source`.
