@@ -97,3 +97,7 @@ button.add {
   font-weight: 600;
   font-size: 0.85rem;
 }
+.demo-nav .demo-home {
+  margin-right: auto;
+  font-weight: 600;
+}

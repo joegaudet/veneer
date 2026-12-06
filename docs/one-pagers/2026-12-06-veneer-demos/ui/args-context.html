@@ -44,9 +44,9 @@ html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--paper);color:var(--text);font:400 16px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased}
 
-.shell{max-width:1180px;margin:0 auto;padding-block:var(--space-10);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--space-8);align-items:start}
+.shell{max-width:1240px;margin:0 auto;padding-block:var(--space-8);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--space-8);align-items:start}
 .shell.single{grid-template-columns:minmax(0,1fr)}
-.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--space-6));display:flex;flex-direction:column;gap:var(--space-1);max-height:calc(100vh - var(--space-12));overflow-y:auto}
+.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 72px);display:flex;flex-direction:column;gap:var(--space-1);max-height:calc(100vh - 96px);overflow-y:auto}
 @media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr);padding-block:var(--space-4)}.toc{display:none}}
 .toc .overline{margin-bottom:var(--space-2)}
 .toc a{font-size:14px;color:var(--text);text-decoration:none;padding:6px var(--space-3);border-radius:var(--radius-sm)}
@@ -60,14 +60,43 @@ body{margin:0;background:var(--paper);color:var(--text);font:400 16px/1.5 var(--
 .sheet section>*{max-width:740px}
 .sheet section>.wide,.sheet section>figure,.sheet section>.table-wrap,.sheet section>.grid,.sheet section>.tabs,.sheet section>.tab-panel{max-width:none}
 
-/* brand bar: the livery logo and the light / dark toggle */
-.brand{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin-bottom:var(--space-8);padding-bottom:var(--space-4);border-bottom:1px solid var(--line)}
-.brand-logo{display:inline-flex;align-items:center;gap:var(--space-3);color:var(--ink);min-width:0}
+/* top bar: the livery logo, the crumbs, the search and the light / dark toggle (base.js) */
+.sk-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:var(--space-4);padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));padding-top:calc(10px + env(safe-area-inset-top,0px));background:var(--surface);border-bottom:1px solid var(--line)}
+.sk-tools{display:flex;align-items:center;gap:var(--space-3);margin-left:auto}
+.sk-tools input{width:min(220px,40vw);height:32px;padding:0 var(--space-3);border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--paper,var(--surface));color:var(--ink);font:inherit;font-size:14px}
+/* a phone: the buttons go on a second row, so the breadcrumb keeps the width of the bar */
+@media (max-width:640px){.sk-tools input{display:none}.sk-top{flex-wrap:wrap;row-gap:var(--space-2)}.sk-id{flex:1 1 0}.sk-tools{flex:1 0 100%;justify-content:flex-end}}
+.brand-logo{display:inline-flex;align-items:center;flex:0 0 auto;text-decoration:none}
 .brand-mark{display:inline-flex}
-.brand-mark svg,.brand-mark img{height:28px;width:auto;display:block}
-.brand-name{font-weight:700;font-size:16px;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.theme-toggle{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-pill);padding:7px 12px;cursor:pointer;white-space:nowrap}
-.theme-toggle:hover{border-color:var(--accent-line);color:var(--accent-strong)}
+.brand-mark svg,.brand-mark img{height:36px;width:auto;display:block}
+.sk-id{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;min-height:36px}
+.sk-wordmark{font-weight:700;font-size:20px;line-height:1.15;letter-spacing:-.02em;color:var(--ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sk-wordmark:hover{color:var(--accent-strong)}
+.sk-top .sk-crumbs{max-width:none;margin:0;padding:0;min-width:0;font-size:13px}
+.brand-name{font-weight:700;font-size:16px;letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
+/* the tree of pages in nav.toc (base.js) */
+.sk-tree,.sk-tree ul{list-style:none;margin:0;padding:0}
+.sk-group{margin:0 0 var(--space-4)}
+.sk-group-title{font:600 12px/1.6 var(--font-mono);color:var(--muted);padding:2px var(--space-3)}
+.toc .sk-tree a{display:block;padding:4px var(--space-3);font-size:14px;overflow-wrap:anywhere}
+.toc .sk-tree a.sk-project-link{font-weight:600}
+.sk-project>ul{margin:2px 0 var(--space-2) var(--space-3);padding-left:var(--space-2);border-left:1px solid var(--line)}
+.toc .sk-doc>a{font-size:13px;color:var(--muted)}
+.sk-doc b{font:500 11px/1.4 var(--font-mono);color:var(--accent-ink);margin-right:6px}
+.toc .sk-tree a[aria-current]{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.sk-sections{margin:2px 0 var(--space-2) var(--space-3);border-left:1px solid var(--line)}
+.toc .sk-sections a{font-size:13px;padding:3px var(--space-3)}
+.theme-toggle,.md-toggle,.md-actions button{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-pill);padding:7px 12px;cursor:pointer;white-space:nowrap}
+.theme-toggle:hover,.md-toggle:hover,.md-actions button:hover{border-color:var(--accent-line);color:var(--accent-strong)}
+.md-toggle[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
+
+/* Markdown of the page: closed until the reader opens it with the button in the top bar */
+.md-panel{margin:0 0 var(--space-8);border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-2);overflow:hidden}
+.md-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line)}
+.md-bar p{margin:0;font-size:13px;color:var(--muted)}
+.md-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.md-said{font-size:13px;color:var(--muted)}
+.md-text{margin:0;border:0;border-radius:0;background:none;max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 
 .overline{font:500 12px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 h1{font-size:32px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--ink);margin:var(--space-2) 0 var(--space-3);text-wrap:balance}
@@ -152,7 +181,39 @@ figure{margin:var(--space-6) 0}
 figcaption{font-size:13px;color:var(--muted);margin-top:var(--space-2)}
 img{max-width:100%;height:auto}
 .clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-@media print{.toc,.theme-toggle,.tabs{display:none}.shell{display:block;padding:0}.sheet{border:0;box-shadow:none;padding:0}body{background:#fff}}
+/* The share control (share.js): the Share button of the header, its panel and the link buttons. */
+.sk-has-share{position:relative;padding-right:112px}
+.sk-share{position:absolute;top:0;right:0;z-index:15}
+.sk-share.in-bar{position:relative}
+.sk-share-btn{font:500 13px/1 var(--font-sans);color:#fff;background:var(--accent-strong);border:1px solid var(--accent-strong);border-radius:var(--radius-pill);padding:7px 14px;cursor:pointer;white-space:nowrap}
+.sk-share-btn::before{content:"\2197\00a0"}
+.sk-share-btn:hover{background:var(--accent-ink);border-color:var(--accent-ink)}
+.sk-share-btn:focus-visible,.sk-share-panel button:focus-visible,.sk-part-link:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+.sk-share-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(420px,calc(100vw - 32px));padding:var(--space-4);background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:var(--radius-md);box-shadow:var(--shadow-pop);font:400 14px/1.4 var(--font-sans);text-align:left;letter-spacing:normal;text-transform:none}
+.sk-share-title{margin:0 0 var(--space-2);font-weight:600;color:var(--ink)}
+.sk-share-label{display:block;margin-top:var(--space-3);font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.sk-share-who{margin:2px 0 var(--space-1);font-size:12px;color:var(--muted)}
+.sk-share-row{display:flex;gap:var(--space-2)}
+.sk-share-panel input{flex:1;min-width:0;width:100%;font:12.5px/1.4 var(--font-mono);padding:6px 8px;color:var(--text);background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--radius-sm)}
+.sk-share-panel button{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:6px 10px;cursor:pointer}
+.sk-share-panel button:hover{border-color:var(--accent-line);color:var(--accent-strong)}
+.sk-share-md{display:block;width:100%;margin-top:var(--space-3)}
+.sk-share-mdtext{margin-top:var(--space-2)}
+.sk-share-none,.sk-share-claude{margin:var(--space-2) 0 0;color:var(--muted)}
+.sk-share-said{margin:var(--space-2) 0 0;min-height:1.2em;font-size:13px;color:var(--accent-ink)}
+.sk-part-link{display:inline-flex;align-items:center;justify-content:center;width:1.4em;height:1.4em;margin-left:.35em;vertical-align:middle;font:500 .7em/1 var(--font-sans);color:var(--accent-strong);text-decoration:none;border-radius:var(--radius-sm);opacity:0;transition:opacity .15s}
+.sk-part-link::before{content:"#"}
+:is(h2,h3,summary):hover>.sk-part-link,.sk-part-link:focus-visible{opacity:1}
+.sk-part-link:hover{background:var(--accent-soft)}
+@media (hover:none){.sk-part-link{opacity:.6}}
+.sk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:40;max-width:min(560px,calc(100vw - 32px));padding:10px 14px;background:var(--ink);color:var(--surface);border-radius:var(--radius-md);box-shadow:var(--shadow-pop);font:400 14px/1.4 var(--font-sans);opacity:0;pointer-events:none;transition:opacity .15s}
+.sk-toast.on{opacity:1;pointer-events:auto}
+.sk-toast-field{display:block;width:100%;margin-top:var(--space-2);font:12.5px/1.4 var(--font-mono);padding:6px 8px;border:0;border-radius:var(--radius-sm)}
+@media (max-width:640px){.sk-has-share{padding-right:0}.sk-has-share .sk-share{position:relative;display:flex;justify-content:flex-end;margin-bottom:var(--space-2)}}
+/* embed mode: a page in a frame of the knowledge base viewer (base.js, embed-head.js) */
+[data-sk-embed] .sk-top,[data-sk-embed] nav.toc{display:none!important}
+[data-sk-embed] .shell{grid-template-columns:minmax(0,1fr);max-width:1080px}
+@media print{.toc,.sk-top,.md-panel,.tabs,.sk-share,.sk-part-link,.sk-toast{display:none}.shell{display:block;padding:0}.sheet{border:0;box-shadow:none;padding:0}body{background:#fff}}
 
 /* Mock-up pages in ui/. A small kit on the base variables, so a mock-up takes the livery.
    Put the real design tokens of the host repo in a <style> block of the mock-up, after this file. */
@@ -1027,7 +1088,9 @@ body .site-nav :focus-visible {
 window.SKILLSAW={"brand":"\u003cspan class=\"brand-name\">Veneer\u003c/span>","name":"Veneer"}</script>
 <script>
 // skillsaw base runtime. `skillsaw <kind> build` inlines this file into each artifact.
-// It adds the brand bar, the light / dark toggle, the contents rail and the tabs.
+// It adds the top bar (logo, crumbs, search, the Markdown button, light / dark toggle), the
+// Markdown of the page, the tree or contents rail and the tabs. In a frame of the knowledge base
+// viewer (?kb=1), embed mode hides the top bar and the contents, and talks to the viewer.
 // Data comes from window.SKILLSAW = { brand: "<html of the logo>", name: "<project name>" }.
 (() => {
   const root = document.documentElement;
@@ -1036,7 +1099,23 @@ window.SKILLSAW={"brand":"\u003cspan class=\"brand-name\">Veneer\u003c/span>","n
   // ---------- theme ----------
   const KEY = 'skillsaw-theme';
   const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  try { const t = localStorage.getItem(KEY); if (t === 'light' || t === 'dark') root.dataset.theme = t; } catch (e) {}
+  const setTheme = (t) => {
+    if (t === 'dark' || t === 'light') root.dataset.theme = t;
+    else delete root.dataset.theme;
+  };
+  // Embed mode: the page is in a frame of the knowledge base viewer. embed-head.js marks it in the
+  // head. The viewer owns the theme, so a stored theme does not apply.
+  const query = new URLSearchParams(location.search);
+  const embed = query.get('kb') === '1' && window.parent !== window;
+  if (embed) {
+    root.setAttribute('data-sk-embed', '');
+    setTheme(query.get('theme'));
+  } else {
+    try { const t = localStorage.getItem(KEY); if (t === 'light' || t === 'dark') root.dataset.theme = t; } catch (e) {}
+  }
+  // A message to the viewer. An opaque origin (a sandbox, a file) cannot name itself as the target.
+  const opaque = location.origin === 'null' || location.protocol === 'file:';
+  const tell = (msg) => parent.postMessage(Object.assign({ skillsawKb: 1 }, msg), opaque ? '*' : location.origin);
 
   function themeButton() {
     const btn = document.createElement('button');
@@ -1058,44 +1137,316 @@ window.SKILLSAW={"brand":"\u003cspan class=\"brand-name\">Veneer\u003c/span>","n
     return btn;
   }
 
-  // ---------- brand bar ----------
-  function brandBar() {
-    const sheet = document.querySelector('main.sheet');
-    if (!sheet || sheet.querySelector(':scope > .brand')) return;
-    const bar = document.createElement('div');
-    bar.className = 'brand';
-    const logo = document.createElement('span');
-    logo.className = 'brand-logo';
-    logo.innerHTML = data.brand || ''; // built by the CLI from the livery; the logo SVG is sanitised there
-    bar.append(logo, themeButton());
-    sheet.prepend(bar);
+  // ---------- Markdown ----------
+  // The page as Markdown, for an LLM. markdown.js (window.SkillsawMarkdown) turns a plain tree into
+  // the text; this part makes the tree from the live page, so the text has what a script drew.
+  // A kind script gives its own Markdown for an element, for example a view that shows one step:
+  //   SKILLSAW.markdownFor('#app', (el) => '## Steps\n\n…')
+  const own = [];
+  data.markdownFor = (selector, fn) => own.push({ selector, fn });
+
+  // The text of a ::before or ::after: only quoted strings, not counter() or attr().
+  function pseudoText(el, which) {
+    const v = getComputedStyle(el, which).content;
+    if (!v || v === 'none' || v === 'normal') return '';
+    return [...v.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(.)/g, '$1')).join('');
   }
 
-  // ---------- contents rail ----------
-  function contents() {
-    const nav = document.querySelector('nav.toc');
-    if (!nav || nav.children.length) return;
-    const heads = [...document.querySelectorAll('main.sheet section[id] > h2')];
-    if (!heads.length) return;
-    const over = document.createElement('div');
-    over.className = 'overline';
-    over.textContent = 'Contents';
-    nav.append(over);
-    const links = heads.map((h) => {
-      const a = document.createElement('a');
-      a.href = '#' + h.parentElement.id;
-      a.textContent = h.textContent;
-      nav.append(a);
-      return a;
+  function mdTree(el, inPre) {
+    const node = { tag: el.localName, attrs: {}, children: [] };
+    for (const a of el.attributes) node.attrs[a.name] = a.value;
+    if (node.attrs['data-md'] === 'skip') return node;
+    for (const o of own) {
+      if (!el.matches(o.selector)) continue;
+      try {
+        return { tag: '#md', attrs: {}, children: [String(o.fn(el) || '')] };
+      } catch (e) {
+        console.error('skillsaw: the Markdown of ' + o.selector + ' failed', e);
+      }
+    }
+    // A chart or a rendered diagram: only its label. A diagram keeps its Mermaid source elsewhere.
+    if (el.namespaceURI !== 'http://www.w3.org/1999/xhtml') {
+      const title = el.querySelector(':scope > title');
+      if (!node.attrs['aria-label'] && title) node.attrs['aria-label'] = title.textContent;
+      return node;
+    }
+    const style = getComputedStyle(el);
+    if (style.display !== 'none') node.attrs['#display'] = style.display;
+    // An inline badge with a side margin, such as the id of a requirement, has no space in the HTML.
+    if (/^inline/.test(style.display)) {
+      const left = parseFloat(style.marginLeft) > 0;
+      const right = parseFloat(style.marginRight) > 0;
+      if (left || right) node.attrs['#space'] = left && right ? 'both' : left ? 'before' : 'after';
+    }
+    const pre = inPre || node.tag === 'pre';
+    const before = pre ? '' : pseudoText(el, '::before');
+    const after = pre ? '' : pseudoText(el, '::after');
+    if (before) node.children.push({ tag: '#before', attrs: {}, children: [before] });
+    for (const c of el.childNodes) {
+      if (c.nodeType === 3) node.children.push(c.data);
+      else if (c.nodeType === 1) node.children.push(mdTree(c, pre));
+    }
+    if (after) node.children.push({ tag: '#after', attrs: {}, children: [after] });
+    return node;
+  }
+
+  function pageMarkdown(sheet) {
+    return window.SkillsawMarkdown ? window.SkillsawMarkdown.toMarkdown(mdTree(sheet, false)) : '';
+  }
+
+  // The file name: the folder of an index.html, else the name of the file, else the title.
+  function mdName() {
+    const clean = (text) => text.replace(/\.html?$/i, '').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
+    let parts = [];
+    try { parts = decodeURIComponent(location.pathname).split('/').filter(Boolean); } catch (e) {}
+    let name = parts.pop() || '';
+    // A path with no HTML file, such as a published page, has no useful name: the title is used.
+    if (/^index(\.inline)?\.html?$/i.test(name)) name = parts.pop() || '';
+    else if (!/\.html?$/i.test(name)) name = '';
+    return (clean(name) || clean(document.title).toLowerCase() || 'page') + '.md';
+  }
+
+  function markdownView(sheet) {
+    if (!window.SkillsawMarkdown) return null;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'md-toggle';
+    btn.textContent = 'Markdown';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'skillsaw-markdown');
+    const panel = document.createElement('div');
+    panel.className = 'md-panel';
+    panel.id = 'skillsaw-markdown';
+    panel.dataset.md = 'skip';
+    panel.hidden = true;
+    panel.innerHTML =
+      '<div class="md-bar"><p>The text of this page as Markdown, for an LLM. Each diagram is its Mermaid source.</p>' +
+      '<span class="md-actions"><button type="button" data-act="copy">Copy</button>' +
+      '<button type="button" data-act="save">Download .md</button>' +
+      '<span class="md-said" role="status"></span></span></div>' +
+      '<pre class="md-text" tabindex="0" aria-label="Markdown of this page"><code></code></pre>';
+    const code = panel.querySelector('code');
+    const said = panel.querySelector('.md-said');
+    // The page can change after it loads (a diagram state, a filter), so each use makes the text again.
+    const fresh = () => (code.textContent = pageMarkdown(sheet));
+    let quiet = 0;
+    const say = (text) => {
+      said.textContent = text;
+      clearTimeout(quiet);
+      quiet = setTimeout(() => (said.textContent = ''), 4000);
+    };
+    btn.addEventListener('click', () => {
+      const open = panel.hidden;
+      if (open) fresh();
+      panel.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
     });
-    if (!('IntersectionObserver' in window)) return;
+    panel.querySelector('[data-act="copy"]').addEventListener('click', async () => {
+      const text = fresh();
+      try {
+        await navigator.clipboard.writeText(text);
+        say('Copied.');
+      } catch (e) {
+        // No clipboard access (an old browser, or a frame with no permission): select the text.
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        say('Press Ctrl+C or ⌘C to copy the selected text.');
+      }
+    });
+    // On claude.ai a page cannot start a download: the viewer saves the file for the page with the
+    // `downloads` capability, which the page has when it is published with it. In a viewer with no
+    // capability, the button is hidden: Copy still works.
+    const save = panel.querySelector('[data-act="save"]');
+    const viewer = () => !!(window.claude && typeof window.claude.use === 'function');
+    let downloads; // undefined: not asked; null: the viewer cannot save; else the capability
+    const ask = () => {
+      if (!viewer() || downloads !== undefined) return;
+      downloads = null;
+      save.hidden = true;
+      Promise.resolve(window.claude.use('downloads')).then((d) => {
+        downloads = d || null;
+        save.hidden = !downloads;
+      }, () => {});
+    };
+    // In the viewer, the viewer saves the file and says the result: the page asks for nothing.
+    if (!embed) {
+      ask();
+      btn.addEventListener('click', ask);
+    }
+    save.addEventListener('click', () => {
+      if (embed) return tell({ type: 'save', filename: mdName(), data: fresh() });
+      if (downloads) {
+        downloads.save({ filename: mdName(), data: fresh() }).then(
+          () => say('Saved.'),
+          (e) => say(e && e.code === 'declined' ? 'Not saved.' : 'This view cannot save the file. Use Copy.'),
+        );
+        return;
+      }
+      if (viewer()) return say('This view cannot save the file. Use Copy.');
+      const url = URL.createObjectURL(new Blob([fresh()], { type: 'text/markdown' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = mdName();
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    return { btn, panel, say };
+  }
+
+  let mdView = null; // { btn, panel, say } of the Markdown view, for embed mode
+
+  // ---------- the frame: one top bar and the tree of pages ----------
+  // `tree build` writes the crumbs and the tree (script.sk-nav) into each page. With them, the
+  // top bar has the logo, the crumbs, a search of the tree and the theme button, and nav.toc has
+  // the tree with the sections of this page under it. With no tree, nav.toc lists the sections.
+  const navData = (() => {
+    const el = document.querySelector('script.sk-nav');
+    try { return el ? JSON.parse(el.textContent) : null; } catch (e) { return null; }
+  })();
+  const make = (tag, cls, text) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    return el;
+  };
+
+  function topBar() {
+    if (document.querySelector('.sk-top')) return null;
+    const bar = make('header', 'sk-top');
+    // data.brand is built by the CLI from the livery; the logo SVG is sanitised there.
+    const brand = document.createElement('template');
+    brand.innerHTML = data.brand || '';
+    const mark = brand.content.querySelector('.brand-mark');
+    const home = (cls) => {
+      const el = make(navData ? 'a' : 'span', cls);
+      if (navData) el.href = navData.kb;
+      return el;
+    };
+    if (mark) {
+      const logo = home('brand-logo');
+      logo.append(mark);
+      if (navData) logo.setAttribute('aria-label', (data.name || 'Knowledge base') + ': knowledge base');
+      bar.append(logo);
+    }
+    // The wordmark, with the crumbs on a line under it. With no crumbs, it is centred on the mark.
+    const id = make('div', 'sk-id');
+    if (data.name) id.append(Object.assign(home('sk-wordmark'), { textContent: data.name }));
+    const crumbs = document.querySelector('nav.sk-crumbs');
+    if (crumbs && crumbs.querySelector('li')) id.append(crumbs);
+    else if (crumbs) crumbs.remove();
+    if (id.children.length) bar.append(id);
+    const tools = make('div', 'sk-tools');
+    let search = null;
+    if (navData) {
+      search = make('input');
+      search.type = 'search';
+      search.placeholder = 'Search pages';
+      search.setAttribute('aria-label', 'Search pages');
+      tools.append(search);
+    }
+    // The Markdown view of main.sheet: its button is in the top bar, its panel at the top of the sheet.
+    const sheet = document.querySelector('main.sheet');
+    const md = sheet ? markdownView(sheet) : null;
+    mdView = md;
+    if (md) tools.append(md.btn);
+    tools.append(themeButton());
+    bar.append(tools);
+    document.body.prepend(bar);
+    if (md) sheet.prepend(md.panel);
+    return search;
+  }
+
+  function sectionLinks() {
+    const heads = [...document.querySelectorAll('main.sheet section[id] > h2')];
+    return heads.map((h) => { const a = make('a', '', h.textContent); a.href = '#' + h.parentElement.id; return { a, h }; });
+  }
+
+  function railSpy(pairs) {
+    if (!pairs.length || !('IntersectionObserver' in window)) return;
     const seen = new Set();
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
-      const first = heads.findIndex((h) => seen.has(h.parentElement));
-      links.forEach((a, i) => a.classList.toggle('on', i === first));
+      const first = pairs.findIndex((p) => seen.has(p.h.parentElement));
+      pairs.forEach((p, i) => p.a.classList.toggle('on', i === first));
     }, { rootMargin: '-10% 0px -60% 0px' });
-    heads.forEach((h) => io.observe(h.parentElement));
+    pairs.forEach((p) => io.observe(p.h.parentElement));
+  }
+
+  function tree(nav, search) {
+    const onKb = navData.here === 'tree';
+    const pairs = onKb ? [] : sectionLinks();
+    const list = make('ul', 'sk-tree');
+    for (const g of navData.groups) {
+      const gi = make('li', 'sk-group');
+      const head = make('div', 'sk-group-title', g.title);
+      const projects = make('ul');
+      for (const p of g.projects) {
+        const pi = make('li', 'sk-project');
+        const pa = make('a', 'sk-project-link', p.title);
+        pa.href = p.href;
+        pi.dataset.text = p.title.toLowerCase();
+        const docs = make('ul');
+        for (const d of p.docs) {
+          const di = make('li', 'sk-doc');
+          di.dataset.text = (d.label + ' ' + d.title).toLowerCase();
+          const da = make('a');
+          da.href = d.href;
+          da.append(make('b', '', d.label), document.createTextNode(d.title));
+          di.append(da);
+          if (d.key === navData.here) {
+            da.setAttribute('aria-current', 'page');
+            if (pairs.length) {
+              const secs = make('div', 'sk-sections');
+              pairs.forEach((x) => secs.append(x.a));
+              di.append(secs);
+            }
+          }
+          docs.append(di);
+        }
+        pi.append(pa, docs);
+        projects.append(pi);
+      }
+      gi.append(head, projects);
+      list.append(gi);
+    }
+    const more = make('li', 'sk-group');
+    const feed = make('a', 'sk-project-link', "What's new");
+    feed.href = (onKb ? '' : navData.kb) + '#whats-new';
+    more.append(feed);
+    list.append(more);
+    nav.append(list);
+    railSpy(pairs);
+    if (!search) return;
+    search.addEventListener('input', () => {
+      const t = search.value.trim().toLowerCase();
+      for (const p of nav.querySelectorAll('li.sk-project')) {
+        let any = false;
+        for (const d of p.querySelectorAll('li.sk-doc')) {
+          d.hidden = Boolean(t) && !d.dataset.text.includes(t) && !p.dataset.text.includes(t);
+          if (!d.hidden) any = true;
+        }
+        p.hidden = Boolean(t) && !any && !p.dataset.text.includes(t);
+      }
+      for (const g of nav.querySelectorAll('li.sk-group')) {
+        const ps = g.querySelectorAll('li.sk-project');
+        if (ps.length) g.hidden = ![...ps].some((p) => !p.hidden);
+      }
+    });
+  }
+
+  function contents(search) {
+    const nav = document.querySelector('nav.toc');
+    if (!nav || nav.children.length) return;
+    if (navData) return tree(nav, search);
+    const pairs = sectionLinks();
+    if (!pairs.length) return;
+    nav.append(make('div', 'overline', 'Contents'));
+    pairs.forEach((p) => nav.append(p.a));
+    railSpy(pairs);
   }
 
   // ---------- tabs ----------
@@ -1117,7 +1468,106 @@ window.SKILLSAW={"brand":"\u003cspan class=\"brand-name\">Veneer\u003c/span>","n
     });
   }
 
-  const start = () => { brandBar(); contents(); tabs(); };
+  // ---------- embed mode: the page side of the knowledge base viewer ----------
+  // Each message has skillsawKb: 1. To the viewer: ready, nav, at, open, md and save. From the
+  // viewer: theme, go, share, markdown and said. A message counts only when it comes from the
+  // parent window, and from the origin of the page when that origin is not opaque.
+  const decode = (text) => { try { return decodeURIComponent(text); } catch (e) { return text; } };
+  const heads = () => [...document.querySelectorAll('main.sheet section[id] > h2')];
+  let quiet = false; // true while the page changes its hash for the viewer
+
+  // The section in view, for the tree of the viewer.
+  function spy() {
+    const list = heads().map((h) => h.parentElement);
+    if (!list.length || !('IntersectionObserver' in window)) return;
+    const seen = new Set();
+    let last = '';
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
+      const first = list.find((s) => seen.has(s));
+      const id = first ? first.id : last;
+      if (id !== last) tell({ type: 'at', id: (last = id) });
+    }, { rootMargin: '-10% 0px -60% 0px' });
+    list.forEach((s) => io.observe(s));
+  }
+
+  function onMessage(e) {
+    if (e.source !== parent || (!opaque && e.origin !== location.origin)) return;
+    const d = e.data;
+    if (!d || typeof d !== 'object' || d.skillsawKb !== 1) return;
+    if (d.theme === '' || d.theme === 'dark' || d.theme === 'light') {
+      setTheme(d.theme);
+      document.dispatchEvent(new CustomEvent('skillsaw:theme', { detail: isDark() ? 'dark' : 'light' }));
+    }
+    if (typeof d.go === 'string') {
+      // The hash of the page follows the viewer, so a script that reads the hash (the panes of the
+      // knowledge base page) shows the part. The viewer knows of the change: no nav goes back.
+      if (decode(location.hash.slice(1)) !== d.go) {
+        history.replaceState(history.state, '', d.go ? '#' + encodeURIComponent(d.go) : location.pathname + location.search);
+        quiet = true;
+        dispatchEvent(new HashChangeEvent('hashchange'));
+        quiet = false;
+      }
+      const el = d.go && document.getElementById(d.go);
+      const fold = el && el.closest('details');
+      if (fold) fold.open = true;
+      if (el) el.scrollIntoView({ block: 'start' });
+      else if (!d.go) scrollTo(0, 0);
+    }
+    if (d.share && typeof d.share === 'object' && window.SkillsawShare) window.SkillsawShare.render(d.share);
+    if (d.markdown === true && mdView) {
+      mdView.btn.click();
+      const open = mdView.btn.getAttribute('aria-expanded') === 'true';
+      tell({ type: 'md', open });
+      if (open) scrollTo(0, 0);
+    }
+    if (typeof d.said === 'string' && mdView) mdView.say(d.said);
+  }
+
+  // A link to another page goes to the viewer, which swaps the page. A link to another site opens
+  // in a new tab from the viewer: a page cannot leave the frame. A link to a part of this page also
+  // goes to the viewer: the viewer adds the history entry and sends go, so Back takes one press.
+  function onClick(e) {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.hasAttribute('download')) return;
+    let url;
+    try { url = new URL(a.getAttribute('href'), location.href); } catch (err) { return; }
+    if (/^https?:$/.test(url.protocol) && url.origin !== location.origin) {
+      e.preventDefault();
+      tell({ type: 'open', href: url.href });
+      return;
+    }
+    if (url.protocol !== location.protocol) return;
+    if (url.pathname === location.pathname && a.classList.contains('sk-part-link')) return; // share.js
+    if (url.pathname !== location.pathname && !/(\.html?|\/)$/i.test(url.pathname)) return; // a file, such as an image
+    e.preventDefault();
+    tell({ type: 'nav', path: decode(url.pathname), part: decode(url.hash.slice(1)) });
+  }
+
+  function embedMode() {
+    addEventListener('message', onMessage);
+    document.addEventListener('click', onClick, true);
+    addEventListener('hashchange', () => {
+      if (!quiet) tell({ type: 'nav', path: decode(location.pathname), part: decode(location.hash.slice(1)) });
+    });
+    // Ready when the fonts are in, so the viewer can show the page at once with no reflow.
+    const send = () => {
+      tell({ type: 'ready', path: decode(location.pathname), part: decode(location.hash.slice(1)),
+        title: document.title, sections: heads().map((h) => ({ id: h.parentElement.id, text: h.textContent.trim() })) });
+      spy();
+    };
+    const fonts = document.fonts && document.fonts.ready;
+    Promise.race([fonts || Promise.resolve(), new Promise((r) => setTimeout(r, 800))]).then(() => setTimeout(send, 0));
+  }
+
+  // In embed mode the top bar is there but hidden: the viewer uses its Markdown view.
+  const start = () => {
+    const search = topBar();
+    if (embed) embedMode();
+    else contents(search);
+    tabs();
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();

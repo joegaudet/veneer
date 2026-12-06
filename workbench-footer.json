@@ -3,14 +3,20 @@
   "logo": "logo.svg",
   "indexFile": "index.html",
   "links": [
-    ["Plan", "docs/"],
-    ["GitHub", "https://github.com/joegaudet/veneer"]
+    ["Demo", "demos/"],
+    ["GitHub", "https://github.com/joegaudet/veneer"],
+    ["Plan", "docs/"]
   ],
   "targets": [
     {
       "type": "html",
       "root": "docs/site",
-      "pages": ["index.html"]
+      "pages": [
+        "index.html",
+        "demos/index.html",
+        "demos/ssr-islands/index.html",
+        "demos/template-syntax/index.html"
+      ]
     }
   ]
 }
