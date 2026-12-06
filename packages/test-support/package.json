@@ -9,7 +9,7 @@
     "url": "git+https://github.com/joegaudet/veneer.git",
     "directory": "packages/test-support"
   },
-  "homepage": "https://joegaudet.com/veneer/",
+  "homepage": "https://ember-workbench.dev/veneer/",
   "bugs": "https://github.com/joegaudet/veneer/issues",
   "keywords": [
     "ember",

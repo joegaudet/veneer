@@ -1,6 +1,6 @@
 # veneer-fastapi
 
-The FastAPI adapter of [Veneer](https://joegaudet.com/veneer/). A FastAPI route loads the data for
+The FastAPI adapter of [Veneer](https://ember-workbench.dev/veneer/). A FastAPI route loads the data for
 a page and sends it as props to the Veneer render sidecar. The sidecar renders the Ember app in
 Node. The route sends the HTML to the browser, with the props in a state script. The Ember app in
 the browser reads the props, so it does not fetch the data again.

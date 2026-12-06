@@ -1,6 +1,6 @@
 # @veneer-ts/test-support
 
-Test helpers for [Veneer](https://joegaudet.com/veneer/): request builders, and fast component
+Test helpers for [Veneer](https://ember-workbench.dev/veneer/): request builders, and fast component
 tests in Node.
 
 > Veneer is not released. Do not use this package in production yet.

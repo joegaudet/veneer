@@ -1,6 +1,6 @@
 # @veneer-ts/ssr
 
-Server rendering for [Veneer](https://joegaudet.com/veneer/). The host (Rails, Django or Node)
+Server rendering for [Veneer](https://ember-workbench.dev/veneer/). The host (Rails, Django or Node)
 loads the data for a page and sends it to the renderer as props. The renderer runs the Ember
 app in Node and answers with the rendered page. The app does not fetch the data again.
 

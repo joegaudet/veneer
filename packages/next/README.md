@@ -1,6 +1,6 @@
 # @veneer-ts/next
 
-[Veneer](https://joegaudet.com/veneer/) for Next.js. A route handler of the App Router loads the
+[Veneer](https://ember-workbench.dev/veneer/) for Next.js. A route handler of the App Router loads the
 data of a page and gives it to the Ember app as props. The Ember app renders the page on the
 server, and the route handler returns the HTML document. The app in the browser starts from the
 same props, and does not fetch the data again.
