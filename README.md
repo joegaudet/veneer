@@ -100,9 +100,20 @@ and writes a test for each file that it changes. `veneer eject` moves the app ba
 
 ## Speed
 
-The Ember renderer of `@veneer-ts/ssr` renders a small routed app in Node, with no FastBoot and
-no bundle, at a mean of 1.87 ms for each request (p95 4.13 ms, 1,000 requests on Node 24.11.1).
-The heap is 16 MB. See `pnpm --filter @veneer-ts/ssr bench`.
+`bench/` renders the same Ember app (ember-source 7.4.2) with FastBoot 6 and with Veneer, and
+checks that each variant gives the same HTML. The values are the median of 5 runs on Node 24.11.1
+in a shared cloud container. A factor of more than 1× is faster than FastBoot.
+
+| Page                | FastBoot, mean | Veneer in the process | Veneer sidecar  | req/s at 10 concurrent requests: FastBoot, Veneer |
+| ------------------- | -------------- | --------------------- | --------------- | ------------------------------------------------- |
+| `/about` (static)   | 3.02 ms        | 2.35 ms (1.28×)       | 3.46 ms (0.87×) | 373, 485 (1.30×)                                  |
+| `/posts` (100 rows) | 36.8 ms        | 23.5 ms (1.56×)       | 30.2 ms (1.22×) | 27.4, 41.9 (1.53×)                                |
+| `/posts/:id`        | 4.88 ms        | 3.48 ms (1.40×)       | 4.83 ms (1.01×) | 219, 279 (1.27×)                                  |
+
+The cold start is 182 to 245 ms in the process and 505 to 669 ms for FastBoot. The live heap is
+14 to 15 MB, and 27 to 29 MB for FastBoot. The sidecar adds a hop over HTTP and a second process.
+See [bench/README.md](bench/README.md) for the fairness rules and the limits, and
+`pnpm bench:install && pnpm bench:build && pnpm bench` to run it.
 
 ## Status
 
