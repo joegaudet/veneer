@@ -573,11 +573,13 @@ describe('createSidecarClient with the veneer-sidecar CLI', () => {
       ['a-wrong-client-token-0123456789abcdef', BAD_TOKEN],
     ] as const) {
       const other = createSidecarClient({ url, timeout: 10_000, ...(token ? { token } : {}) })
+      // Start each call only when it is awaited: a call that is refused before its await has no
+      // handler, and Vitest reports it as an unhandled rejection.
       for (const call of [
-        other.render({ url: '/posts/3', headers: {}, props }),
-        other.renderIsland({ name: 'PostCard', props, headers: {} }),
+        () => other.render({ url: '/posts/3', headers: {}, props }),
+        () => other.renderIsland({ name: 'PostCard', props, headers: {} }),
       ]) {
-        const error = await rejection(call)
+        const error = await rejection(call())
         expect(error).toBeInstanceOf(RenderRefusedError)
         expect(error.message).toBe(message)
       }
