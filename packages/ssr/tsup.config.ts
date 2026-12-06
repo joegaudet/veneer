@@ -1,9 +1,17 @@
 import { defineConfig } from 'tsup'
 
 // JS only: `tsc --build` writes the declarations next to it. `hooks` is an entry of its own:
-// `register` and the CLI load it by URL.
+// `register` and the CLI load it by URL. `fetch` imports no Node built-in: it is for Deno,
+// Workers and the Edge runtime (`tests/fetch-entry.test.ts`).
 export default defineConfig({
-  entry: ['src/index.ts', 'src/ember.ts', 'src/register.ts', 'src/hooks.ts', 'src/cli.ts'],
+  entry: [
+    'src/index.ts',
+    'src/fetch.ts',
+    'src/ember.ts',
+    'src/register.ts',
+    'src/hooks.ts',
+    'src/cli.ts',
+  ],
   // ESM only: every target loads it, Node 22 included (`require(esm)`).
   format: ['esm'],
   target: 'node22',

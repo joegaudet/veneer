@@ -177,6 +177,215 @@ This uses two private APIs of ember-source 7.4.2: `setOnerror` in
 render error stops the process again. An error in an island render gives 500 on each version,
 because `renderComponent` throws at once.
 
+## Node hosts
+
+The adapters for Express, Fastify, Hono, NestJS and Next.js (`@veneer-ts/express` and the
+others) use the functions of this section. You can also use them to write an adapter for a
+different framework. They use Web APIs only (`fetch`, `Headers`, `AbortSignal`), and no Node
+API. `@veneer-ts/ssr/fetch` exports them for a runtime with no Node API: see
+[Runtimes with no Node API](#runtimes-with-no-node-api).
+
+### Two ways to render
+
+A Node host gives a `Render` and a `RenderIsland` to its adapter:
+
+```js
+// 1. In the same process, with the Ember renderer.
+import { createEmberRenderer, createIslandRenderer } from '@veneer-ts/ssr/ember'
+
+const render = createEmberRenderer({ app: createApp })
+const renderIsland = createIslandRenderer({ islands: { PostCard }, app: createApp })
+```
+
+```js
+// 2. With a sidecar in a process of its own (`npx veneer-sidecar dist/ssr/ssr.js`).
+import { createSidecarClient } from '@veneer-ts/ssr'
+
+const { render, renderIsland } = createSidecarClient({ url: 'http://127.0.0.1:4300' })
+```
+
+- In the same process, an error of the app (for example in a route template) goes to the error
+  path of the framework. The renderer is never "not available", so there is no fallback.
+- With the sidecar, the same error gives a 500 of the sidecar. The adapter then sends the page
+  for the browser only (the fallback), as Rails and Django do.
+
+### The sidecar client
+
+`createSidecarClient({ url?, timeout?, fetch? })` gives `{ render, renderIsland, healthy }`.
+It is the Node form of `Veneer::Client` (Rails) and `veneer_django.client` (Django).
+
+| Option    | Default                 | Description                                                           |
+| --------- | ----------------------- | --------------------------------------------------------------------- |
+| `url`     | `http://127.0.0.1:4300` | The URL of the sidecar (`DEFAULT_SIDECAR_URL`). An http or https URL. |
+| `timeout` | `2000`                  | The time limit of each request, in milliseconds.                      |
+| `fetch`   | the global `fetch`      | The fetch function.                                                   |
+
+- `render(request)` posts to `POST /render`. `renderIsland(request)` posts to `POST /island`.
+  `healthy()` is true when `GET /health` answers 200. It does not throw.
+- A 4xx answer throws a `RenderRefusedError` with the message of the sidecar. The status of the
+  sidecar is in `error.sidecarStatus`. The error has no `status` field: an Express or Fastify
+  error handler sends the `status` of an error to the browser, and the browser must get 500.
+- A refused connection, the time limit, a 5xx answer, a body that is not JSON, and an answer
+  that does not keep the contract throw a `RendererUnavailableError`. The message tells the
+  cause, for example `the sidecar answered 500: the render failed`.
+- `renderIsland` throws a `TypeError` for a bad name or for props that are not an object. Then
+  it sends no request.
+- `isRendererUnavailable(error)` reads the name of the error, not its class: a Vite SSR bundle
+  can have its own copy of the class.
+
+The client does not read `VENEER_URL`. Give it the URL:
+`createSidecarClient({ url: process.env.VENEER_URL })`. If your runtime sends `fetch` through an
+HTTP proxy, add the sidecar host to `NO_PROXY`: the props must not go through a proxy.
+
+### The page document
+
+`pageHtml(page, options?)` gives the full HTML document of a `RenderResult`, with the shape of
+the layout of the Rails gem. These are the bytes, with one line for each part:
+
+```text
+<!DOCTYPE html>
+<html lang="{LANG}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {HEAD}
+    <link rel="stylesheet" href="{STYLE}">
+    <script type="module" src="{SCRIPT}"></script>
+    {ASSETS.HEAD}
+  </head>
+  <body><div id="{ROOT}">{BODY}</div>{STATE}{ASSETS.BODY}</body>
+</html>
+```
+
+| Option           | Description                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `assets.styles`  | The URLs of the style sheets. Each URL gives a `<link rel="stylesheet">` in the `<head>`.                                            |
+| `assets.scripts` | The URLs of the module scripts. Each URL gives a `<script type="module">` in the `<head>`.                                           |
+| `assets.head`    | More HTML for the end of the `<head>`, as it is.                                                                                     |
+| `assets.body`    | More HTML for the end of the `<body>`, after the state script, as it is.                                                             |
+| `lang`           | The `lang` attribute of `<html>`. Without it, `<html>` has no `lang`, as in Rails and Django.                                        |
+| `rootId`         | The id of a `<div>` around the body. Without it, the body goes directly in `<body>` (Rails). The Django template uses `veneer-root`. |
+
+- `{HEAD}` is `result.head`, `{BODY}` is `result.body` and `{STATE}` is
+  `stateScript(result.state)`.
+- An empty part has no line. The body is on one line, with no space between the parts: when
+  `<body>` is the root element, the app gets no text node of its own.
+- The attributes escape `&`, `"`, `<` and `>`. The HTML of the result and of `assets.head` and
+  `assets.body` goes into the page as it is: it must come from a source that you trust.
+- `fallbackPageHtml(state, options?)` is the page for the browser only: no head HTML, an empty
+  body (the root element stays) and the state script with the props.
+- `tests/fixtures/page-html.json` has the shared cases, so a host in a different language can
+  make the same bytes.
+
+### The forwarded headers
+
+`forwardedHeaders(headers, names?)` gives the request headers that the renderer gets: each
+header of `names` that the request has, with the name in lower case. The default of `names` is
+`DEFAULT_FORWARD_HEADERS`, `['accept-language']`: the list of Rails and Django. `headers` is a Web
+`Headers` or the headers object of Node. A header with more than one value gives the values
+joined with `, `. Do not forward `cookie` or `authorization`: load the data in the host and send
+it as props.
+
+### The core of an adapter
+
+`createVeneerHost(options)` is the part of each Node adapter that does not know the framework.
+It gives `page(request)` and `island(call)`. Each adapter takes the same options:
+
+| Option           | Default               | Description                                                                                  |
+| ---------------- | --------------------- | -------------------------------------------------------------------------------------------- |
+| `render`         | (required)            | The `Render`: the Ember renderer, or `createSidecarClient().render`.                         |
+| `renderIsland`   | none                  | The `RenderIsland`. Without it, an island throws.                                            |
+| `assets`         | none                  | The tags of the app in the document. See [The page document](#the-page-document).            |
+| `lang`, `rootId` | none                  | The `lang` of `<html>` and the id of the root element.                                       |
+| `fallback`       | `true`                | When the renderer is not available, send the page for the browser only. When `false`, throw. |
+| `forwardHeaders` | `['accept-language']` | The request headers that go to the renderer.                                                 |
+| `logger`         | `console`             | Gets the warning of a fallback: an object with `warn(message)`.                              |
+
+`page({ url, headers, props?, status?, logger? })`:
+
+- `url` is the path and the query of the request. `props` is a JSON object. The renderer gets
+  the JSON form of the props (`JSON.parse(JSON.stringify(props))`), the same props that the
+  browser reads from the state script. For example, a `Date` becomes its ISO string.
+- It gives `{ redirect: false, status, headers, html }`: the document of `pageHtml()`, the
+  status of the result (or `status`), and the headers of the result with
+  `content-type: text/html; charset=utf-8`.
+- A result with a 3xx status and a `location` is a redirect. It gives
+  `{ redirect: true, status, headers, location }`. `status` does not apply to a redirect. A
+  location that is not a path on this site (`https://host/`, `//host`, `/\host`) throws an
+  `UnsafeRedirectError`.
+- When the renderer throws a `RendererUnavailableError` and `fallback` is on, it gives the page
+  for the browser only, with status 200 (or `status`), and logs a warning:
+  `veneer: the renderer is not available (CAUSE). The page URL renders in the browser only.`
+- It throws each other error, for example a `RenderRefusedError`, or an error of the app in the
+  same process.
+
+`island({ name, props?, headers, logger? })` gives the markup of the island. A bad name throws a
+`TypeError`, and no request goes to the renderer. When the renderer is not available, it gives
+the markup with an empty body and logs a warning.
+
+### Runtimes with no Node API
+
+`@veneer-ts/ssr/fetch` has each export of the root entry, but `createSidecar`. It imports no Node
+built-in, directly or through a different module. So it loads in Deno, Cloudflare Workers and
+the Vercel Edge runtime, and also in Node and Bun. `@veneer-ts/hono` and `@veneer-ts/next` import
+it, not the root entry.
+
+```js
+import { createSidecarClient, createVeneerHost } from '@veneer-ts/ssr/fetch'
+```
+
+The root entry also exports `createSidecar`, which imports `node:http`. A bundler resolves each
+import before it removes the code that the app does not use. So a Worker build of the root entry
+fails, also when the host uses the sidecar client only. In a host for such a runtime, import
+`@veneer-ts/ssr/fetch`. The Ember renderer (`@veneer-ts/ssr/ember`) is tested in Node only: on a
+different runtime, use the sidecar client, and run the sidecar in Node.
+
+Two tests check this. Run `pnpm build` before each one.
+
+- `tests/fetch-entry.test.ts` (Vitest) bundles the build of `@veneer-ts/ssr/fetch`,
+  `@veneer-ts/hono` and `@veneer-ts/next` with esbuild for the `neutral` platform. It fails when a
+  module of the graph imports a Node built-in (`node:http` or `http`).
+- `pnpm test:edge` runs a host app in each runtime of the table below. The app uses the sidecar
+  client, and the real `veneer-sidecar` CLI (in Node) renders the small app of
+  `tests/host/app.ts`. The harness is `tests/runtimes/harness.mjs`.
+
+| Runtime             | Version                        | The app in the test                                                          |
+| ------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
+| Node                | the Node of the test (24.11.1) | Hono on `@hono/node-server`                                                  |
+| Bun                 | 1.4.4 (npm `bun`)              | Hono on `Bun.serve`                                                          |
+| Deno                | 2.9.6 (npm `deno`)             | Hono on `Deno.serve`, with `--allow-net=127.0.0.1` and two variables only    |
+| workerd             | Miniflare 4.20260730.0         | Hono as an ES module Worker, with no compatibility flag (no `nodejs_compat`) |
+| Vercel Edge runtime | `edge-runtime` 4.0.1           | Hono as a service worker script, and the route handlers of `@veneer-ts/next` |
+
+For each runtime, the tests prove these points:
+
+- The app runs in that runtime: it gives `Bun.version`, `Deno.version`, the `navigator.userAgent`
+  of workerd, or the `EdgeRuntime` global. workerd and the Edge runtime have no `Buffer`,
+  `require` or `setImmediate`.
+- A page and an island have the same bytes as the answers of a Node host.
+- The renderer gets the path, the query, the props and `accept-language` only. The request to
+  the app also has `cookie` and a private header. A recorder between the app and the sidecar
+  reads what the app sends.
+- A status of the app (404) and a redirect (302 and `location`) get to the response.
+- A 4xx of the sidecar goes to the error path of the framework.
+- When the sidecar does not run, the page and the island fall back, and the logger gets one
+  warning for each.
+
+A runtime that is missing makes its tests fail: the tests do not skip it. Each runtime is an
+exact devDependency of the root package.json.
+
+Not tested:
+
+- A deploy to Cloudflare, Deno Deploy or Vercel, and the build tools of these platforms
+  (`wrangler`, `next build`). The tests bundle with esbuild.
+- A sidecar on a different host. In the tests, the sidecar is on `127.0.0.1`. A Worker or an
+  Edge Function in production cannot get to `127.0.0.1` of your server: the sidecar must be on
+  the network, and the sidecar has no authentication of its own.
+- The time limit of the sidecar client on these runtimes. The tests check a refused connection
+  only.
+- The Ember renderer on a runtime that is not Node, and other runtimes (Netlify Edge Functions,
+  Fastly Compute).
+
 ## Ember in Node with no bundle
 
 `node --import @veneer-ts/ssr/register app.js` installs Node module hooks. They resolve the bare

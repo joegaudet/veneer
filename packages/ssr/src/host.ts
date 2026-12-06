@@ -1,0 +1,206 @@
+import type { Render, RenderIsland, RenderResult } from './contract.js'
+import { isRendererUnavailable, UnsafeRedirectError } from './errors.js'
+import { DEFAULT_FORWARD_HEADERS, forwardedHeaders, type HeaderSource } from './headers.js'
+import { badIslandName, ISLAND_NAME, islandMarkup, isPlainObject } from './island.js'
+import { fallbackPageHtml, pageHtml, type PageHtmlOptions } from './page.js'
+
+/** Gets the warning of a fallback. `console`, a pino logger and the Nest `Logger` have `warn`. */
+export interface VeneerLogger {
+  warn(message: string): void
+}
+
+/** The options of a Node host adapter. The adapters of Express, Fastify, Hono, NestJS and Next.js take them. */
+export interface VeneerHostOptions extends PageHtmlOptions {
+  /**
+   * Renders a page: `createEmberRenderer({ app })` of `@veneer-ts/ssr/ember` in the same
+   * process, or `createSidecarClient({ url }).render` for a sidecar in its own process.
+   */
+  render: Render
+  /**
+   * Renders an island: `createIslandRenderer({ islands })`, or
+   * `createSidecarClient({ url }).renderIsland`. Without it, an island throws.
+   */
+  renderIsland?: RenderIsland
+  /**
+   * When the renderer throws a `RendererUnavailableError`, send the page for the browser only
+   * (and an island with an empty body), and log a warning. The default is `true`. When `false`,
+   * the error goes to the error path of the framework.
+   */
+  fallback?: boolean
+  /** The request headers that go to the renderer. The default is `['accept-language']`. */
+  forwardHeaders?: readonly string[]
+  /** Gets the warning of a fallback. The default is `console`. */
+  logger?: VeneerLogger
+}
+
+/** One page to render. */
+export interface PageRequest {
+  /** The path and the query of the request, for example `/posts/1?tab=comments`. */
+  url: string
+  /** The headers of the request. Only the headers of `forwardHeaders` go to the renderer. */
+  headers: HeaderSource
+  /** The data of the page: a JSON object. The default is `{}`. */
+  props?: Record<string, unknown>
+  /** The status of the page. It replaces the status of the result, but not of a redirect. */
+  status?: number
+  /** The logger of this request, for example `request.log` of Fastify. */
+  logger?: VeneerLogger
+}
+
+/** One island to render. */
+export interface IslandCall {
+  /** The name of the island, for example `PostCard`. It must match `ISLAND_NAME`. */
+  name: string
+  /** The args of the component: a JSON object. The default is `{}`. */
+  props?: Record<string, unknown>
+  /** The headers of the request. Only the headers of `forwardHeaders` go to the renderer. */
+  headers: HeaderSource
+  /** The logger of this request. */
+  logger?: VeneerLogger
+}
+
+/** The answer of a page: an HTML document, or a redirect. */
+export type PageAnswer =
+  | {
+      redirect: false
+      status: number
+      /** The headers of the result, and `content-type: text/html; charset=utf-8`. */
+      headers: Record<string, string>
+      /** The full HTML document. */
+      html: string
+    }
+  | {
+      redirect: true
+      /** The status of the redirect, for example 302. */
+      status: number
+      /** The headers of the result, with no `location`. */
+      headers: Record<string, string>
+      /** The location of the redirect: a path on this site. */
+      location: string
+    }
+
+/** The part of a Node host adapter that does not know the framework. */
+export interface VeneerHost {
+  /** Renders a page, with the fallback. */
+  page(request: PageRequest): Promise<PageAnswer>
+  /** Renders an island and gives its markup (`islandMarkup()`), with the fallback. */
+  island(call: IslandCall): Promise<string>
+}
+
+const HTML = 'text/html; charset=utf-8'
+
+/**
+ * A path on this site: it starts with one `/`, and it has no backslash, no space and no
+ * control character. A browser reads `//host` and `/\host` as a URL of a different host. This is
+ * the check of the Django adapter (`_is_path`).
+ */
+const isSitePath = (url: string): boolean =>
+  url.startsWith('/') &&
+  !url.startsWith('//') &&
+  !url.includes('\\') &&
+  ![...url].some(char => char <= ' ' || char === '\u007f')
+
+/**
+ * The JSON form of the props: the renderer gets the same props as the browser, which reads them
+ * from the state script. For example, a `Date` becomes its ISO string.
+ */
+function jsonProps(props: Record<string, unknown> = {}): Record<string, unknown> {
+  const value: unknown = JSON.parse(JSON.stringify(props) ?? 'null')
+  if (!isPlainObject(value)) throw new TypeError('veneer: props must be a JSON object')
+  return value
+}
+
+/** The headers of a result for the response: all but `location`. */
+const responseHeaders = (result: RenderResult): Record<string, string> =>
+  Object.fromEntries(Object.entries(result.headers).filter(([name]) => name !== 'location'))
+
+/**
+ * The part of each Node host adapter that does not know the framework: the page and the island,
+ * with the forwarded headers and the fallback. It is the Node form of `render_veneer` and
+ * `veneer_island` of Rails, and of `veneer_django.render` and `veneer_django.island`.
+ *
+ * - `page()` gives the HTML document of `pageHtml()`, with the status of the result, or of the
+ *   request. A result with a 3xx status and a `location` gives a redirect. A location that is
+ *   not a path on this site throws an `UnsafeRedirectError`.
+ * - When the renderer throws a `RendererUnavailableError` and `fallback` is on, `page()` gives
+ *   the page for the browser only (`fallbackPageHtml()`) with status 200 or the status of the
+ *   request, and `island()` gives the markup with an empty body. Each one logs a warning.
+ * - Each other error goes up to the adapter, and then to the error path of the framework: a
+ *   `RenderRefusedError` (a 4xx of the sidecar), or an error that a renderer in the same process
+ *   throws, for example an error in a route template. An in-process renderer is never "not
+ *   available".
+ */
+export function createVeneerHost(options: VeneerHostOptions): VeneerHost {
+  const {
+    render,
+    renderIsland,
+    fallback = true,
+    forwardHeaders = DEFAULT_FORWARD_HEADERS,
+  } = options
+  const pageOptions: PageHtmlOptions = {}
+  if (options.assets) pageOptions.assets = options.assets
+  if (options.lang !== undefined) pageOptions.lang = options.lang
+  if (options.rootId !== undefined) pageOptions.rootId = options.rootId
+  const logger = options.logger ?? console
+
+  return {
+    async page(request) {
+      const { url } = request
+      const props = jsonProps(request.props)
+      const headers = forwardedHeaders(request.headers, forwardHeaders)
+      let result: RenderResult
+      try {
+        result = await render({ url, headers, props })
+      } catch (error) {
+        if (!fallback || !isRendererUnavailable(error)) throw error
+        ;(request.logger ?? logger).warn(
+          `veneer: the renderer is not available (${error.message}). ` +
+            `The page ${url} renders in the browser only.`,
+        )
+        return {
+          redirect: false,
+          status: request.status ?? 200,
+          headers: { 'content-type': HTML },
+          html: fallbackPageHtml({ url, props }, pageOptions),
+        }
+      }
+
+      const location = result.headers['location']
+      if (result.status >= 300 && result.status < 400 && location !== undefined) {
+        if (!isSitePath(location))
+          throw new UnsafeRedirectError(
+            `veneer: the renderer sent a redirect to a location that is not a path on this site: ${JSON.stringify(location)}`,
+          )
+        return { redirect: true, status: result.status, headers: responseHeaders(result), location }
+      }
+      return {
+        redirect: false,
+        status: request.status ?? result.status,
+        headers: { ...responseHeaders(result), 'content-type': HTML },
+        html: pageHtml(result, pageOptions),
+      }
+    },
+
+    async island(call) {
+      const { name } = call
+      if (typeof name !== 'string' || !ISLAND_NAME.test(name))
+        throw new TypeError(badIslandName(name))
+      const props = jsonProps(call.props)
+      if (!renderIsland)
+        throw new Error(
+          `veneer: the options have no renderIsland, so the host cannot render the island ${name}`,
+        )
+      const headers = forwardedHeaders(call.headers, forwardHeaders)
+      try {
+        return (await renderIsland({ name, props, headers })).html
+      } catch (error) {
+        if (!fallback || !isRendererUnavailable(error)) throw error
+        ;(call.logger ?? logger).warn(
+          `veneer: the renderer is not available (${error.message}). ` +
+            `The island ${name} renders in the browser only.`,
+        )
+        return islandMarkup({ name, props, body: '' })
+      }
+    },
+  }
+}

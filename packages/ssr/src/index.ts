@@ -1,13 +1,5 @@
-export type {
-  IslandRequest,
-  IslandResult,
-  Render,
-  RenderIsland,
-  RenderRequest,
-  RenderResult,
-  VeneerState,
-} from './contract'
-export { islandMarkup, IslandNotFoundError, ISLAND_NAME, type IslandMarkupParts } from './island'
-export { parseIslandRequest, parseRenderRequest, RenderRequestError } from './parse'
-export { createSidecar, type SidecarOptions } from './sidecar'
-export { stateScript, STATE_ID } from './state'
+// The root entry of `@veneer-ts/ssr`: each export of `@veneer-ts/ssr/fetch` (the parts that use
+// only Web APIs), and the sidecar server for Node. A host for a runtime with no Node API imports
+// `@veneer-ts/ssr/fetch`.
+export * from './fetch.js'
+export { createSidecar, type SidecarOptions } from './sidecar.js'

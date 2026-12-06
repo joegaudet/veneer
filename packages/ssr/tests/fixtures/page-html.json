@@ -1,0 +1,55 @@
+[
+  {
+    "name": "a rendered page with no options",
+    "page": {
+      "head": "<title>Hello</title>",
+      "body": "<main><h1>Hello</h1></main>",
+      "state": { "url": "/posts/1", "props": { "post": { "title": "Hello" } } }
+    },
+    "options": {},
+    "html": "<!DOCTYPE html>\n<html>\n  <head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Hello</title>\n  </head>\n  <body><main><h1>Hello</h1></main><script type=\"application/json\" id=\"veneer-state\">{\"url\":\"/posts/1\",\"props\":{\"post\":{\"title\":\"Hello\"}}}</script></body>\n</html>\n"
+  },
+  {
+    "name": "a rendered page with each option",
+    "page": {
+      "head": "<title>Hello</title><meta name=\"description\" content=\"A post\">",
+      "body": "<main><h1>Hello</h1></main>",
+      "state": { "url": "/posts/1?tab=comments", "props": {} }
+    },
+    "options": {
+      "lang": "en",
+      "rootId": "veneer-root",
+      "assets": {
+        "styles": ["/assets/app.css"],
+        "scripts": ["/assets/app.js?v=1&x=2"],
+        "head": "<link rel=\"icon\" href=\"/favicon.ico\">",
+        "body": "<script src=\"/legacy.js\"></script>"
+      }
+    },
+    "html": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Hello</title><meta name=\"description\" content=\"A post\">\n    <link rel=\"stylesheet\" href=\"/assets/app.css\">\n    <script type=\"module\" src=\"/assets/app.js?v=1&amp;x=2\"></script>\n    <link rel=\"icon\" href=\"/favicon.ico\">\n  </head>\n  <body><div id=\"veneer-root\"><main><h1>Hello</h1></main></div><script type=\"application/json\" id=\"veneer-state\">{\"url\":\"/posts/1?tab=comments\",\"props\":{}}</script><script src=\"/legacy.js\"></script></body>\n</html>\n"
+  },
+  {
+    "name": "the page for the browser only (the fallback)",
+    "page": {
+      "head": "",
+      "body": "",
+      "state": { "url": "/posts/1", "props": { "post": { "title": "Hello", "tags": ["a", "b"] } } }
+    },
+    "options": { "assets": { "scripts": ["/assets/app.js"] } },
+    "html": "<!DOCTYPE html>\n<html>\n  <head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <script type=\"module\" src=\"/assets/app.js\"></script>\n  </head>\n  <body><script type=\"application/json\" id=\"veneer-state\">{\"url\":\"/posts/1\",\"props\":{\"post\":{\"title\":\"Hello\",\"tags\":[\"a\",\"b\"]}}}</script></body>\n</html>\n"
+  },
+  {
+    "name": "the escapes of the attributes and of the state",
+    "page": {
+      "head": "",
+      "body": "<p>x</p>",
+      "state": { "url": "/", "props": { "text": "</script><b>&\u2028" } }
+    },
+    "options": {
+      "lang": "en\"><x",
+      "rootId": "a&b\"c",
+      "assets": { "styles": ["/a.css?<x>&\"y\""] }
+    },
+    "html": "<!DOCTYPE html>\n<html lang=\"en&quot;&gt;&lt;x\">\n  <head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <link rel=\"stylesheet\" href=\"/a.css?&lt;x&gt;&amp;&quot;y&quot;\">\n  </head>\n  <body><div id=\"a&amp;b&quot;c\"><p>x</p></div><script type=\"application/json\" id=\"veneer-state\">{\"url\":\"/\",\"props\":{\"text\":\"\\u003c/script\\u003e\\u003cb\\u003e\\u0026\\u2028\"}}</script></body>\n</html>\n"
+  }
+]
