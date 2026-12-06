@@ -30,7 +30,7 @@ test('a step message for another demo, or out of range, is dropped', () => {
 })
 
 test('a state message goes through, and only from the origin of the demo', () => {
-  const demo = { ...options, origin: 'https://veneer.joegaudet.com' }
+  const demo = { ...options, origin: 'https://veneer.ember-workbench.dev' }
   const message = stateMessage('ssr-islands', 2)
   assert.deepEqual(readState(event(message, demo.origin), demo), { step: 2, log: [] })
   assert.equal(readState(event(message, options.origin), demo), null)
@@ -38,7 +38,7 @@ test('a state message goes through, and only from the origin of the demo', () =>
 })
 
 test('a state message carries the request log of the step, and only entries of the right shape', () => {
-  const demo = { ...options, origin: 'https://veneer.joegaudet.com' }
+  const demo = { ...options, origin: 'https://veneer.ember-workbench.dev' }
   const entry = {
     from: 'host',
     to: 'sidecar',
