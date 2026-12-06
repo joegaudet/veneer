@@ -22,9 +22,9 @@ const shell = ({ title, body, script, nav = navFor('ssr') }) =>
   `<title>${escape(title)}</title><link rel="stylesheet" href="/demo.css">` +
   `<script type="module" src="${script}"></script></head><body>${nav}<main>${body}</main></body></html>`
 
-export function createHost({ sidecarUrl, parentOrigin, token, timeout = 15_000 }) {
+export function createHost({ sidecarUrl, parentOrigin, token, fetch, timeout = 15_000 }) {
   // A cold start of the sidecar function can take some seconds.
-  const client = createSidecarClient({ url: sidecarUrl, timeout, token })
+  const client = createSidecarClient({ url: sidecarUrl, timeout, token, fetch })
   // The path of the sidecar, such as /api: each call goes to the request log of the page.
   const base = new URL(sidecarUrl).pathname.replace(/\/$/, '')
   const sidecar = {
@@ -203,7 +203,12 @@ export function createHost({ sidecarUrl, parentOrigin, token, timeout = 15_000 }
   )
   // The args and context demo. The context sidecar renders with the patched ember-source, which
   // has createContext. It has the same token as the other sidecar.
-  const contextClient = createSidecarClient({ url: `${sidecarUrl}/context`, timeout, token })
+  const contextClient = createSidecarClient({
+    url: `${sidecarUrl}/context`,
+    timeout,
+    token,
+    fetch,
+  })
   const context = {
     render: logged(`${base}/context/render`, contextClient.render),
     renderIsland: logged(`${base}/context/island`, contextClient.renderIsland),
