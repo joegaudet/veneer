@@ -24,6 +24,21 @@
     },
     {
       "path": "./packages/shims"
+    },
+    {
+      "path": "./packages/express"
+    },
+    {
+      "path": "./packages/fastify"
+    },
+    {
+      "path": "./packages/hono"
+    },
+    {
+      "path": "./packages/nestjs"
+    },
+    {
+      "path": "./packages/next"
     }
   ]
 }

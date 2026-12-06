@@ -1,0 +1,62 @@
+// The Express adapter of Veneer. Express 5 API: https://expressjs.com/en/5x/api.html
+// (`req.originalUrl`, `res.status`, `res.set`, `res.send`, `res.redirect`).
+import type { Request, Response } from 'express'
+import { createVeneerHost, type VeneerHostOptions } from '@veneer-ts/ssr'
+
+export type { VeneerHostOptions as VeneerOptions } from '@veneer-ts/ssr'
+
+/** The options of one page. */
+export interface RenderOptions {
+  /** The status of the page. It replaces the status of the app, but not of a redirect. */
+  status?: number
+}
+
+/** Veneer for the routes of an Express app. */
+export interface ExpressVeneer {
+  /**
+   * Renders the page of the request with the Ember app, and sends it: the HTML document with
+   * the status and the headers of the result, or a redirect. The app gets `req.originalUrl`,
+   * the forwarded headers and the props. When the renderer is not available, it sends the page
+   * for the browser only. Each other error rejects the promise: Express 5 then calls the error
+   * handlers. With Express 4, give the error to `next`.
+   */
+  render(
+    req: Request,
+    res: Response,
+    props?: Record<string, unknown>,
+    options?: RenderOptions,
+  ): Promise<void>
+  /**
+   * The markup of one island, for a template of the host. Render it before `res.render()`, and
+   * give it to the template as a local.
+   */
+  island(req: Request, name: string, props?: Record<string, unknown>): Promise<string>
+}
+
+/**
+ * Veneer for Express:
+ *
+ * ```ts
+ * const veneer = createVeneer({ render, renderIsland, assets: { scripts: ['/assets/app.js'] } })
+ * app.get('/posts/:id', async (req, res) => {
+ *   await veneer.render(req, res, { post: await loadPost(req.params.id) })
+ * })
+ * ```
+ */
+export function createVeneer(options: VeneerHostOptions): ExpressVeneer {
+  const host = createVeneerHost(options)
+  return {
+    async render(req, res, props, renderOptions = {}) {
+      const answer = await host.page({
+        url: req.originalUrl,
+        headers: req.headers,
+        props,
+        status: renderOptions.status,
+      })
+      res.set(answer.headers)
+      if (answer.redirect) res.redirect(answer.status, answer.location)
+      else res.status(answer.status).send(answer.html)
+    },
+    island: (req, name, props) => host.island({ name, props, headers: req.headers }),
+  }
+}

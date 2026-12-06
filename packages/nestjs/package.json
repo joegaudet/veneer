@@ -1,0 +1,59 @@
+{
+  "name": "@veneer-ts/nestjs",
+  "version": "0.0.0",
+  "description": "Veneer for NestJS: a module and a service that render an Ember page or an island.",
+  "license": "MIT",
+  "author": "Joe Gaudet <joe@joegaudet.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joegaudet/veneer.git",
+    "directory": "packages/nestjs"
+  },
+  "homepage": "https://joegaudet.com/veneer/",
+  "bugs": "https://github.com/joegaudet/veneer/issues",
+  "keywords": [
+    "ember",
+    "ssr",
+    "nestjs"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc --build --force && tsup",
+    "prepack": "node ../../scripts/legal-files.mjs . && tsup"
+  },
+  "dependencies": {
+    "@veneer-ts/ssr": "workspace:*"
+  },
+  "peerDependencies": {
+    "@nestjs/common": ">=11",
+    "@nestjs/core": ">=11"
+  },
+  "devDependencies": {
+    "@nestjs/common": "^11.2.12",
+    "@nestjs/core": "^11.2.12",
+    "@nestjs/platform-express": "^11.2.12",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "tsup": "^8.5.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
