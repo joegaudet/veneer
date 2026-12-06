@@ -37,7 +37,7 @@ Each package is built and tested. None is released yet.
 | `@veneer-ts/nestjs`        | `packages/nestjs`       | NestJS 11 on Express: `VeneerModule.forRoot()` and `VeneerService`.                                                  |
 | `@veneer-ts/next`          | `packages/next`         | Next.js 15 and later, Node and Edge runtimes: `veneer.page()` for a route handler, and `veneer.island(name, props)`. |
 | `@veneer-ts/ember`         | `packages/ember`        | `VeneerService` (the props of the host), `bootIslands`, `<Head>` and `visitWithRehydration`.                         |
-| `@veneer-ts/compiler`      | `packages/compiler`     | Array and object literals and template strings in templates: a Vite plugin and the `veneer-literals` CLI.            |
+| `@veneer-ts/compiler`      | `packages/compiler`     | Array and object literals (JS and upstream forms), template strings and `this.#private` in templates.                |
 | `@veneer-ts/query-params`  | `packages/query-params` | Typed query params: codecs, defaults that stay out of the URL, a first list of Ember quirks.                         |
 | `@veneer-ts/router`        | `packages/router`       | The typed router: route types from `Router.map` (`veneer-routes`), and `typedRouter`.                                |
 | `@veneer-ts/shims`         | `packages/shims`        | Shims on private Ember APIs, pinned to Ember versions: `withArgs` (an object as named args).                         |
@@ -67,6 +67,10 @@ Each Veneer feature is optional. An app on stock Ember keeps its code.
 
 {{! With Veneer: a template string }}
 <Badge @label={{`${@count} new items`}} />
+
+{{! With Veneer: the forms of the upstream Handlebars parser, and a private field }}
+<Hello @people={{["Tom" "Katie" @person]}} @greeting={{hello="Hello" target="world"}} />
+Hello {{this.#target}}
 ```
 
 ```erb

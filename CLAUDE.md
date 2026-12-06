@@ -36,10 +36,13 @@ CI runs `pnpm gate` and nothing else. `pnpm gate --from <step>` starts at a late
   sidecar and its CLI (`veneer-sidecar`), and the Node hooks that resolve the bare Ember names
   (`@veneer-ts/ssr/register`).
 - `@veneer-ts/ember`: a v2 addon. `VeneerService` gives a route the props of the host, on the
-  server and in the browser. `bootIslands`, `<Head>` and `visitWithRehydration`.
-- `@veneer-ts/compiler`: array and object literals and template strings in templates.
-  `rewriteLiterals`, `transformModule`, the Vite plugin (`@veneer-ts/compiler/vite`) and the
-  `veneer-literals` CLI.
+  server and in the browser. `bootIslands`, `<Head>` and `visitWithRehydration`. A shim on
+  ember-source 7.4.x gives each island root its name in Ember Inspector (`island-names.ts`).
+- `@veneer-ts/compiler`: array and object literals and template strings in templates, in the
+  JS forms and in the forms of the upstream Handlebars parser (`[a b]`, `(k=v)`, `{{k=v}}`), and
+  `this.#private` in a class template. `rewriteLiterals`, `transformModule`, the Vite plugin
+  (`@veneer-ts/compiler/vite`) and the `veneer-literals` CLI. `tests/upstream.test.ts` uses the
+  Handlebars parser of ember-source as the reference for the upstream forms.
 - `@veneer-ts/query-params`: codecs, `defineQueryParams`, `routeQueryParams` and
   `queryParamsFor`. Its README has the list of Ember query param quirks, each with a test.
 - `@veneer-ts/router`: the typed router. `parseRouter` reads `Router.map`, the `veneer-routes`
@@ -49,10 +52,12 @@ CI runs `pnpm gate` and nothing else. `pnpm gate --from <step>` starts at a late
 - `@veneer-ts/codemod`: the `veneer` CLI. `veneer adopt` moves an app to Veneer and writes a
   test for each file that it changes. `veneer eject` moves the app back.
 - `@veneer-ts/test-support`: builders for tests, such as `renderRequest()`, and
-  `renderToString` and `ssrTestApp` in `@veneer-ts/test-support/ember`.
+  `renderToString`, `renderLive` and `ssrTestApp` in `@veneer-ts/test-support/ember`.
 
 Each package is plain TypeScript. `tsc --build` writes the declarations and `tsup` writes the
-JavaScript. Each package is a reference of the root `tsconfig.json`. The unit tests are
+JavaScript. `pnpm build` builds one package at a time: `tsc --build --force` in a package also
+writes the declarations of each package that it references, so a parallel build can read a
+half-written `.d.ts` file of `@veneer-ts/ssr`. Each package is a reference of the root `tsconfig.json`. The unit tests are
 `packages/<name>/tests/**/*.test.ts`. Vitest runs them from the root (`pnpm test`).
 `@veneer-ts/<name>` resolves to `packages/<name>/src/index.ts` in a test.
 

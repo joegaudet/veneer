@@ -202,20 +202,20 @@ render({ url, headers, props })
 &lt;%= veneer_island "PostCard", post: @post %&gt;</pre>
             </li>
             <li class="card">
-              <h3>Literals and template strings <span class="tag">Built</span></h3>
+              <h3>Literals, template strings and private fields <span class="tag">Built</span></h3>
               <p>
-                A Vite plugin changes each literal to the <code>(array)</code>,
-                <code>(hash)</code> and <code>(concat)</code> helpers before Ember sees the
-                template, with the same line numbers and a source map. A codemod writes the helpers
-                back. Glint, Prettier and the template linter do not know the syntax yet, and it
-                follows upstream when upstream decides.
+                A Vite plugin changes each literal to <code>(array)</code> or <code>(hash)</code>,
+                and each template string to <code>(concat)</code>, before Ember sees the template.
+                It reads the JS forms and the forms of the upstream Handlebars parser.
+                <code>this.#private</code> reads a private field of the class. The line numbers stay
+                the same, with a source map. A codemod writes stock Ember back. Glint, Prettier and
+                the template linter do not know the syntax yet.
               </p>
               <pre>
-&lt;Tags @tags={{["ember", "ssr"]}} /&gt;
+&lt;Tags @tags={{["ember" "ssr"]}} /&gt;
+&lt;Greet @to={{name="Tom" lang="en"}} /&gt;
 &lt;Badge @label={{`${@count} new`}} /&gt;
-{{! Ember gets: }}
-&lt;Tags @tags={{array "ember" "ssr"}} /&gt;
-&lt;Badge @label={{concat @count " new"}} /&gt;</pre>
+Hello {{this.#target}}</pre>
             </li>
             <li class="card">
               <h3>Typed query params <span class="tag">Built</span></h3>
