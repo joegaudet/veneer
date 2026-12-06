@@ -846,3 +846,17 @@ body .site-nav :focus-visible {
   margin: 0 0 0.5rem;
   font-size: 1.15rem;
 }
+
+/* The section about the patched ember-source. */
+#ember-source h3 {
+  margin: 2rem 0 0.75rem;
+}
+
+#ember-source .table-wrap {
+  margin-bottom: 1rem;
+}
+
+.patch-note {
+  margin-top: 1rem;
+  color: var(--muted);
+}

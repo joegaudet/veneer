@@ -330,6 +330,7 @@
               <p>
                 Only for changes in the rendering engine. A package alias opts an app in, and the
                 app changes no other code. To go back to stock Ember, remove the alias.
+                <a href="#ember-source">How the patches apply</a>.
               </p>
             </li>
           </ol>
@@ -337,6 +338,100 @@
             data-lang="jsonc"
           ><code><span class="line"><span style="color:#BDC4CC">// package.json</span></span>
 <span class="line"><span style="color:#ADDCFF">"ember-source"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"npm:@veneer-ts/ember-source@&#x3C;version>"</span></span></code></pre>
+        </div>
+      </section>
+
+      <section class="section" id="ember-source" aria-labelledby="ember-source-title">
+        <div class="container">
+          <p class="eyebrow">The patched ember-source</p>
+          <h2 id="ember-source-title">How Veneer patches ember-source</h2>
+          <p class="lead">
+            Veneer does not fork Ember. It keeps a small set of patches, and a bot applies them to
+            each new ember-source release. Each patch names the upstream work that makes it
+            unnecessary.
+          </p>
+          <ol class="layers">
+            <li>
+              <h3>Find the new versions</h3>
+              <p>
+                Each Monday, a GitHub workflow reads the <code>latest</code>, <code>beta</code> and
+                <code>alpha</code> tags of ember-source. It finds each version that has no Veneer
+                build.
+              </p>
+            </li>
+            <li>
+              <h3>Apply the patches</h3>
+              <p>
+                The bot clones ember.js at the tag of the version and applies each patch, in order.
+                If a required patch does not apply, the build stops. A partial build never ships.
+              </p>
+            </li>
+            <li>
+              <h3>Build and check</h3>
+              <p>
+                The bot builds ember.js with the pnpm of ember.js, as the Ember release does. Then
+                it makes sure that <code>@ember/helper</code> exports <code>createContext</code>.
+              </p>
+            </li>
+            <li>
+              <h3>Rename and pack</h3>
+              <p>
+                The bot renames the package to <code>@veneer-ts/ember-source</code> and gives it the
+                Ember version with a Veneer build number, for example <code>7.4.2-veneer.1</code>.
+              </p>
+            </li>
+          </ol>
+          <h3>The patches today</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Patch</th>
+                  <th scope="col">Adds</th>
+                  <th scope="col">Upstream</th>
+                  <th scope="col">Ember</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>0001-create-context.patch</code></td>
+                  <td><code>createContext()</code> from <code>@ember/helper</code></td>
+                  <td>
+                    <a href="https://github.com/emberjs/rfcs/pull/1200">RFC 1200</a>,
+                    <a href="https://github.com/emberjs/ember.js/pull/21450">ember.js #21450</a>
+                  </td>
+                  <td>7.4.2 and later</td>
+                </tr>
+                <tr>
+                  <td><code>0002-create-context-type-tests.patch</code></td>
+                  <td>The type tests of 0001</td>
+                  <td>The same</td>
+                  <td>7.5 and later</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Opt in with an alias</h3>
+          <p>
+            Use the exact version. Semver reads <code>7.4.2-veneer.1</code> as a prerelease, so a
+            range such as <code>^7.4.0</code> does not match it. Each addon of the app then gets the
+            patched Ember under the name <code>ember-source</code>. When the upstream PR merges and
+            ships in an Ember release, Veneer removes the patch, and you can remove the alias.
+          </p>
+          <pre data-lang="json"><code><span class="line"><span style="color:#F0F3F6">{</span></span>
+<span class="line"><span style="color:#72F088">  "devDependencies"</span><span style="color:#F0F3F6">: {</span></span>
+<span class="line"><span style="color:#72F088">    "ember-source"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"npm:@veneer-ts/ember-source@7.4.2-veneer.1"</span></span>
+<span class="line"><span style="color:#F0F3F6">  }</span></span>
+<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+          <p class="patch-note">
+            Not on npm yet. The bot builds each version and keeps the package for 90 days as a build
+            artifact, but it does not publish. First, the release kit of the Workbench must learn to
+            publish a package that a build makes. Then this package ships with trusted publishing,
+            as the other Veneer packages do.
+            <a href="https://github.com/joegaudet/veneer/tree/main/ember-source"
+              >Read the patches and the build</a
+            >.
+          </p>
         </div>
       </section>
 
