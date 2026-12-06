@@ -4,9 +4,9 @@
 //
 //   pnpm site:check          pages.yml runs it before the upload
 //   pnpm site:serve          serves docs/site at http://127.0.0.1:4173/veneer/
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { extname, join, normalize, resolve } from 'node:path'
+import { dirname, extname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)))
@@ -23,13 +23,34 @@ export const localLinks = html =>
     url => !/^(https?:|#|mailto:|data:)/.test(url) && url !== './',
   )
 
-/** The problems of the local links of `site`/index.html, as messages. */
+/** The pages that the check reads: the landing page, the demo index and each demo page. */
+function pages(site) {
+  const demos = join(site, 'demos')
+  const found = ['index.html']
+  if (!existsSync(demos)) return found
+  if (existsSync(join(demos, 'index.html'))) found.push('demos/index.html')
+  for (const entry of readdirSync(demos, { withFileTypes: true }))
+    if (entry.isDirectory() && existsSync(join(demos, entry.name, 'index.html')))
+      found.push(`demos/${entry.name}/index.html`)
+  return found
+}
+
+/**
+ * The problems of the local links of each page of `site`, as messages. A link resolves from the
+ * folder of its page. A problem of a page other than index.html names the page first.
+ */
 export function checkSite(site) {
   const problems = []
-  for (const url of new Set(localLinks(readFileSync(join(site, 'index.html'), 'utf8')))) {
-    const path = url.split('#')[0]
-    const file = path.endsWith('/') ? `${path}index.html` : path
-    if (!existsSync(join(site, file))) problems.push(`${url}: docs/site/${file} is missing`)
+  for (const page of pages(site)) {
+    const folder = dirname(page)
+    for (const url of new Set(localLinks(readFileSync(join(site, page), 'utf8')))) {
+      const path = url.split('#')[0]
+      const file = join(folder, path.endsWith('/') ? `${path}index.html` : path)
+      if (!existsSync(join(site, file)))
+        problems.push(
+          `${page === 'index.html' ? '' : `${page}: `}${url}: docs/site/${file} is missing`,
+        )
+    }
   }
   return problems
 }

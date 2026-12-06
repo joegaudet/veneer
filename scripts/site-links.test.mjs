@@ -21,3 +21,16 @@ test('checkSite names each local link with no file', () => {
   writeFileSync(join(site, 'logo.svg'), '<svg/>')
   assert.deepEqual(checkSite(site), [])
 })
+
+test('checkSite also reads the demo pages, with links from the folder of each page', () => {
+  const site = mkdtempSync(join(tmpdir(), 'veneer-site-'))
+  mkdirSync(join(site, 'demos', 'one'), { recursive: true })
+  writeFileSync(join(site, 'index.html'), '<a href="demos/index.html">Demos</a>')
+  writeFileSync(join(site, 'demos', 'index.html'), '<a href="one/index.html">One</a>')
+  writeFileSync(join(site, 'demos', 'one', 'index.html'), '<img src="../../logo.svg">')
+  assert.deepEqual(checkSite(site), [
+    'demos/one/index.html: ../../logo.svg: docs/site/logo.svg is missing',
+  ])
+  writeFileSync(join(site, 'logo.svg'), '<svg/>')
+  assert.deepEqual(checkSite(site), [])
+})

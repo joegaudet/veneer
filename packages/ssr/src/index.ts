@@ -2,4 +2,9 @@
 // only Web APIs), and the sidecar server for Node. A host for a runtime with no Node API imports
 // `@veneer-ts/ssr/fetch`.
 export * from './fetch.js'
-export { createSidecar, type SidecarOptions } from './sidecar.js'
+export {
+  createSidecar,
+  createSidecarHandler,
+  type SidecarHandler,
+  type SidecarOptions,
+} from './sidecar.js'

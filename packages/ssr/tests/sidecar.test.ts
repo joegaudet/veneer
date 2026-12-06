@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AddressInfo } from 'node:net'
-import type { Server } from 'node:http'
+import { createServer, type Server } from 'node:http'
 import {
   createSidecar,
+  createSidecarHandler,
   islandMarkup,
   IslandNotFoundError,
   type Render,
@@ -170,5 +171,17 @@ describe('createSidecar: POST /island', () => {
     const response = await post(base, JSON.stringify({ name: 'Card', props: {} }), '/island')
     expect(response.status).toBe(404)
     expect(await response.json()).toEqual({ error: 'not found' })
+  })
+})
+
+describe('createSidecarHandler', () => {
+  it('is the request handler of the sidecar, for a host that gives (req, res), such as a Vercel function', async () => {
+    server = createServer(createSidecarHandler({ render: echo }))
+    await new Promise<void>(done => server!.listen(0, '127.0.0.1', done))
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    const response = await post(base, JSON.stringify({ url: '/b', props: {} }))
+    expect(response.status).toBe(200)
+    expect((await response.json()).body).toBe('<p>/b</p>')
+    expect(await (await fetch(`${base}/health`)).text()).toBe('ok')
   })
 })

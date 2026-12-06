@@ -9,9 +9,31 @@
     }
   ],
   "place": {
-    "one-pager/2026-12-05-veneer": { "group": "plan" }
+    "one-pager/2026-12-05-veneer": {
+      "group": "plan"
+    },
+    "one-pager/2026-12-06-veneer-demos": {
+      "group": "plan"
+    }
   },
-  "published": {},
+  "published": {
+    "one-pager/2026-12-06-veneer-demos": {
+      "url": "https://claude.ai/artifact/ETQDKK14FYy62PmvyWUANF",
+      "hash": "522b64ee2c6834474d9b6dbd5ae868d68cea7513ce8b38839949f5ff68beb47a"
+    },
+    "one-pager/2026-12-05-veneer": {
+      "url": "https://claude.ai/artifact/VoWY8yECQRVuKBomZBTpKF",
+      "hash": "2e3de44bc987b93cba9459ae926d9c82b88bf8a367ad54079e4bf4a32bbc398f"
+    },
+    "one-pager/index": {
+      "url": "https://claude.ai/artifact/AWeHuJjbdBtJ728tvtyfJ4",
+      "hash": "674f147fad66c6e04ce6bb91a65bbe420c3c5a43f40ed88f593f14a5001b0109"
+    },
+    "tree": {
+      "url": "https://claude.ai/artifact/2hUS897QQJTNF5qVgHWJS7",
+      "hash": "c0da6f6a7b863b8f44824ca4353799639435a8750fa432e1fa13f9e753173334"
+    }
+  },
   "up": {
     "title": "Ember Workbench",
     "url": "https://ember-workbench.dev/knowledge-base/"

@@ -74,10 +74,10 @@ describe('the bundles for a runtime with no Node API', () => {
 })
 
 describe('@veneer-ts/ssr/fetch', () => {
-  it('has each export of the root entry, but createSidecar', () => {
+  it('has each export of the root entry, but the Node sidecar', () => {
     expect(Object.keys(fetchEntry).sort()).toEqual(
       Object.keys(rootEntry)
-        .filter(name => name !== 'createSidecar')
+        .filter(name => name !== 'createSidecar' && name !== 'createSidecarHandler')
         .sort(),
     )
     expect(fetchEntry.createVeneerHost).toBe(rootEntry.createVeneerHost)
@@ -97,6 +97,7 @@ describe('@veneer-ts/ssr/fetch', () => {
       'UnsafeRedirectError',
       'createSidecar',
       'createSidecarClient',
+      'createSidecarHandler',
       'createVeneerHost',
       'fallbackPageHtml',
       'forwardedHeaders',

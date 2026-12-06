@@ -15,6 +15,7 @@ test('the gate runs each check of CI, format first and the site last', () => {
       'typecheck',
       'unit',
       'browser',
+      'demos',
       'edge',
       'ruby',
       'python',
@@ -56,4 +57,11 @@ test('stepsFrom starts at a step, and refuses a step that does not exist', () =>
     ['docs', 'site'],
   )
   assert.throws(() => stepsFrom('nope'), /no step nope/)
+})
+
+test('the demos step builds the demos as Vercel does, then drives each demo in Chromium', () => {
+  const step = STEPS.find(([name]) => name === 'demos')
+  assert.equal(step?.[1], 'pnpm test:demos')
+  assert.match(scripts['test:demos'], /pnpm --filter veneer-demos build/)
+  assert.match(scripts['test:demos'], /node --test demos\/tests\/\*\.e2e\.mjs/)
 })

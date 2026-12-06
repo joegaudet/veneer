@@ -61,16 +61,15 @@ const isIslandNotFound = (error: unknown): error is Error =>
   // By name: a Vite SSR bundle can have its own copy of the class.
   error instanceof Error && error.name === 'IslandNotFoundError'
 
+/** The request handler of the sidecar: the listener of `createServer()`. */
+export type SidecarHandler = (request: IncomingMessage, response: ServerResponse) => Promise<void>
+
 /**
- * The render sidecar: a Node HTTP server next to the Rails or Django server. The host posts a
- * `RenderRequest` as JSON to `POST /render` and gets a `RenderResult`. With `renderIsland`, the
- * host posts an `IslandRequest` to `POST /island` and gets an `IslandResult`. `GET /health`
- * answers `ok`. With `token`, each other request must have the token: the sidecar checks it
- * before the path, the method and the body. A missing or bad token gives 401, with no detail.
- * Without `token`, listen on a loopback address only: the sidecar trusts each host that can
- * connect. It throws a `TypeError` for a token that `checkToken` refuses.
+ * The request handler of the render sidecar, with no server: for a host that gives the request
+ * and the response, such as a Node function on Vercel. `createSidecar` uses it. The routes and
+ * the token check are the same. It throws a `TypeError` for a token that `checkToken` refuses.
  */
-export function createSidecar(options: SidecarOptions): Server {
+export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
   if (options.token !== undefined) checkToken(options.token)
   const authorized = options.token === undefined ? () => true : tokenCheck(options.token)
   const limit = options.maxBodyBytes ?? 1_000_000
@@ -81,7 +80,7 @@ export function createSidecar(options: SidecarOptions): Server {
   }
   if (renderIsland) routes['/island'] = json => renderIsland(parseIslandRequest(json))
 
-  return createServer(async (request, response) => {
+  return async (request, response) => {
     const path = (request.url ?? '/').split('?')[0]!
     if (path === '/health') {
       response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
@@ -119,5 +118,18 @@ export function createSidecar(options: SidecarOptions): Server {
       onError(error)
       send(response, 500, { error: 'the render failed' })
     }
-  })
+  }
+}
+
+/**
+ * The render sidecar: a Node HTTP server next to the Rails or Django server. The host posts a
+ * `RenderRequest` as JSON to `POST /render` and gets a `RenderResult`. With `renderIsland`, the
+ * host posts an `IslandRequest` to `POST /island` and gets an `IslandResult`. `GET /health`
+ * answers `ok`. With `token`, each other request must have the token: the sidecar checks it
+ * before the path, the method and the body. A missing or bad token gives 401, with no detail.
+ * Without `token`, listen on a loopback address only: the sidecar trusts each host that can
+ * connect. It throws a `TypeError` for a token that `checkToken` refuses.
+ */
+export function createSidecar(options: SidecarOptions): Server {
+  return createServer(createSidecarHandler(options))
 }

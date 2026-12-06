@@ -18,6 +18,8 @@ export default tseslint.config(
       'python/**/.venv/**',
       'ruby/**/vendor/**',
       'php/**/vendor/**',
+      // The build of the demos for Vercel.
+      'demos/.vercel/**',
       // The tooling spike: prototypes, not product code (spikes/tooling/REPORT.md).
       'spikes/**',
     ],
@@ -66,6 +68,15 @@ export default tseslint.config(
     languageOptions: {
       parserOptions: { projectService: false, project: null },
       globals: globals.node,
+    },
+  },
+  {
+    // The demos of the site are plain modules. They run in Node (the build, the functions and the
+    // tests) and in the browser (the frame and the client entries).
+    files: ['demos/**/*.mjs'],
+    languageOptions: {
+      parserOptions: { projectService: false, project: null },
+      globals: { ...globals.node, ...globals.browser },
     },
   },
   {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { highlightPage, text } from './site-highlight.mjs'
+import { demoPages, highlightPage, text } from './site-highlight.mjs'
 
 const page = readFileSync(new URL('../docs/site/index.html', import.meta.url), 'utf8')
 
@@ -22,5 +22,22 @@ test('each code block of the landing page names its language and is highlighted'
   for (const [, attrs, body] of blocks) {
     assert.match(attrs, /data-lang="[\w-]+"/, `no data-lang: ${text(body).slice(0, 40)}`)
     assert.match(body, /<span style="color:#[0-9a-fA-F]{6}">/, text(body).slice(0, 40))
+  }
+})
+
+test('each code block of each demo page is highlighted too', () => {
+  assert.ok(demoPages.length >= 1, 'no demo page')
+  for (const file of demoPages) {
+    const html = readFileSync(file, 'utf8')
+    const blocks = [...html.matchAll(/<pre([^>]*)><code[^>]*>([\s\S]*?)<\/code><\/pre>/g)]
+    assert.ok(blocks.length >= 1, `${file} has no code block`)
+    for (const [, attrs, body] of blocks) {
+      assert.match(attrs, /data-lang="[\w-]+"/, `${file}: ${text(body).slice(0, 40)}`)
+      assert.match(
+        body,
+        /<span style="color:#[0-9a-fA-F]{6}">/,
+        `${file}: ${text(body).slice(0, 40)}`,
+      )
+    }
   }
 })
