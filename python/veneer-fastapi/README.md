@@ -64,6 +64,54 @@ With no `app.state.veneer`, the adapter uses `veneer.Config()`: the defaults and
 
 ## A route
 
+The examples load the data with SQLAlchemy 2.0 and an `AsyncSession`. `get_post` does what
+`get_object_or_404` does in Django. `PostOut` has the public fields of a post: these are the
+props.
+
+```python
+from collections.abc import AsyncIterator
+from typing import Annotated
+
+from fastapi import Depends, HTTPException
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+engine = create_async_engine("postgresql+psycopg://app@db/app")
+Session = async_sessionmaker(engine)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Post(Base):
+    __tablename__ = "posts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str]
+    author_email: Mapped[str]
+
+
+class PostOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+
+
+async def get_session() -> AsyncIterator[AsyncSession]:
+    async with Session() as session:
+        yield session
+
+
+async def get_post(id: int, session: Annotated[AsyncSession, Depends(get_session)]) -> Post:
+    post = await session.get(Post, id)
+    if post is None:
+        raise HTTPException(status_code=404)
+    return post
+```
+
 With no Veneer, a FastAPI route renders a Jinja template:
 
 ```python
@@ -74,8 +122,7 @@ templates = Jinja2Templates(directory="templates")
 
 
 @app.get("/posts/{id}")
-async def post_detail(request: Request, id: int):
-    post = await load_post(id)
+async def post_detail(request: Request, post: Annotated[Post, Depends(get_post)]):
     return templates.TemplateResponse(request, "post.html", {"post": post})
 ```
 
@@ -87,8 +134,7 @@ from fastapi import Request
 
 
 @app.get("/posts/{id}")
-async def post_detail(request: Request, id: int):
-    post = await load_post(id)
+async def post_detail(request: Request, post: Annotated[Post, Depends(get_post)]):
     return await veneer_fastapi.render(request, {"post": PostOut.model_validate(post)})
 ```
 
@@ -169,8 +215,7 @@ In a route, await the markup and give it to the template:
 
 ```python
 @app.get("/posts/{id}")
-async def post_detail(request: Request, id: int):
-    post = await load_post(id)
+async def post_detail(request: Request, post: Annotated[Post, Depends(get_post)]):
     card = await veneer_fastapi.island(request, "PostCard", {"post": PostOut.model_validate(post)})
     return templates.TemplateResponse(request, "post.html", {"post": post, "card": card})
 ```

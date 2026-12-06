@@ -19,7 +19,8 @@ classifiers = [
 
 [project.optional-dependencies]
 # The TestClient of Starlette uses httpx2. With httpx only, it gives a deprecation warning.
-test = ["httpx2", "pytest>=8", "ruff>=0.6"]
+# SQLAlchemy and aiosqlite run the routes of the README (tests/test_readme.py).
+test = ["aiosqlite>=0.20", "httpx2", "pytest>=8", "ruff>=0.6", "sqlalchemy[asyncio]>=2.0"]
 
 [project.urls]
 Homepage = "https://joegaudet.com/veneer/"
