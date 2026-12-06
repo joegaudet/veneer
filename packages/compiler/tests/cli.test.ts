@@ -113,6 +113,37 @@ describe('veneer-literals', () => {
     expect(run('check', 'app').status).toBe(0)
   })
 
+  it('rollback writes concat in place of each template string, with the import', () => {
+    write('app/a.gjs', 'export default <template>{{`Hi ${@name}`}}</template>;\n')
+    write('app/b.hbs', '<p>{{`${@count} items`}} {{foo `x`}}</p>\n')
+    const result = run('rollback', 'app')
+    expect(result).toMatchObject({ status: 0, stderr: '' })
+    expect(read('app/a.gjs')).toBe(
+      "import { concat } from '@ember/helper';" +
+        'export default <template>{{concat "Hi " @name}}</template>;\n',
+    )
+    expect(read('app/b.hbs')).toBe('<p>{{concat @count " items"}} {{foo "x"}}</p>\n')
+    expect(run('check', 'app').status).toBe(0)
+  })
+
+  it('check lists a file that has only a template string', () => {
+    write('a.hbs', '<p>\n  {{foo `x`}}\n</p>\n')
+    write('b.gjs', 'export default <template>{{`${@a}`}} {{foo [1]}}</template>;\n')
+    const result = run('check', '.')
+    expect(result.status).toBe(1)
+    expect(result.stdout.trim().split('\n')).toEqual([
+      'a.hbs:2:9: 1 literal',
+      'b.gjs:1:28: 2 literals',
+    ])
+  })
+
+  it('rollback reports a bad template string with its place', () => {
+    write('bad.hbs', '<p>\n  {{`a ${}`}}\n</p>\n')
+    const result = run('rollback', 'bad.hbs')
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('bad.hbs:2:8: This "${}" has no value')
+  })
+
   it('shows the usage and exits 2 for a bad command line', () => {
     expect(run('--help')).toMatchObject({ status: 0 })
     expect(run('--help').stdout).toContain('usage: veneer-literals')

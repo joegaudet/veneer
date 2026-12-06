@@ -1,5 +1,14 @@
 import { Preprocessor } from 'content-tag'
-import { applyEdits, locator, Scanner, type Edit, type LiteralKind, type Position } from './scan'
+import {
+  applyEdits,
+  isHelperName,
+  locator,
+  Scanner,
+  type Edit,
+  type HelperName,
+  type LiteralKind,
+  type Position,
+} from './scan'
 import { sourceMap, type SourceMap } from './source-map'
 
 export interface TransformOptions {
@@ -8,9 +17,19 @@ export interface TransformOptions {
    * and not the helpers that the module imports) to a .gjs or .gts module. ember-source 7.4.2
    * has "array" and "hash" as keywords in strict mode, so it does not need the import. An
    * older Ember can need it. The default is `false`.
+   *
+   * The `concat` helper of a template string is not a keyword in ember-source 7.4.2, so the
+   * transform always imports it when a template needs it.
    */
   importHelpers?: boolean
 }
+
+/**
+ * The helpers that ember-source 7.4.2 has as keywords in strict mode, from `keywordNames` in
+ * node_modules/ember-source/dist/dev/packages/@ember/template-compiler/lib/plugins/
+ * auto-import-builtins.js. "concat" is not one of them.
+ */
+const STRICT_KEYWORDS: ReadonlySet<HelperName> = new Set(['array', 'hash'])
 
 /** A literal that is not in a different literal. */
 export interface LiteralLocation extends Position {
@@ -28,9 +47,11 @@ export interface TransformResult {
 }
 
 /**
- * Rewrites the array and object literals in the template text of a template: `[a, b]` becomes
- * `(array a b)` and `{ a: 1 }` becomes `(hash a=1)`. The newlines do not change. Throws a
- * `LiteralError` for a literal that cannot become a helper call.
+ * Rewrites the array literals, the object literals and the template strings in the template text
+ * of a template: `[a, b]` becomes `(array a b)`, `{ a: 1 }` becomes `(hash a=1)` and
+ * `` `a ${b}` `` becomes `(concat "a " b)`. The newlines do not change. Throws a `LiteralError`
+ * for a literal that cannot become a helper call. In strict mode, `concat` must be in scope: this
+ * function adds no import (`transformModule` does).
  */
 export function rewriteLiterals(template: string): string {
   const scanner = new Scanner(template)
@@ -65,14 +86,15 @@ export function transformModule(
     for (const range of ranges) scanner.template(range.start, range.end)
     if (scanner.used.size > 0) {
       const helpers = moduleHelpers(source, ranges, scanner)
-      if (options.importHelpers) {
-        const missing = (['array', 'hash'] as const).filter(
-          kind => scanner.used.has(kind) && !helpers.has(kind),
-        )
-        if (missing.length > 0) {
-          const text = `import { ${missing.join(', ')} } from '@ember/helper';`
-          scanner.edits.unshift({ start: importPoint(source), end: importPoint(source), text })
-        }
+      const missing = (['array', 'concat', 'hash'] as const).filter(
+        helper =>
+          scanner.used.has(helper) &&
+          !helpers.has(helper) &&
+          (options.importHelpers || !STRICT_KEYWORDS.has(helper)),
+      )
+      if (missing.length > 0) {
+        const text = `import { ${missing.join(', ')} } from '@ember/helper';`
+        scanner.edits.unshift({ start: importPoint(source), end: importPoint(source), text })
       }
     }
   } else {
@@ -101,34 +123,36 @@ interface Binding {
 
 /**
  * Gives the helpers that the module imports from '@ember/helper' with their own names. Stops
- * when a different local name "array" or "hash" hides a helper that a literal needs: in strict
- * mode a local name comes before the keyword (`hasLocal` in auto-import-builtins.js of
+ * when a different local name "array", "hash" or "concat" hides a helper that a literal needs:
+ * in strict mode a local name comes before the keyword (`hasLocal` in auto-import-builtins.js of
  * ember-source 7.4.2,
- * https://github.com/emberjs/ember.js/blob/v7.4.2/packages/%40ember/template-compiler/lib/plugins/auto-import-builtins.ts).
+ * https://github.com/emberjs/ember.js/blob/v7.4.2/packages/%40ember/template-compiler/lib/plugins/auto-import-builtins.ts),
+ * and the template uses a local name before the import that the transform adds.
  * The check reads the imports and the declarations at the start of a line. It is not a parser.
  */
 function moduleHelpers(
   source: string,
   ranges: { start: number; end: number }[],
   scanner: Scanner,
-): Set<LiteralKind> {
+): Set<HelperName> {
   // The JavaScript of the module, with spaces in place of the template text.
   let script = source
   for (const { start, end } of ranges) {
     script =
       script.slice(0, start) + source.slice(start, end).replace(/[^\n]/g, ' ') + script.slice(end)
   }
-  const helpers = new Set<LiteralKind>()
+  const helpers = new Set<HelperName>()
   for (const binding of bindings(script)) {
-    const kind = binding.local
-    if ((kind !== 'array' && kind !== 'hash') || !scanner.used.has(kind)) continue
-    if (binding.from === '@ember/helper' && binding.imported === kind) {
-      helpers.add(kind)
+    const helper = binding.local
+    if (!isHelperName(helper) || !scanner.used.has(helper)) continue
+    if (binding.from === '@ember/helper' && binding.imported === helper) {
+      helpers.add(helper)
       continue
     }
+    const literal = helper === 'concat' ? 'template string' : 'literal'
     scanner.fail(
       binding.offset,
-      `The local name "${kind}" hides the ${kind} helper that a literal in a template needs. Rename the local name.`,
+      `The local name "${helper}" hides the ${helper} helper that a ${literal} in a template needs. Rename the local name.`,
     )
   }
   return helpers
@@ -161,7 +185,7 @@ function* bindings(script: string): Generator<Binding> {
     }
   }
   const declarations =
-    /^(?:export\s+)?(?:(?:const|let|var|class)\s+|(?:async\s+)?function(?:\s*\*\s*|\s+))(array|hash)(?![\w$])/gm
+    /^(?:export\s+)?(?:(?:const|let|var|class)\s+|(?:async\s+)?function(?:\s*\*\s*|\s+))(array|hash|concat)(?![\w$])/gm
   for (let match = declarations.exec(script); match; match = declarations.exec(script)) {
     const local = match[1]!
     const offset = match.index + match[0].length - local.length

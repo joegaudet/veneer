@@ -210,3 +210,117 @@ describe('the helper import rule', () => {
     expect(transformModule(source, 'x.gjs').code).toContain('{{foo (array 1)}}')
   })
 })
+
+// ember-source 7.4.2 does not have "concat" as a keyword in strict mode: `keywordNames` in
+// node_modules/ember-source/dist/dev/packages/@ember/template-compiler/lib/plugins/
+// auto-import-builtins.js has "array" and "hash", but not "concat". So a .gjs or .gts module
+// with a template string needs the import, with or without importHelpers.
+describe('the concat import rule', () => {
+  it('imports concat for a template string with a "${}"', () => {
+    const source =
+      "import Component from '@glimmer/component';\nexport default <template>{{`Hi ${@name}`}}</template>;\n"
+    const result = transformModule(source, 'x.gjs')
+    expect(result.code).toBe(
+      "import { concat } from '@ember/helper';import Component from '@glimmer/component';\n" +
+        'export default <template>{{concat "Hi " @name}}</template>;\n',
+    )
+    expect(result.literals).toEqual([{ kind: 'template', line: 2, column: 28 }])
+  })
+
+  it('imports nothing for a template string with no "${}"', () => {
+    const source = 'export default <template>{{foo `Hi`}}</template>;\n'
+    expect(transformModule(source, 'x.gts').code).toBe(
+      'export default <template>{{foo "Hi"}}</template>;\n',
+    )
+  })
+
+  it('does not import concat when the module imports it', () => {
+    const source = [
+      "import { concat, fn } from '@ember/helper';",
+      'export default <template>{{`${@a}-${@b}`}}</template>;',
+    ].join('\n')
+    expect(transformModule(source, 'x.gjs').code).toBe(
+      source.replace('{{`${@a}-${@b}`}}', '{{concat @a "-" @b}}'),
+    )
+  })
+
+  it('imports concat when the module imports it with a different name', () => {
+    const source = [
+      "import { concat as join } from '@ember/helper';",
+      'export default <template>{{`${@a}`}} {{join @b}}</template>;',
+    ].join('\n')
+    expect(transformModule(source, 'x.gjs').code).toBe(
+      "import { concat } from '@ember/helper';" + source.replace('{{`${@a}`}}', '{{concat @a}}'),
+    )
+  })
+
+  it('with importHelpers, imports concat with the literal helpers', () => {
+    const source = 'export default <template>{{foo [`${@a}`] { b: 1 }}}</template>;\n'
+    const result = transformModule(source, 'x.gjs', { importHelpers: true })
+    expect(result.code).toBe(
+      "import { array, concat, hash } from '@ember/helper';" +
+        'export default <template>{{foo (array (concat @a)) (hash b=1)}}</template>;\n',
+    )
+  })
+
+  it('imports concat one time for many templates', () => {
+    const source = [
+      'export const A = <template>{{`${@a}`}}</template>;',
+      'export const B = <template>{{`${@b}`}}</template>;',
+    ].join('\n')
+    const result = transformModule(source, 'x.gjs')
+    expect(result.code.match(/import \{ concat \}/g)).toHaveLength(1)
+    expect(result.literals).toEqual([
+      { kind: 'template', line: 1, column: 30 },
+      { kind: 'template', line: 2, column: 30 },
+    ])
+  })
+
+  it('adds no import to a .hbs module: concat is a global helper in loose mode', () => {
+    expect(transformModule('{{`Hi ${@name}`}}', 'x.hbs').code).toBe('{{concat "Hi " @name}}')
+  })
+
+  it('stops when a local name hides the concat helper', () => {
+    const source = [
+      "import { concat } from 'lodash';",
+      'export default <template>{{`${@a}`}}</template>;',
+    ].join('\n')
+    const error = errorOf(() => transformModule(source, 'x.gjs'))
+    expect(error.reason).toContain('The local name "concat" hides the concat helper')
+    expect(error).toMatchObject({ line: 1, column: 10 })
+  })
+
+  it('stops when a declaration hides the concat helper', () => {
+    const source = [
+      'function concat(...parts) { return parts.join(""); }',
+      'export default <template>{{`${@a}`}}</template>;',
+    ].join('\n')
+    const error = errorOf(() => transformModule(source, 'x.gjs'))
+    expect(error.reason).toContain('The local name "concat" hides the concat helper')
+    expect(error).toMatchObject({ line: 1, column: 10 })
+  })
+
+  it('accepts a local concat when no template string needs the helper', () => {
+    const source = [
+      "import { concat } from 'lodash';",
+      'export default <template>{{foo `a`}}</template>;',
+    ].join('\n')
+    expect(transformModule(source, 'x.gjs').code).toContain('{{foo "a"}}')
+  })
+
+  it('gives a source map for a template string', () => {
+    const source = 'export default <template>{{foo `a${b}c` d}}</template>;\n'
+    const result = transformModule(source, 'map.gjs')
+    const map = result.map
+    if (!map) throw new Error('expected a source map')
+    const consumer = new SourceMap({ ...map, sourceRoot: '' })
+    const generated = result.code.split('\n')[0]!
+    const origin = (column: number) => {
+      const entry = consumer.findEntry(0, column)
+      return 'originalLine' in entry ? [entry.originalLine, entry.originalColumn] : undefined
+    }
+    // Line 0 of the result has the import first.
+    expect(origin(generated.indexOf(' d}}') + 1)).toEqual([0, source.indexOf(' d}}') + 1])
+    expect(origin(generated.indexOf('(concat'))).toEqual([0, source.indexOf('`')])
+  })
+})
