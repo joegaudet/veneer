@@ -1,0 +1,92 @@
+/* The styles of the demo pages in the frame. The colours are the tokens of the Veneer site. */
+:root {
+  color-scheme: light dark;
+  --background: #fffbeb;
+  --foreground: #1c1917;
+  --muted: #57534e;
+  --line: #e7e5e4;
+  --accent: #854d0e;
+  --code: #14110b;
+  --code-text: #f5f0e1;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0c0a09;
+    --foreground: #f5f5f4;
+    --muted: #a8a29e;
+    --line: #292524;
+    --accent: #fde047;
+    --code: #0b0a07;
+  }
+}
+body {
+  margin: 0;
+  padding: 1rem;
+  background: var(--background);
+  color: var(--foreground);
+  font:
+    16px/1.5 Inter,
+    system-ui,
+    sans-serif;
+}
+.demo-nav {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+}
+.demo-nav a {
+  color: var(--accent);
+}
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.4rem;
+}
+h2 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+}
+.label {
+  margin: 0 0 0.25rem;
+  color: var(--muted);
+  font:
+    600 0.8rem ui-monospace,
+    monospace;
+}
+pre {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: var(--code);
+  color: var(--code-text);
+  font:
+    0.78rem/1.5 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+button.like {
+  padding: 0.2rem 0.8rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+[data-veneer-island] {
+  outline: 2px dashed var(--accent);
+  outline-offset: 3px;
+  border-radius: 999px;
+}
+.kept {
+  display: inline-block;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--background);
+  font-weight: 600;
+  font-size: 0.85rem;
+}

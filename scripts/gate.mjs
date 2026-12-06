@@ -18,6 +18,9 @@ export const STEPS = [
   ['unit', 'pnpm test'],
   // Rehydration in Chromium (Playwright). It needs the build. CI installs Chromium first.
   ['browser', 'pnpm test:browser'],
+  // The live demos of the site: the build for Vercel, then each demo and its explainer page in
+  // Chromium. It needs the build of the packages.
+  ['demos', 'pnpm test:demos'],
   // Hono and the Next.js route handlers on Node, Bun, Deno, workerd and the Vercel Edge VM, with
   // the real sidecar. The runtimes are pinned dev dependencies. It needs the build.
   ['edge', 'pnpm test:edge'],

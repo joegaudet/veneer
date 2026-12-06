@@ -26,3 +26,6 @@ ember-source/dist/
 
 # The Composer packages of the Laravel adapter (composer install).
 php/**/vendor/
+
+# The build of the demos for Vercel (pnpm --filter veneer-demos build).
+demos/.vercel/

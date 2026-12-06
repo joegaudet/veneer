@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo: server rendering, islands and rehydration · Veneer</title>
+    <meta
+      name="description"
+      content="A live demo of Veneer: a Hono host asks a render sidecar for the HTML of an Ember page, then one island boots, then Ember keeps the server DOM."
+    />
+    <link rel="canonical" href="https://joegaudet.com/veneer/demos/ssr-islands/" />
+    <meta name="theme-color" content="#0b0b14" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+    />
+    <link rel="stylesheet" href="../../site.css" />
+    <script type="module" src="../explainer.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <nav class="site-nav" aria-label="Site">
+      <div class="container">
+        <a href="../../index.html" class="brand-link"
+          ><img src="../../logo.svg" alt="" width="28" height="28" />Veneer</a
+        >
+        <ul>
+          <li><a href="../index.html">Demos</a></li>
+          <li><a href="../../docs/index.html">Plan</a></li>
+          <li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <main id="main" class="section">
+      <div class="container demo">
+        <p class="eyebrow">Demo 1 of 1</p>
+        <h1>Server rendering, islands and rehydration</h1>
+        <p class="lead">
+          A Hono app on Vercel asks the render sidecar for the HTML of a post page. The page shows
+          before the Ember app loads. Then the Like island boots, and then Ember keeps the server
+          DOM. Click each step: the demo on the right moves to that step.
+        </p>
+
+        <div class="demo-grid">
+          <ol class="demo-steps" aria-label="Steps">
+            <li>
+              <button type="button" data-step="1">
+                <b>1. The host sends a request</b><small>Hono to the sidecar</small>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-step="2">
+                <b>2. The server HTML shows</b><small>No Ember in the browser</small>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-step="3">
+                <b>3. The island boots</b><small>bootIslands()</small>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-step="4">
+                <b>4. Rehydration keeps the DOM</b><small>Nodes kept, not made again</small>
+              </button>
+            </li>
+          </ol>
+
+          <div class="demo-stage">
+            <div class="demo-window">
+              <p class="demo-status" role="status">Starting the demo server…</p>
+              <iframe
+                class="demo-frame"
+                title="The live demo"
+                data-demo="ssr-islands"
+                data-steps="4"
+                data-path="/ssr/"
+                data-demo-origin="https://veneer-demos.vercel.app"
+              ></iframe>
+            </div>
+
+            <div class="demo-explain" data-step="1">
+              <h2>The host sends a request</h2>
+              <p>
+                The Hono route has the post. It sends a <code>RenderRequest</code> to the render
+                sidecar and gets a <code>RenderResult</code>. The Ember app does not fetch the post
+                again. The request is JSON, so a Rails, Django or Laravel host sends the same bytes.
+                The frame shows the real request and the real answer.
+              </p>
+              <pre
+                data-lang="ts"
+              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createVeneer } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/hono'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createSidecarClient } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr/fetch'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> sidecar</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> createSidecarClient</span><span style="color:#F0F3F6">({ url: </span><span style="color:#91CBFF">SIDECAR_URL</span><span style="color:#F0F3F6"> })</span></span>
+<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> veneer</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> createVeneer</span><span style="color:#F0F3F6">({ render: sidecar.render })</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">app.</span><span style="color:#DBB7FF">get</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'/posts/:id'</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">c</span><span style="color:#FF9492"> =></span><span style="color:#F0F3F6"> veneer.</span><span style="color:#DBB7FF">render</span><span style="color:#F0F3F6">(c, { post: </span><span style="color:#FF9492">await</span><span style="color:#DBB7FF"> loadPost</span><span style="color:#F0F3F6">(c) }))</span></span></code></pre>
+            </div>
+
+            <div class="demo-explain" data-step="2" hidden>
+              <h2>The server HTML shows</h2>
+              <p>
+                The browser shows the article from the <code>RenderResult</code>, before any Ember
+                code loads. The Like button is HTML only: a click does nothing yet. A search engine
+                and a slow phone get the full page.
+              </p>
+              <pre
+                data-lang="json"
+              ><code><span class="line"><span style="color:#F0F3F6">{</span></span>
+<span class="line"><span style="color:#72F088">  "status"</span><span style="color:#F0F3F6">: </span><span style="color:#91CBFF">200</span><span style="color:#F0F3F6">,</span></span>
+<span class="line"><span style="color:#72F088">  "head"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"&#x3C;title>Ship the spike&#x3C;/title>"</span><span style="color:#F0F3F6">,</span></span>
+<span class="line"><span style="color:#72F088">  "body"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"&#x3C;main>&#x3C;article>&#x3C;h1>Ship the spike&#x3C;/h1>…&#x3C;/main>"</span><span style="color:#F0F3F6">,</span></span>
+<span class="line"><span style="color:#72F088">  "state"</span><span style="color:#F0F3F6">: { </span><span style="color:#72F088">"url"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"/ssr/2"</span><span style="color:#F0F3F6">, </span><span style="color:#72F088">"props"</span><span style="color:#F0F3F6">: { </span><span style="color:#72F088">"post"</span><span style="color:#F0F3F6">: { </span><span style="color:#72F088">"id"</span><span style="color:#F0F3F6">: </span><span style="color:#91CBFF">42</span><span style="color:#F0F3F6"> } } }</span></span>
+<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+            </div>
+
+            <div class="demo-explain" data-step="3" hidden>
+              <h2>The island boots</h2>
+              <p>
+                This page is a page of the host, with one Ember component in it: an island. Only the
+                island loads Ember. The rest of the page stays static HTML. Click Like in the demo:
+                the island is live.
+              </p>
+              <pre
+                data-lang="ts"
+              ><code><span class="line"><span style="color:#BDC4CC">// The host page: the island markup comes from the sidecar.</span></span>
+<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> likes</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> veneer.</span><span style="color:#DBB7FF">island</span><span style="color:#F0F3F6">(c, </span><span style="color:#ADDCFF">'PostLikes'</span><span style="color:#F0F3F6">, { likes: </span><span style="color:#91CBFF">0</span><span style="color:#F0F3F6"> })</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC">// The browser: make each island live.</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { bootIslands } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
+<span class="line"><span style="color:#DBB7FF">bootIslands</span><span style="color:#F0F3F6">({ islands: { PostLikes } })</span></span></code></pre>
+            </div>
+
+            <div class="demo-explain" data-step="4" hidden>
+              <h2>Rehydration keeps the DOM</h2>
+              <p>
+                The sidecar renders with the serialization markers of Glimmer. In the browser,
+                <code>visitWithRehydration</code> boots the full app on the server DOM, so the page
+                does not flash. The demo counts the server nodes that Ember kept. This needs
+                ember-source 7.4.x.
+              </p>
+              <pre
+                data-lang="ts"
+              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { readState, visitWithRehydration } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">await</span><span style="color:#DBB7FF"> visitWithRehydration</span><span style="color:#F0F3F6">(</span><span style="color:#DBB7FF">createApp</span><span style="color:#F0F3F6">(), </span><span style="color:#DBB7FF">readState</span><span style="color:#F0F3F6">(document).url)</span></span></code></pre>
+            </div>
+          </div>
+        </div>
+
+        <p class="demo-source">
+          The code of this demo:
+          <a href="https://github.com/joegaudet/veneer/tree/main/demos/ssr-islands"
+            >demos/ssr-islands</a
+          >
+          and the host,
+          <a href="https://github.com/joegaudet/veneer/tree/main/demos/host">demos/host</a>.
+        </p>
+      </div>
+    </main>
+  </body>
+</html>

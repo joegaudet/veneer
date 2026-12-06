@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // `pnpm site:highlight`: highlights the code blocks of the landing page (docs/site/index.html)
+// and of each demo page (docs/site/demos/<name>/index.html)
 // with Shiki, in the page itself, so that the page loads no highlighter from off the page.
 // Each block names its language: `<pre data-lang="ts"><code>…</code></pre>`. The script reads
 // the text of each block again, so you can run it after you change a block. The same script
@@ -7,17 +8,21 @@
 //
 //   pnpm site:highlight
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { codeToHtml } from 'shiki'
 
-const page = join(
-  resolve(dirname(fileURLToPath(import.meta.url)), '..'),
-  'docs',
-  'site',
-  'index.html',
-)
+const site = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'docs', 'site')
+const demos = join(site, 'demos')
+
+/** The page of each demo: docs/site/demos/<name>/index.html. */
+export const demoPages = readdirSync(demos, { withFileTypes: true })
+  .filter(entry => entry.isDirectory() && existsSync(join(demos, entry.name, 'index.html')))
+  .map(entry => join(demos, entry.name, 'index.html'))
+
+/** The landing page and each demo page. */
+const pages = [join(site, 'index.html'), ...demoPages]
 
 // The code blocks are dark in the two schemes, so one theme. Its tokens meet WCAG AA contrast on
 // a dark background.
@@ -47,6 +52,8 @@ export async function highlightPage(html) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  writeFileSync(page, await highlightPage(readFileSync(page, 'utf8')))
-  console.log('docs/site/index.html')
+  for (const page of pages) {
+    writeFileSync(page, await highlightPage(readFileSync(page, 'utf8')))
+    console.log(page.slice(site.length - 'docs/site'.length))
+  }
 }

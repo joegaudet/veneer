@@ -1,5 +1,7 @@
 packages:
   - 'packages/*'
+  # The live demos of the site. Private: the release kit does not publish them.
+  - demos
 
 allowBuilds:
   bun: true

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demos · Veneer</title>
+    <meta
+      name="description"
+      content="Live demos of Veneer, each with an explanation of each step."
+    />
+    <link rel="canonical" href="https://joegaudet.com/veneer/demos/" />
+    <meta name="theme-color" content="#0b0b14" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+    />
+    <link rel="stylesheet" href="../site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <nav class="site-nav" aria-label="Site">
+      <div class="container">
+        <a href="../index.html" class="brand-link"
+          ><img src="../logo.svg" alt="" width="28" height="28" />Veneer</a
+        >
+        <ul>
+          <li><a href="index.html">Demos</a></li>
+          <li><a href="../docs/index.html">Plan</a></li>
+          <li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <main id="main" class="section">
+      <div class="container demo">
+        <p class="eyebrow">Demos</p>
+        <h1>See Veneer work</h1>
+        <p class="lead">
+          Each demo is a small Ember app that runs for real, on a Hono host and a render sidecar on
+          Vercel. Click each step of a demo, and the page tells you what Veneer does at that step.
+        </p>
+        <ul class="grid demo-list">
+          <li class="card">
+            <h2><a href="ssr-islands/index.html">Server rendering, islands and rehydration</a></h2>
+            <p>
+              The host sends a request to the sidecar and gets the HTML. Then one island boots, and
+              then Ember keeps the server DOM.
+            </p>
+          </li>
+        </ul>
+      </div>
+    </main>
+  </body>
+</html>

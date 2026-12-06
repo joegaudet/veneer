@@ -49,6 +49,7 @@
         <ul>
           <li class="wide-only"><a href="#adds">What it adds</a></li>
           <li class="wide-only"><a href="#layers">Layers</a></li>
+          <li><a href="demos/index.html">Demos</a></li>
           <li><a href="docs/index.html">Plan</a></li>
           <li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
         </ul>
@@ -151,8 +152,8 @@
           </div>
           <figcaption>
             A drawing of the render contract in <code>@veneer-ts/ssr</code>: a host sends a
-            <code>RenderRequest</code> and gets a <code>RenderResult</code>. There is no live demo
-            yet. <a href="docs/index.html">Read the plan</a>.
+            <code>RenderRequest</code> and gets a <code>RenderResult</code>.
+            <a href="demos/ssr-islands/index.html">See it in the live demo</a>.
           </figcaption>
         </figure>
       </div>
@@ -183,6 +184,7 @@
                 data-lang="ts"
               ><code><span class="line"><span style="color:#DBB7FF">render</span><span style="color:#F0F3F6">({ url, headers, props })</span></span>
 <span class="line"><span style="color:#BDC4CC">// => { status, head, body, state }</span></span></code></pre>
+              <a class="demo-link" href="demos/ssr-islands/index.html">See the live demo</a>
             </li>
             <li class="card">
               <h3>Islands, Head and rehydration <span class="tag">Built</span></h3>
@@ -199,6 +201,7 @@
 <span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#72F088">h2</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@post.title</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">h2</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+              <a class="demo-link" href="demos/ssr-islands/index.html">See the live demo</a>
               <pre
                 data-lang="erb"
               ><code><span class="line"><span style="color:#BDC4CC">&#x3C;%# app/views/posts/show.html.erb %></span></span>

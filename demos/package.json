@@ -1,0 +1,19 @@
+{
+  "name": "veneer-demos",
+  "private": true,
+  "type": "module",
+  "description": "The live demos of the Veneer site. They deploy to Vercel; nothing here goes to npm.",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node serve.mjs"
+  },
+  "dependencies": {
+    "@glimmer/component": "2.2.1",
+    "@hono/node-server": "^2.1.11",
+    "@veneer-ts/ember": "workspace:*",
+    "@veneer-ts/hono": "workspace:*",
+    "@veneer-ts/ssr": "workspace:*",
+    "ember-source": "7.4.2",
+    "hono": "^4.13.23"
+  }
+}

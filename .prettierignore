@@ -28,3 +28,6 @@ php/**/vendor/
 packages/codemod/tests/fixtures/
 # A Django template is written byte for byte: the same bytes as pageHtml of @veneer-ts/ssr.
 python/veneer-django/src/veneer_django/templates/
+
+# The build of the demos for Vercel.
+demos/.vercel/
