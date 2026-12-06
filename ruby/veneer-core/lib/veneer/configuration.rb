@@ -11,6 +11,12 @@ module Veneer
     # The URL of the render sidecar. The default is ENV["VENEER_URL"], or http://127.0.0.1:4300.
     attr_accessor :sidecar_url
 
+    # The token of the sidecar: the same value as VENEER_SIDECAR_TOKEN or --token-file of
+    # veneer-sidecar. Each request to the sidecar then has the header "Authorization: Bearer
+    # TOKEN". The default is ENV["VENEER_TOKEN"]. nil (or an empty ENV["VENEER_TOKEN"]) gives
+    # no token. #inspect does not show it.
+    attr_accessor :token
+
     # The time limit, in seconds, for each step of a request to the sidecar: to connect, to
     # send and to read. The default is 2.
     attr_accessor :timeout
@@ -47,6 +53,8 @@ module Veneer
     def initialize
       url = ENV.fetch("VENEER_URL", "")
       @sidecar_url = url.empty? ? DEFAULT_SIDECAR_URL : url
+      token = ENV.fetch("VENEER_TOKEN", "")
+      @token = token.empty? ? nil : token
       @timeout = 2
       @forward_headers = ["accept-language"]
       @fallback = true
@@ -58,9 +66,25 @@ module Veneer
     def forward_headers=(names)
       @forward_headers = Array(names).map { |name| name.to_s.downcase }
     end
+
+    # The settings, with "[FILTERED]" in place of the token: a log or an error page can show
+    # the result of #inspect.
+    def inspect
+      Veneer.inspect_without_token(self)
+    end
   end
 
   class << self
+    # The text of #inspect for an object with the instance variable @token, with "[FILTERED]"
+    # in place of the token.
+    def inspect_without_token(object)
+      variables = object.instance_variables.map do |name|
+        value = object.instance_variable_get(name)
+        "#{name}=#{name == :@token && value ? "[FILTERED]" : value.inspect}"
+      end
+      "#<#{object.class.name} #{variables.join(", ")}>"
+    end
+
     # The configuration of the process.
     def config
       @config ||= Configuration.new

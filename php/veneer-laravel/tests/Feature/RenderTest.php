@@ -214,6 +214,25 @@ it('raises a render error on 400, with no fallback', function () {
     Log::shouldNotHaveReceived('warning');
 });
 
+it('raises a render error on 401, with no fallback', function () {
+    config(['veneer.token' => 'feature-test-token-0123456789abcdef0123']);
+    sidecar(['/render' => Http::response(['error' => 'unauthorized'], 401)]);
+
+    expect(fn () => $this->withoutExceptionHandling()->get('/posts/1'))
+        ->toThrow(RenderError::class, 'the sidecar answered 401: the token of the client is incorrect.');
+    Log::shouldNotHaveReceived('warning');
+});
+
+it('does not write the token in the warning of the fallback', function () {
+    config(['veneer.token' => 'feature-test-token-0123456789abcdef0123']);
+    sidecar(['/render' => failedConnection()]);
+
+    $this->get('/posts/1')->assertOk();
+
+    expectPageFallbackWarning();
+    Log::shouldHaveReceived('warning')->with(Mockery::on(fn (string $message) => ! str_contains($message, 'feature-test-token')));
+});
+
 it('gives the variables to a view of the app, with the data of the route', function () {
     sidecar(['/render' => Http::response(page())]);
 

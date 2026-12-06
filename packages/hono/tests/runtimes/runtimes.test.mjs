@@ -26,7 +26,7 @@ runtimeSuite('Hono', {
   },
   Deno: {
     label: `deno ${pinned('deno')}`,
-    // The least permissions: the network of the sidecar, and the two variables.
+    // The least permissions: the network of the sidecars, and the four variables.
     start: env =>
       startProcess(
         denoBinary(),
@@ -34,7 +34,7 @@ runtimeSuite('Hono', {
           'run',
           '--no-lock',
           '--allow-net=127.0.0.1',
-          '--allow-env=VENEER_URL,VENEER_DOWN_URL',
+          '--allow-env=VENEER_URL,VENEER_DOWN_URL,VENEER_TOKEN_URL,VENEER_TOKEN',
           here('serve-deno.mjs'),
         ],
         env,

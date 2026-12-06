@@ -12,6 +12,8 @@
 // - GET /globals: the type of the Node globals `Buffer`, `require` and `setImmediate`, as JSON.
 // - GET /islands/NAME: `<section>ISLAND</section>`, with the props ISLAND_PROPS.
 // - GET /down/...: the same routes, with a sidecar client to a closed port.
+// - GET /token/...: the same routes, with a sidecar that needs a token, and the token of the
+//   env var VENEER_TOKEN. /token-none/... has no token, and /token-wrong/... has WRONG_TOKEN.
 // - GET each other path: the page, with the props PAGE_PROPS.
 // - An error: status 500 and the text `caught NAME: MESSAGE`.
 //
@@ -30,7 +32,17 @@ import { fileURLToPath, URL } from 'node:url'
 import { EdgeRuntime, runServer } from 'edge-runtime'
 import { build } from 'esbuild'
 import { Miniflare } from 'miniflare'
-import { ACCEPT_LANGUAGE, ISLAND_PROPS, OPTIONS, PAGE_PROPS, REQUEST_HEADERS } from './fixtures.mjs'
+import {
+  ACCEPT_LANGUAGE,
+  ISLAND_PROPS,
+  OPTIONS,
+  PAGE_PROPS,
+  REQUEST_HEADERS,
+  WRONG_TOKEN,
+} from './fixtures.mjs'
+
+/** The token of the sidecar of the token tests. */
+const TOKEN = 'runtime-test-token-0123456789abcdef'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const ssr = join(root, 'packages/ssr')
@@ -238,14 +250,15 @@ export async function startEdgeRuntime(entry, env, define = {}) {
  * The answers of a Node host with the same sidecar: the runtimes must give the same bytes. The
  * fallback comes from `fallbackPageHtml()` and `islandMarkup()`, the shapes of the contract.
  */
-async function expectations(sidecarUrl) {
+async function expectations(sidecarUrl, tokenUrl) {
   const { createSidecarClient, createVeneerHost, fallbackPageHtml, islandMarkup } =
     await import('../../dist/index.js')
-  const host = url => {
-    const { render, renderIsland } = createSidecarClient({ url })
+  const host = (url, token) => {
+    const { render, renderIsland } = createSidecarClient({ url, token })
     return createVeneerHost({ render, renderIsland, ...OPTIONS, logger: { warn() {} } })
   }
   const live = host(sidecarUrl)
+  const withToken = host(tokenUrl, TOKEN)
   const headers = { 'accept-language': ACCEPT_LANGUAGE }
   const caught = error => `caught ${error.name}: ${error.message}`
   return {
@@ -258,13 +271,16 @@ async function expectations(sidecarUrl) {
       .then(() => 'no error', caught),
     fallback: fallbackPageHtml({ url: '/down/posts/1', props: PAGE_PROPS }, OPTIONS),
     fallbackIsland: islandMarkup({ name: 'PostCard', props: ISLAND_PROPS, body: '' }),
+    // The app of the sidecar has no route for /token/posts/1: the page has the status 404.
+    tokenPage: await withToken.page({ url: '/token/posts/1', headers, props: PAGE_PROPS }),
+    tokenIsland: await withToken.island({ name: 'PostCard', props: ISLAND_PROPS, headers }),
   }
 }
 
 /**
  * The tests of one framework on each runtime of `runtimes`. Each runtime has the `label` that
  * `GET /runtime` must give, and a `start(env)` that starts the app with the environment
- * `{ VENEER_URL, VENEER_DOWN_URL }` and gives `{ url, stop }`. With `noNodeGlobals`, the tests
+ * `{ VENEER_URL, VENEER_DOWN_URL, VENEER_TOKEN_URL, VENEER_TOKEN }` and gives `{ url, stop }`. With `noNodeGlobals`, the tests
  * also check that the runtime has no Node global.
  */
 export function runtimeSuite(framework, runtimes) {
@@ -283,7 +299,12 @@ export function runtimeSuite(framework, runtimes) {
         ])
         state.recorder = await startRecorder(state.sidecar.url)
         state.downUrl = await closedUrl()
-        state.expected = await expectations(state.sidecar.url)
+        state.tokenSidecar = await startProcess(
+          process.execPath,
+          [join(ssr, 'dist/cli.js'), join(ssr, 'tests/host/sidecar.mjs'), '--port', '0'],
+          { VENEER_SIDECAR_TOKEN: TOKEN },
+        )
+        state.expected = await expectations(state.sidecar.url, state.tokenSidecar.url)
       },
       { timeout: 120_000 },
     )
@@ -291,6 +312,7 @@ export function runtimeSuite(framework, runtimes) {
     after(async () => {
       await state.recorder?.stop()
       await state.sidecar?.stop()
+      await state.tokenSidecar?.stop()
     })
 
     it('gets the answers of a Node host from the veneer-sidecar CLI', () => {
@@ -306,6 +328,8 @@ export function runtimeSuite(framework, runtimes) {
       assert.match(island, /<h2>Card &amp; co<\/h2>/)
       assert.equal(unknownIsland, 'caught RenderRefusedError: no island Nope')
       assert.match(fallback, /<body><script type="application\/json" id="veneer-state">/)
+      assert.equal(state.expected.tokenPage.status, 404)
+      assert.equal(state.expected.tokenIsland, island)
     })
 
     for (const [name, runtime] of Object.entries(runtimes)) {
@@ -325,6 +349,8 @@ export function runtimeSuite(framework, runtimes) {
             app = await runtime.start({
               VENEER_URL: state.recorder.url,
               VENEER_DOWN_URL: state.downUrl,
+              VENEER_TOKEN_URL: state.tokenSidecar.url,
+              VENEER_TOKEN: TOKEN,
             })
           },
           { timeout: 120_000 },
@@ -403,6 +429,33 @@ export function runtimeSuite(framework, runtimes) {
           const response = await request('/islands/Nope')
           assert.equal(response.status, 500)
           assert.equal(response.body, state.expected.unknownIsland)
+        })
+
+        it('renders a page and an island with the token of a sidecar that needs it', async () => {
+          const page = await request('/token/posts/1')
+          assert.equal(page.status, 404)
+          assert.equal(page.body, state.expected.tokenPage.html)
+          const island = await request('/token/islands/PostCard')
+          assert.equal(island.status, 200)
+          assert.equal(island.body, `<section>${state.expected.tokenIsland}</section>`)
+        })
+
+        it('gives the 401 of no token and of a bad token to the error path', async () => {
+          for (const [prefix, cause] of [
+            ['/token-none', 'the client has no token'],
+            ['/token-wrong', 'the token of the client is incorrect'],
+          ]) {
+            for (const path of ['/posts/1', '/islands/PostCard']) {
+              const response = await request(`${prefix}${path}`)
+              assert.equal(response.status, 500, `${prefix}${path}`)
+              assert.equal(
+                response.body,
+                `caught RenderRefusedError: the sidecar answered 401: ${cause}. ` +
+                  'Give the client the token of the sidecar.',
+              )
+              assert.ok(!response.body.includes(TOKEN) && !response.body.includes(WRONG_TOKEN))
+            }
+          }
         })
 
         it('falls back when the sidecar does not run, and logs a warning', async () => {

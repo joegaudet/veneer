@@ -3,6 +3,7 @@
 // The gate test uses it, so it tests the files that Vercel deploys.
 //
 //   node demos/serve.mjs     http://127.0.0.1:4300, framed by `pnpm site:serve` (port 4173)
+import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, extname, join, normalize, resolve } from 'node:path'
@@ -33,6 +34,8 @@ export async function serveDemos({ parentOrigin, port = 0 }) {
   // The host function reads these on its first request.
   process.env['DEMO_PARENT_ORIGIN'] = parentOrigin
   process.env['VENEER_SIDECAR_URL'] = `${origin}/api`
+  // A new token for each run, as the secret of the Vercel project.
+  process.env['VENEER_SIDECAR_TOKEN'] ??= randomBytes(32).toString('hex')
   return { origin, close: () => new Promise(done => server.close(done)) }
 }
 

@@ -19,6 +19,18 @@ test('the demo sends its own frame-ancestors, so only the site can frame it', as
   )
 })
 
+test('the public sidecar renders only with the token of the host', async () => {
+  const body = JSON.stringify({ url: '/ssr/2', props: {} })
+  const post = headers =>
+    fetch(`${demo.demos.origin}/api/render`, { method: 'POST', body, headers })
+  const none = await post({ 'content-type': 'application/json' })
+  assert.equal(none.status, 401)
+  assert.equal(none.headers.get('www-authenticate'), 'Bearer')
+  const wrong = await post({ authorization: `Bearer ${'x'.repeat(64)}` })
+  assert.equal(wrong.status, 401)
+  assert.equal((await fetch(`${demo.demos.origin}/api/health`)).status, 200)
+})
+
 test('each step of the explainer moves the demo, and each step shows the real work', async () => {
   const { page, errors } = await open()
   const frame = frameOf(page)

@@ -126,3 +126,30 @@ it('gives the page for the browser when the render of the app fails (500)', func
     Log::shouldHaveReceived('warning')->once()
         ->withArgs(fn (string $message) => str_starts_with($message, 'veneer: the sidecar is not available (the sidecar answered 500'));
 });
+
+it('renders with the token of the config through a sidecar that needs it', function () {
+    $url = NodeSidecar::withToken()->url;
+    config(['veneer.sidecar_url' => $url, 'veneer.token' => NodeSidecar::TOKEN]);
+    $client = new Client($url, 10, NodeSidecar::TOKEN);
+
+    expect($client->render('/posts/3', [], E2E_PROPS)->body)->toBe(E2E_BODY)
+        ->and($client->island('PostCard', E2E_PROPS))->toBe(E2E_ISLAND);
+    $this->get('/islands/show')->assertOk()->assertContent('<main>'.E2E_ISLAND."</main>\n");
+    expect($this->get('/posts/3')->assertOk()->getContent())->toContain('<body>'.E2E_BODY);
+});
+
+it('raises a render error 401 with no token or a bad token', function (?string $token, string $cause) {
+    $url = NodeSidecar::withToken()->url;
+    $client = new Client($url, 10, $token);
+    $message = "the sidecar answered 401: {$cause}. Give the client the token of the sidecar.";
+
+    foreach ([fn () => $client->render('/posts/3', [], E2E_PROPS), fn () => $client->island('PostCard', E2E_PROPS)] as $call) {
+        expect($call)->toThrow(fn (RenderError $error) => expect($error->status)->toBe(401)->and($error->getMessage())->toBe($message));
+    }
+    config(['veneer.sidecar_url' => $url, 'veneer.token' => $token]);
+    expect(fn () => $this->withoutExceptionHandling()->get('/posts/3'))->toThrow(RenderError::class, $message);
+})->with([
+    'no token' => [null, 'the client has no token'],
+    'a bad token' => ['a-wrong-laravel-token-0123456789abcdef', 'the token of the client is incorrect'],
+]);
+

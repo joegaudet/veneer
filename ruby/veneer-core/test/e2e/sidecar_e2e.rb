@@ -129,6 +129,51 @@ class SidecarE2E < Minitest::Test
     assert_equal "no island Nope", error.message
   end
 
+  NO_TOKEN = "the sidecar answered 401: the client has no token. Give the client the token of the sidecar."
+  BAD_TOKEN = "the sidecar answered 401: the token of the client is incorrect. " \
+              "Give the client the token of the sidecar."
+
+  def test_a_client_with_the_token_renders_with_a_sidecar_that_needs_it
+    client = Veneer::Client.new(sidecar_url: NodeSidecar.with_token.url, timeout: 10, token: NodeSidecar::TOKEN)
+
+    assert_equal BODY, client.render(url: "/posts/3", props: PROPS).body
+    assert_equal ISLAND, client.island(name: "PostCard", props: PROPS)
+  end
+
+  def test_a_client_with_no_token_or_a_bad_token_gets_a_render_error_401
+    [[nil, NO_TOKEN], ["a-wrong-rack-token-0123456789abcdef", BAD_TOKEN]].each do |token, message|
+      client = Veneer::Client.new(sidecar_url: NodeSidecar.with_token.url, timeout: 10, token:)
+
+      [-> { client.render(url: "/posts/3") }, -> { client.island(name: "PostCard", props: PROPS) }].each do |call|
+        error = assert_raises(Veneer::RenderError, &call)
+
+        assert_equal 401, error.status
+        assert_equal message, error.message
+      end
+    end
+  end
+
+  def test_a_rack_app_with_the_token_of_the_configuration_renders_the_page_and_the_island
+    Veneer.configure do |config|
+      config.sidecar_url = NodeSidecar.with_token.url
+      config.token = NodeSidecar::TOKEN
+    end
+
+    assert_includes get("/posts/3").body, "<body>#{BODY}"
+    assert_equal "<main>#{ISLAND}</main>", get("/host/island").body
+  end
+
+  def test_a_rack_app_with_no_token_raises_the_render_error_and_does_not_fall_back
+    Veneer.configure do |config|
+      config.sidecar_url = NodeSidecar.with_token.url
+      config.token = nil
+    end
+
+    error = assert_raises(Veneer::RenderError) { get("/posts/3") }
+
+    assert_equal NO_TOKEN, error.message
+  end
+
   private
 
   def get(path, env = {})

@@ -33,7 +33,10 @@ import { Hono } from 'hono'
 import { createSidecarClient } from '@veneer-ts/ssr/fetch'
 import { createVeneer } from '@veneer-ts/hono'
 
-const { render, renderIsland } = createSidecarClient({ url: process.env.VENEER_URL })
+const { render, renderIsland } = createSidecarClient({
+  url: process.env.VENEER_URL,
+  token: process.env.VENEER_TOKEN,
+})
 const veneer = createVeneer({ render, renderIsland, assets: { scripts: ['/assets/app.js'] } })
 
 const app = new Hono()
@@ -50,7 +53,8 @@ README of `@veneer-ts/ssr`.
 
 - A sidecar in a process of its own: `createSidecarClient()` of `@veneer-ts/ssr/fetch`. Start
   the sidecar with `npx veneer-sidecar dist/ssr/ssr.js`. The client uses `fetch` only, so it
-  runs on each runtime of the tests.
+  runs on each runtime of the tests. Give the client the token of the sidecar (`token`), when
+  the sidecar has one. See [Security](#security).
 - The Ember app in the same process: `createEmberRenderer()` and `createIslandRenderer()` of
   `@veneer-ts/ssr/ember`. The tests do this on Node only.
 
@@ -123,7 +127,8 @@ example in a route template) goes to `app.onError()`.
 A rejected promise of `render()` or `island()` goes to `app.onError()`. These errors get there:
 
 - `RenderRefusedError`: the sidecar answered 4xx, for example 404 for an island name that the
-  renderer does not have. The status of the sidecar is in `error.sidecarStatus`.
+  renderer does not have. The status of the sidecar is in `error.sidecarStatus`. A 401 tells
+  that the client has no token, or that its token is incorrect.
 - `UnsafeRedirectError`: the app sent a redirect to a location that is not a path on this site.
 - `TypeError`: the props are not a JSON object, or the name of an island is bad.
 - An error of the Ember app in the same process.
@@ -139,7 +144,7 @@ and renders the small Ember app of `packages/ssr/tests/host/app.ts`.
 | ------------------- | ---------------------- | ---------------- | -------------------------------------------------------------------- |
 | Node                | the Node of the test   | `serve-node.mjs` | `@hono/node-server`                                                  |
 | Bun                 | 1.4.4 (npm `bun`)      | `serve-bun.mjs`  | `Bun.serve`                                                          |
-| Deno                | 2.9.6 (npm `deno`)     | `serve-deno.mjs` | `Deno.serve`, with `--allow-net=127.0.0.1` and two variables only    |
+| Deno                | 2.9.6 (npm `deno`)     | `serve-deno.mjs` | `Deno.serve`, with `--allow-net=127.0.0.1` and four variables only   |
 | workerd             | Miniflare 4.20260730.0 | `worker.mjs`     | An ES module Worker, with no compatibility flag (no `nodejs_compat`) |
 | Vercel Edge runtime | `edge-runtime` 4.0.1   | `edge.mjs`       | A service worker script in the Edge VM, with `process.env` only      |
 
@@ -159,11 +164,14 @@ On each runtime, the tests prove these points:
 - A 4xx of the sidecar goes to `app.onError()`.
 - When the sidecar does not run, the page and the island fall back, and the logger gets one
   warning for each.
+- With the token of a second sidecar, the page and the island render. With no token or an
+  incorrect token, the 401 goes to `app.onError()`, and the body does not have the token.
 
 A runtime that is missing makes its tests fail: the tests do not skip it.
 
-On Cloudflare Workers, the URL of the sidecar is a binding of the Worker. Make the Veneer of the
-app at the first request, as `tests/runtimes/worker.mjs` does:
+On Cloudflare Workers, the URL and the token of the sidecar are bindings of the Worker. Put the
+token in the secret store (`wrangler secret put VENEER_TOKEN`), not in `wrangler.toml`. Make the
+Veneer of the app at the first request, as `tests/runtimes/worker.mjs` does:
 
 ```js
 import { Hono } from 'hono'
@@ -173,7 +181,7 @@ import { createVeneer } from '@veneer-ts/hono'
 let veneer
 const veneerOf = env =>
   (veneer ??= createVeneer({
-    ...createSidecarClient({ url: env.VENEER_URL }),
+    ...createSidecarClient({ url: env.VENEER_URL, token: env.VENEER_TOKEN }),
     assets: { scripts: ['/assets/app.js'] },
   }))
 
@@ -184,15 +192,15 @@ app.get('/posts/:id', async c =>
 export default app
 ```
 
-On Deno, give the permission for the host of the sidecar, for example `--allow-net=127.0.0.1`.
+On Deno, give the permission for the host of the sidecar, for example `--allow-net=127.0.0.1`,
+and for the variables of the URL and the token (`--allow-env=VENEER_URL,VENEER_TOKEN`).
 
 Not tested:
 
 - A deploy to Cloudflare, Deno Deploy or Vercel, `wrangler`, and the `handle()` of
   `hono/vercel`. The tests bundle with esbuild.
-- A sidecar on a different host. In the tests, the sidecar is on `127.0.0.1`. A Worker or an
-  Edge Function in production cannot get to `127.0.0.1` of your server. See
-  [Security](#security).
+- A sidecar on a different host, and HTTPS. In the tests, the sidecar is on `127.0.0.1`, with
+  http. See [Security](#security).
 - The time limit of the sidecar client on these runtimes. The tests check a refused connection
   only.
 - The Ember renderer in the same process on a runtime that is not Node.
@@ -207,10 +215,16 @@ Not tested:
   `UnsafeRedirectError`.
 - `assets.head` and `assets.body` go into the page as they are. They must come from a source
   that you trust.
-- The sidecar trusts the host. Let it listen on a private address only, such as `127.0.0.1`.
-  The sidecar has no authentication of its own. A Worker or an Edge Function in production gets
-  to the sidecar over the network: put the sidecar on a private network, or behind a gateway
-  that checks each request.
+- The sidecar renders for each client that has its token. Start it with a token
+  (`--token-file <path>` or `VENEER_SIDECAR_TOKEN`), and give the same token to the client
+  (`createSidecarClient({ token })`). On a host that is not a loopback address, the sidecar does
+  not start with no token, unless you give `--allow-no-token`. See "The token" in the README of
+  `@veneer-ts/ssr`.
+- A Worker or an Edge Function in production cannot get to `127.0.0.1` of your server. It gets
+  to the sidecar over the network. Put the sidecar behind HTTPS, at a public URL or at a URL of
+  a private network, and put the URL and the token in the secret store of the platform. With an
+  http URL, the token and the props go on the network as clear text. See "A Worker or an Edge
+  Function and the sidecar" in the README of `@veneer-ts/ssr`.
 
 ## Tests
 

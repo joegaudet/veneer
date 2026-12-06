@@ -2,7 +2,8 @@
 
 `render()` posts a render request as JSON to `POST /render` and returns the render result.
 `island()` posts an island request to `POST /island` and returns the markup of the island.
-`healthy()` calls `GET /health`. The URL and the timeout come from the setting `VENEER`.
+`healthy()` calls `GET /health`. The URL, the token and the timeout come from the setting
+`VENEER`.
 
 Each function uses the sync client of the core package (`veneer.Client`), with
 `DjangoJSONEncoder`. The errors and the result are the classes of the core package.
@@ -31,12 +32,17 @@ __all__ = [
 
 
 def from_settings() -> Client:
-    """The client of the sidecar of the setting `VENEER`: its `SIDECAR_URL` and its `TIMEOUT`.
-    The client encodes the props with `DjangoJSONEncoder`, so dates, decimals and UUIDs become
-    strings.
+    """The client of the sidecar of the setting `VENEER`: its `SIDECAR_URL`, its `TOKEN` and its
+    `TIMEOUT`. The client encodes the props with `DjangoJSONEncoder`, so dates, decimals and
+    UUIDs become strings.
     """
     config = veneer_settings()
-    return Client(config["SIDECAR_URL"], timeout=config["TIMEOUT"], encoder=DjangoJSONEncoder)
+    return Client(
+        config["SIDECAR_URL"],
+        timeout=config["TIMEOUT"],
+        encoder=DjangoJSONEncoder,
+        token=config["TOKEN"],
+    )
 
 
 def render(

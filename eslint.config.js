@@ -20,6 +20,8 @@ export default tseslint.config(
       'php/**/vendor/**',
       // The build of the demos for Vercel.
       'demos/.vercel/**',
+      // The tooling spike: prototypes, not product code (spikes/tooling/REPORT.md).
+      'spikes/**',
     ],
   },
   js.configs.recommended,
@@ -86,6 +88,21 @@ export default tseslint.config(
       parserOptions: { projectService: false, project: null },
       globals: globals.node,
     },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
+    // The benchmark (bench/): plain Node modules, and the classic ember-cli app of the
+    // FastBoot variant. No TypeScript project has them.
+    files: ['bench/**/*.js', 'bench/**/*.mjs'],
+    languageOptions: {
+      parserOptions: { projectService: false, project: null },
+      globals: globals.node,
+    },
+  },
+  {
+    // ember-cli loads these files with `require`: they are CommonJS.
+    files: ['bench/fastboot/ember-cli-build.js', 'bench/fastboot/config/*.js'],
+    languageOptions: { sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   prettier,

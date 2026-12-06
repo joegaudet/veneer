@@ -147,6 +147,23 @@ async def test_fallback_answers_the_document_with_an_empty_root(down, caplog):
     assert "The page renders in the browser" in record.getMessage()
 
 
+async def test_a_401_raises_the_render_error_and_does_not_fall_back(sidecar):
+    sidecar.answer_json(401, {"error": "unauthorized"})
+    config = Config(sidecar_url=sidecar.url, timeout=1, token="asgi-token-0123456789abcdef0123456")
+    with pytest.raises(RenderError, match="the token of the client is incorrect") as raised:
+        await get(page_app(config), "/")
+    assert raised.value.status == 401
+
+
+async def test_the_warning_of_the_fallback_does_not_have_the_token(refused_url, caplog):
+    token = "asgi-token-0123456789abcdef0123456"
+    with caplog.at_level(logging.WARNING, logger="veneer"):
+        await get(page_app(Config(sidecar_url=refused_url, token=token)), "/posts/1")
+        await get(island_app(Config(sidecar_url=refused_url, token=token)), "/")
+    assert len(caplog.records) == 2
+    assert token not in caplog.text
+
+
 async def test_without_fallback_unavailable_goes_up(refused_url):
     with pytest.raises(Unavailable):
         await get(page_app(Config(sidecar_url=refused_url, fallback=False)), "/")

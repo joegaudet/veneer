@@ -1,31 +1,57 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // The CLI test runs the build (`pnpm build` runs before the unit tests in `pnpm gate`).
 const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url))
 const app = fileURLToPath(new URL('./fixtures/blog-app.mjs', import.meta.url))
 
-let child: ChildProcess | undefined
+const children: ChildProcess[] = []
 afterEach(() => {
-  child?.kill('SIGTERM')
-  child = undefined
+  for (const child of children.splice(0)) child.kill('SIGTERM')
 })
 
-function startCli(args: string[]): Promise<string> {
+/**
+ * Starts the CLI with the arguments and more env vars. Gives the URL when it listens, and the
+ * output (stdout and stderr) up to now. Rejects with the output when the CLI stops.
+ */
+function start(
+  args: string[],
+  env: Record<string, string> = {},
+): Promise<{ url: string; output: () => string }> {
   if (!existsSync(cli)) throw new Error(`${cli} is missing: run pnpm build first`)
-  child = spawn(process.execPath, [cli, ...args], { stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, [cli, ...args], {
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  children.push(child)
   return new Promise((resolve, reject) => {
     let out = ''
-    child!.stdout!.on('data', (chunk: Buffer) => {
+    const output = () => out
+    child.stdout.on('data', (chunk: Buffer) => {
       out += chunk.toString()
       const match = /listening on (http:\/\/\S+)/.exec(out)
-      if (match) resolve(match[1]!)
+      if (match) resolve({ url: match[1]!, output })
     })
-    child!.stderr!.on('data', (chunk: Buffer) => (out += chunk.toString()))
-    child!.on('exit', code => reject(new Error(`exit ${code}: ${out}`)))
+    child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()))
+    child.on('exit', code => reject(new Error(`exit ${code}: ${out}`)))
   })
+}
+
+const startCli = async (args: string[], env: Record<string, string> = {}): Promise<string> =>
+  (await start(args, env)).url
+
+/** The error of a CLI that stops before it listens. */
+async function stopped(args: string[], env: Record<string, string> = {}): Promise<Error> {
+  try {
+    await start(args, env)
+  } catch (error) {
+    if (error instanceof Error) return error
+  }
+  throw new Error('the CLI did not stop')
 }
 
 describe('veneer-sidecar', () => {
@@ -112,5 +138,143 @@ describe('veneer-sidecar', () => {
     await expect(
       startCli([fileURLToPath(new URL('./fixtures/no-render.mjs', import.meta.url))]),
     ).rejects.toThrow(/has no "render" export/)
+  }, 20_000)
+})
+
+const TOKEN = 'cli-test-token-0123456789abcdef0123'
+const envApp = fileURLToPath(new URL('./fixtures/env-app.mjs', import.meta.url))
+const props = { post: { title: 'T', tags: ['a'] } }
+const renderBody = JSON.stringify({ url: '/posts/3', props })
+
+/** Posts a render request, with the token when it is given. */
+const render = (base: string, token?: string, path = '/render') =>
+  fetch(`${base}${path}`, {
+    method: 'POST',
+    headers: token === undefined ? {} : { authorization: `Bearer ${token}` },
+    body: path === '/island' ? JSON.stringify({ name: 'PostCard', props }) : renderBody,
+  })
+
+/** A file in a new folder in the temp folder, with the text. */
+function tempFile(text: string): string {
+  const path = join(mkdtempSync(join(tmpdir(), 'veneer-token-')), 'token')
+  writeFileSync(path, text)
+  return path
+}
+
+describe('veneer-sidecar with a token', () => {
+  it('needs the token of VENEER_SIDECAR_TOKEN for /render and /island, and keeps /health open', async () => {
+    const base = await startCli([app, '--port', '0'], { VENEER_SIDECAR_TOKEN: TOKEN })
+    for (const path of ['/render', '/island']) {
+      const refused = await render(base, undefined, path)
+      expect(refused.status).toBe(401)
+      expect(refused.headers.get('www-authenticate')).toBe('Bearer')
+      expect(await refused.json()).toEqual({ error: 'unauthorized' })
+      expect((await render(base, `${TOKEN}x`, path)).status).toBe(401)
+      expect((await render(base, TOKEN, path)).status).toBe(200)
+    }
+    expect(await (await fetch(`${base}/health`)).text()).toBe('ok')
+  }, 20_000)
+
+  it('reads the token from --token-file with no white space at the ends, before the env var', async () => {
+    const file = tempFile(`${TOKEN}\n`)
+    const base = await startCli([app, '--port', '0', '--token-file', file], {
+      VENEER_SIDECAR_TOKEN: 'a-different-token-0123456789abcdef',
+    })
+    expect((await render(base)).status).toBe(401)
+    expect((await render(base, 'a-different-token-0123456789abcdef')).status).toBe(401)
+    expect((await render(base, TOKEN)).status).toBe(200)
+  }, 20_000)
+
+  it('removes VENEER_SIDECAR_TOKEN from process.env before it loads the app', async () => {
+    const base = await startCli([envApp, '--port', '0'], { VENEER_SIDECAR_TOKEN: TOKEN })
+    const response = await render(base, TOKEN)
+    expect((await response.json()).body).toBe('undefined')
+  }, 20_000)
+
+  it('has no token when VENEER_SIDECAR_TOKEN is empty', async () => {
+    const base = await startCli([envApp, '--port', '0'], { VENEER_SIDECAR_TOKEN: '' })
+    expect((await render(base)).status).toBe(200)
+  }, 20_000)
+
+  it('refuses --token, because the process list shows each argument', async () => {
+    for (const args of [['--token', TOKEN], [`--token=${TOKEN}`]]) {
+      const error = await stopped([app, '--port', '0', ...args])
+      expect(error.message).toMatch(/^exit 2: /)
+      expect(error.message).toMatch(/use --token-file <path> or the env var VENEER_SIDECAR_TOKEN/)
+      expect(error.message).not.toContain(TOKEN)
+    }
+  }, 20_000)
+
+  it('stops with the usage for an unknown option', async () => {
+    const error = await stopped([app, '--port', '0', '--bogus'])
+    expect(error.message).toMatch(/^exit 2: veneer-sidecar: Unknown option '--bogus'/)
+    expect(error.message).toContain('usage: veneer-sidecar <module>')
+  }, 20_000)
+
+  it('stops with a message for a token file that it cannot read, or that is empty', async () => {
+    const missing = join(tmpdir(), 'veneer-no-such-token-file')
+    const error = await stopped([app, '--port', '0', '--token-file', missing])
+    expect(error.message).toMatch(/^exit 2: veneer-sidecar: cannot read the token file .*ENOENT/)
+    const empty = await stopped([app, '--port', '0', '--token-file', tempFile('\n')])
+    expect(empty.message).toMatch(/^exit 2: veneer-sidecar: the token file .* is empty/)
+  }, 20_000)
+
+  it('stops with a message for a bad token, and does not show the token', async () => {
+    const short = await stopped([app, '--port', '0'], { VENEER_SIDECAR_TOKEN: 'secret-token' })
+    expect(short.message).toMatch(
+      /^exit 2: veneer-sidecar: VENEER_SIDECAR_TOKEN: the token must have 32 or more characters/,
+    )
+    expect(short.message).not.toContain('secret-token')
+    const spaced = await stopped([app, '--port', '0', '--token-file', tempFile(`${TOKEN} x`)])
+    expect(spaced.message).toMatch(
+      /^exit 2: veneer-sidecar: the token file .*: the token must have visible ASCII characters only/,
+    )
+    expect(spaced.message).not.toContain(TOKEN)
+  }, 20_000)
+})
+
+describe('veneer-sidecar: the loopback rule', () => {
+  it('refuses to listen on a host that is not a loopback address with no token', async () => {
+    for (const host of ['0.0.0.0', '::', '10.1.2.3', 'sidecar.internal']) {
+      const error = await stopped([app, '--port', '0', '--host', host])
+      expect(error.message).toMatch(/^exit 2: /)
+      expect(error.message).toContain(
+        `veneer-sidecar: the host ${host} is not a loopback address, and the sidecar has no token.`,
+      )
+      expect(error.message).toContain('--token-file <path>')
+      expect(error.message).toContain('--allow-no-token')
+    }
+  }, 20_000)
+
+  it('listens on 0.0.0.0 with a token', async () => {
+    const { url, output } = await start([app, '--port', '0', '--host', '0.0.0.0'], {
+      VENEER_SIDECAR_TOKEN: TOKEN,
+    })
+    const base = url.replace('0.0.0.0', '127.0.0.1')
+    expect((await render(base)).status).toBe(401)
+    expect((await render(base, TOKEN)).status).toBe(200)
+    expect(output()).not.toContain('no token')
+  }, 20_000)
+
+  it('listens on 0.0.0.0 with no token and --allow-no-token, and writes a warning', async () => {
+    const { url, output } = await start([
+      app,
+      '--port',
+      '0',
+      '--host',
+      '0.0.0.0',
+      '--allow-no-token',
+    ])
+    expect((await render(url.replace('0.0.0.0', '127.0.0.1'))).status).toBe(200)
+    expect(output()).toContain(
+      'veneer-sidecar: the host 0.0.0.0 is not a loopback address, and the sidecar has no token.',
+    )
+  }, 20_000)
+
+  it('listens on localhost with no token, and writes no warning', async () => {
+    const { url, output } = await start([app, '--port', '0', '--host', 'localhost'])
+    expect(await (await fetch(`${url}/health`)).text()).toBe('ok')
+    expect((await render(url)).status).toBe(200)
+    expect(output()).not.toContain('no token')
   }, 20_000)
 })

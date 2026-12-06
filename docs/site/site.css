@@ -647,6 +647,18 @@ th {
   font-weight: 700;
 }
 
+/* The speed table: a path stays on one line, and a phone gets narrower cells. */
+#speed td code {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  #speed th,
+  #speed td {
+    padding: 0.6rem 0.5rem;
+  }
+}
+
 .steps {
   margin: 0;
   padding-left: 1.4rem;
@@ -845,4 +857,19 @@ body .site-nav :focus-visible {
 .demo-list h2 {
   margin: 0 0 0.5rem;
   font-size: 1.15rem;
+}
+
+/* The section about the patched ember-source. */
+/* The sub-headings of the section, not the headings in the step cards. */
+#ember-source .container > h3 {
+  margin: 2rem 0 0.75rem;
+}
+
+#ember-source .table-wrap {
+  margin-bottom: 1rem;
+}
+
+.patch-note {
+  margin-top: 1rem;
+  color: var(--muted);
 }

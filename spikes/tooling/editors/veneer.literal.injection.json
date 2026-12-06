@@ -1,0 +1,84 @@
+{
+  "$comment": "Veneer: scope JS literals, (k=v) hashes and this.#private inside any mustache. Inject into text.html.ember-handlebars, source.gts, source.gjs.",
+  "scopeName": "source.veneer.literal",
+  "injectionSelector": "L:entity.expression.ember-handlebars -string -comment",
+  "patterns": [
+    { "include": "#array" },
+    { "include": "#object" },
+    { "include": "#template-string" },
+    { "include": "#hash" },
+    { "include": "#private-name" },
+    { "include": "#comma" }
+  ],
+  "repository": {
+    "expression": {
+      "patterns": [
+        { "include": "#array" },
+        { "include": "#object" },
+        { "include": "#template-string" },
+        { "include": "#hash" },
+        { "include": "#private-name" },
+        { "include": "#comma" },
+        { "include": "text.html.ember-handlebars#glimmer-supexp-content" }
+      ]
+    },
+    "array": {
+      "name": "meta.array.literal.veneer",
+      "begin": "(?<![\\w.\\]])\\[",
+      "beginCaptures": { "0": { "name": "punctuation.definition.array.begin.veneer meta.brace.square.veneer" } },
+      "end": "\\]",
+      "endCaptures": { "0": { "name": "punctuation.definition.array.end.veneer meta.brace.square.veneer" } },
+      "patterns": [{ "include": "#expression" }]
+    },
+    "object": {
+      "name": "meta.object.literal.veneer",
+      "begin": "\\{(?!\\{)",
+      "beginCaptures": { "0": { "name": "punctuation.definition.block.veneer" } },
+      "end": "\\}",
+      "endCaptures": { "0": { "name": "punctuation.definition.block.veneer" } },
+      "patterns": [
+        {
+          "match": "([A-Za-z_$][\\w$]*|\"[^\"]*\"|'[^']*')\\s*(:)",
+          "captures": {
+            "1": { "name": "meta.object-literal.key.veneer" },
+            "2": { "name": "punctuation.separator.key-value.veneer" }
+          }
+        },
+        { "include": "#expression" }
+      ]
+    },
+    "template-string": {
+      "name": "string.template.veneer",
+      "begin": "`",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.template.begin.veneer" } },
+      "end": "`",
+      "endCaptures": { "0": { "name": "punctuation.definition.string.template.end.veneer" } },
+      "patterns": [
+        { "name": "constant.character.escape.veneer", "match": "\\\\." },
+        {
+          "name": "meta.template.expression.veneer",
+          "begin": "\\$\\{",
+          "beginCaptures": { "0": { "name": "punctuation.definition.template-expression.begin.veneer" } },
+          "end": "\\}",
+          "endCaptures": { "0": { "name": "punctuation.definition.template-expression.end.veneer" } },
+          "contentName": "meta.embedded.line.veneer",
+          "patterns": [{ "include": "#expression" }]
+        }
+      ]
+    },
+    "hash": {
+      "name": "meta.hash.literal.veneer",
+      "begin": "\\((?=\\s*[A-Za-z_][\\w-]*\\s*=(?!=))",
+      "beginCaptures": { "0": { "name": "punctuation.section.hash.begin.veneer" } },
+      "end": "\\)",
+      "endCaptures": { "0": { "name": "punctuation.section.hash.end.veneer" } },
+      "patterns": [{ "include": "#expression" }]
+    },
+    "private-name": {
+      "match": "(?<=\\.)(#)([A-Za-z_$][\\w$]*)",
+      "name": "variable.other.property.private.veneer",
+      "captures": { "1": { "name": "punctuation.definition.private.veneer" } }
+    },
+    "comma": { "name": "punctuation.separator.comma.veneer", "match": "," }
+  }
+}

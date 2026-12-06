@@ -34,6 +34,8 @@ Start the render sidecar of `@veneer-ts/ssr` next to the Python server:
 npx veneer-sidecar dist/ssr/ssr.js --port 4300 --host 127.0.0.1
 ```
 
+To give the sidecar a token, see [The token](#the-token).
+
 ## The config
 
 All the fields are optional. These are the defaults:
@@ -43,6 +45,7 @@ import veneer
 
 config = veneer.Config(
     sidecar_url="http://127.0.0.1:4300",
+    token=None,
     timeout=2,
     forward_headers=["accept-language"],
     fallback=True,
@@ -55,6 +58,8 @@ config = veneer.Config(
 
 - `sidecar_url`: the URL of the render sidecar. When you do not give it, the env var `VENEER_URL`
   sets it.
+- `token`: the token of the sidecar. When you do not give it, the env var `VENEER_TOKEN` sets it.
+  `None` or `""` gives no token. See [The token](#the-token). `repr(config)` does not show it.
 - `timeout`: the time, in seconds, to wait for the sidecar.
 - `forward_headers`: the request headers that go to the sidecar. The app can read only these
   headers. The config keeps the names in lower case.
@@ -114,7 +119,8 @@ def app(environ, start_response):
 - A request URL that is not a path on this site, such as `//host/x`, gives a 404 answer. No
   request goes to the sidecar.
 - When the sidecar refuses the request (4xx), `render()` raises `RenderError` with the message of
-  the sidecar. This is an error of the host, so there is no fallback.
+  the sidecar. This is an error of the host, so there is no fallback. A 401 also raises
+  `RenderError`: the message tells that the client has no token, or that its token is incorrect.
 - The default `config` is `veneer.Config()`.
 
 ## An ASGI app
@@ -232,7 +238,7 @@ the markup of `islandMarkup()` in `@veneer-ts/ssr`.
 import veneer
 from veneer.aio import AsyncClient
 
-client = veneer.Client("http://127.0.0.1:4300", timeout=2, encoder=None)
+client = veneer.Client("http://127.0.0.1:4300", timeout=2, encoder=None, token=None)
 result = client.render("/posts/1", {"accept-language": "fr"}, {"post": {"id": 1}})
 result.status, result.head, result.body, result.headers, result.state
 
@@ -245,9 +251,42 @@ result = await client.render("/posts/1", {}, {"post": {"id": 1}})
 
 - `Unavailable`: the connection failed, the time passed, the sidecar answered 5xx, or the answer
   is not a render result.
-- `RenderError`: the sidecar answered 4xx. The message is the message of the sidecar.
+- `RenderError`: the sidecar answered 4xx. The message is the message of the sidecar. For a 401,
+  the message tells that the client has no token, or that its token is incorrect.
 
 The errors are subclasses of `VeneerError`. `error.status` is the HTTP status, or `None`.
+
+With a `token`, each request of the two clients (also `healthy()`) has the header
+`Authorization: Bearer TOKEN`. A token that is not a `str` raises `TypeError`, and a token with a
+character that is not visible ASCII raises `ValueError`. The clients do not read `VENEER_TOKEN`:
+`config.client()` and `config.async_client()` give them the token of the config.
+
+## The token
+
+Give the same token to the sidecar and to the Python app. Use a token of 32 or more visible ASCII
+characters, with no space, for example the output of `openssl rand -hex 32`.
+
+- The sidecar reads the token from the file of `--token-file <path>`, or else from the env var
+  `VENEER_SIDECAR_TOKEN`. There is no `--token` option: the process list shows each argument.
+
+  ```bash
+  npx veneer-sidecar dist/ssr/ssr.js --host 10.0.0.5 --token-file /run/secrets/veneer-token
+  ```
+
+- `veneer.Config()` reads the env var `VENEER_TOKEN`. You can also give the token:
+  `veneer.Config(token=Path("/run/secrets/veneer-token").read_text().strip())`.
+
+With a token, the sidecar answers 401 to each request with no token or an incorrect token. Only
+`GET /health` does not need it. The 401 raises `RenderError`, with no fallback.
+
+Without a token, the sidecar renders for each computer that can connect to it. So it does not
+start with no token on a host that is not a loopback address (`127.0.0.0/8`, `::1` or
+`localhost`), for example `--host 0.0.0.0` in a container. To start it on such a host with no
+token, for example on a private network that you trust, add `--allow-no-token`.
+
+The package does not write the token to a log or into the message of an error. With an http URL,
+the token goes on the network as clear text: on a network that you do not trust, put the sidecar
+behind HTTPS.
 
 To write an adapter for a different framework, use the functions that the two helpers use:
 `veneer.render_page(client, url, props, headers=..., fallback=..., logger=...)` gives a
@@ -259,8 +298,9 @@ the response (with no `content-type` and no `content-length`).
 
 ## Security
 
-- Run the sidecar on a private address only, such as `127.0.0.1`. The sidecar trusts the host: it
-  does not authenticate a request. The clients do not use the proxy of `HTTP_PROXY`.
+- Run the sidecar on a private address, such as `127.0.0.1`, and give it a token. The sidecar
+  renders for each client that has its token. See [The token](#the-token). The clients do not use
+  the proxy of `HTTP_PROXY`.
 - The props are public. They are in the page source, in the state script or in the props script of
   an island. Send only the data that the user of the request can see.
 - Only the `forward_headers` go to the sidecar. Do not forward `cookie` or `authorization`:
@@ -285,7 +325,9 @@ one test sends HTTP requests to `wsgiref.simple_server`. The tests of the ASGI h
 `httpx.ASGITransport`. Each test of the clients runs with the sync client and with the async
 client.
 
-The e2e tests start the real sidecar with the blog app of the tests of `@veneer-ts/ssr`. They need
+The e2e tests start the real sidecar with the blog app of the tests of `@veneer-ts/ssr`. A second
+sidecar has a token: the tests render with the token, and get `RenderError` with no token and with
+an incorrect token. They need
 Node 24 on the `PATH` and `pnpm build` in the root of the monorepo. The default run does not select
 them. Run them with:
 

@@ -393,6 +393,58 @@ export function hostSuite(framework: string, mount: MountHost): void {
     })
   })
 
+  describe(`${framework}, with a sidecar that needs a token`, () => {
+    const token = 'host-suite-token-0123456789abcdef'
+    const wrong = 'a-wrong-host-token-0123456789abcdef'
+    let server: Server | undefined
+    let url: string
+    beforeAll(async () => {
+      server = createSidecar({ ...ember, token, onError: () => {} })
+      await new Promise<void>(done => server!.listen(0, '127.0.0.1', done))
+      url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    })
+    afterAll(
+      () =>
+        new Promise<void>(done => {
+          server!.closeAllConnections()
+          server!.close(() => done())
+        }),
+    )
+
+    it('renders a page and an island with the token of the client', async () => {
+      const app = await open(createSidecarClient({ url, token, timeout: 10_000 }))
+      const response = await app.get('/posts/1', english)
+      expect(response.status).toBe(200)
+      expect(response.body).toBe(
+        pageHtml({
+          head: '<title>From the host</title>',
+          body: postBody('en'),
+          state: { url: '/posts/1', props: PAGE_PROPS },
+        }),
+      )
+      expect((await app.get('/islands/PostCard', english)).body).toBe(`<section>${card}</section>`)
+    })
+
+    it('gives the 401 of no token or a bad token to the error path, with no fallback', async () => {
+      const { messages, logger } = warnings()
+      for (const [client, cause] of [
+        [createSidecarClient({ url }), 'the client has no token'],
+        [createSidecarClient({ url, token: wrong }), 'the token of the client is incorrect'],
+      ] as const) {
+        const app = await open({ ...client, logger })
+        for (const path of ['/posts/1', '/islands/PostCard']) {
+          const response = await app.get(path, english)
+          expect(response.status).toBe(500)
+          expect(response.body).toBe(
+            `caught RenderRefusedError: the sidecar answered 401: ${cause}. ` +
+              'Give the client the token of the sidecar.',
+          )
+        }
+      }
+      expect(messages).toEqual([])
+    })
+  })
+
   describe(`${framework}, with the veneer-sidecar CLI and the blog app`, () => {
     let child: ChildProcess | undefined
     let sidecar: { render: Render; renderIsland: RenderIsland }

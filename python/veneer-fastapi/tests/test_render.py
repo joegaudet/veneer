@@ -215,6 +215,31 @@ async def test_a_url_that_is_not_a_path_on_this_site_is_not_found(config, sideca
     assert sidecar.requests == []
 
 
+TOKEN = "fastapi-test-token-0123456789abcdef0123"
+
+
+def test_the_token_of_the_config_goes_to_the_sidecar(sidecar):
+    sidecar.answer_result()
+    get(make_app(Config(sidecar_url=sidecar.url, timeout=1, token=TOKEN)), "/posts/1")
+    assert sidecar.requests[0].headers["authorization"] == f"Bearer {TOKEN}"
+
+
+def test_a_401_is_a_render_error_and_not_a_fallback(sidecar):
+    sidecar.answer_json(401, {"error": "unauthorized"})
+    app = make_app(Config(sidecar_url=sidecar.url, timeout=1, token=TOKEN))
+    with pytest.raises(RenderError, match="the token of the client is incorrect") as raised:
+        get(app, "/posts/1")
+    assert raised.value.status == 401
+    assert TOKEN not in str(raised.value)
+
+
+def test_the_warning_of_the_fallback_does_not_have_the_token(refused_url, caplog):
+    with caplog.at_level(logging.WARNING, logger="veneer_fastapi"):
+        get(make_app(Config(sidecar_url=refused_url, token=TOKEN)), "/posts/1")
+    assert len(caplog.records) == 1
+    assert TOKEN not in caplog.text
+
+
 def test_a_render_error_is_not_a_fallback(config, sidecar):
     sidecar.answer_json(400, {"error": "props must be an object"})
     with pytest.raises(RenderError, match="props must be an object"):

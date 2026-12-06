@@ -271,6 +271,39 @@ class RackPageTest < Minitest::Test
     assert_equal "props must be an object", error.message
   end
 
+  TOKEN = "rack-test-token-0123456789abcdef0123"
+
+  def test_sends_the_token_of_the_configuration
+    Veneer.config.token = TOKEN
+    @sidecar.answer_json(200, PAGE)
+
+    get("/posts/1?tab=comments")
+
+    assert_equal "Bearer #{TOKEN}", @sidecar.requests.last.headers["authorization"]
+  end
+
+  def test_raises_a_render_error_on_401_and_does_not_fall_back
+    Veneer.config.token = TOKEN
+    @sidecar.answer_json(401, { "error" => "unauthorized" })
+
+    error = assert_raises(Veneer::RenderError) { get("/posts/1") }
+
+    assert_equal 401, error.status
+    assert_equal "the sidecar answered 401: the token of the client is incorrect. " \
+                 "Give the client the token of the sidecar.", error.message
+  end
+
+  def test_the_warning_of_the_fallback_does_not_have_the_token
+    Veneer.config.token = TOKEN
+    @sidecar.stop
+
+    response = get("/posts/1?tab=comments")
+
+    assert_equal FALLBACK, response.body
+    assert_match(/veneer: the sidecar is not available/, response.errors)
+    refute_includes response.errors, TOKEN
+  end
+
   def test_refuses_props_that_are_not_a_hash_and_sends_no_request
     error = assert_raises(ArgumentError) { get("/posts/1", app: ->(env) { Veneer::Rack.page(env, props: [1, 2]) }) }
 

@@ -49,6 +49,7 @@
         <ul>
           <li class="wide-only"><a href="#adds">What it adds</a></li>
           <li class="wide-only"><a href="#layers">Layers</a></li>
+          <li class="wide-only"><a href="#speed">Speed</a></li>
           <li><a href="demos/index.html">Demos</a></li>
           <li><a href="docs/index.html">Plan</a></li>
           <li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
@@ -175,10 +176,10 @@
               </h3>
               <p>
                 A host server sends a request to a render sidecar and gets the HTML of the page. The
-                host gives the data, so the Ember app does not fetch it again on the server. A small
-                routed app renders in 1.87 ms on Node 24, with no FastBoot. Adapters: Rails and each
-                Rack app, Django, FastAPI and each WSGI or ASGI app, Laravel, Express, Fastify,
-                Hono, NestJS and Next.js.
+                host gives the data, so the Ember app does not fetch it again on the server. On the
+                same app, it is 1.28× to 1.56× faster than FastBoot 6. Adapters: Rails and each Rack
+                app, Django, FastAPI and each WSGI or ASGI app, Laravel, Express, Fastify, Hono,
+                NestJS and Next.js.
               </p>
               <pre
                 data-lang="ts"
@@ -331,6 +332,7 @@
               <p>
                 Only for changes in the rendering engine. A package alias opts an app in, and the
                 app changes no other code. To go back to stock Ember, remove the alias.
+                <a href="#ember-source">How the patches apply</a>.
               </p>
             </li>
           </ol>
@@ -338,6 +340,100 @@
             data-lang="jsonc"
           ><code><span class="line"><span style="color:#BDC4CC">// package.json</span></span>
 <span class="line"><span style="color:#ADDCFF">"ember-source"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"npm:@veneer-ts/ember-source@&#x3C;version>"</span></span></code></pre>
+        </div>
+      </section>
+
+      <section class="section" id="ember-source" aria-labelledby="ember-source-title">
+        <div class="container">
+          <p class="eyebrow">The patched ember-source</p>
+          <h2 id="ember-source-title">How Veneer patches ember-source</h2>
+          <p class="lead">
+            Veneer does not fork Ember. It keeps a small set of patches, and a bot applies them to
+            each new ember-source release. Each patch names the upstream work that makes it
+            unnecessary.
+          </p>
+          <ol class="layers">
+            <li>
+              <h3>Find the new versions</h3>
+              <p>
+                Each Monday, a GitHub workflow reads the <code>latest</code>, <code>beta</code> and
+                <code>alpha</code> tags of ember-source. It finds each version that has no Veneer
+                build.
+              </p>
+            </li>
+            <li>
+              <h3>Apply the patches</h3>
+              <p>
+                The bot clones ember.js at the tag of the version and applies each patch, in order.
+                If a required patch does not apply, the build stops. A partial build never ships.
+              </p>
+            </li>
+            <li>
+              <h3>Build and check</h3>
+              <p>
+                The bot builds ember.js with the pnpm of ember.js, as the Ember release does. Then
+                it makes sure that <code>@ember/helper</code> exports <code>createContext</code>.
+              </p>
+            </li>
+            <li>
+              <h3>Rename and pack</h3>
+              <p>
+                The bot renames the package to <code>@veneer-ts/ember-source</code> and gives it the
+                Ember version with a Veneer build number, for example <code>7.4.2-veneer.1</code>.
+              </p>
+            </li>
+          </ol>
+          <h3>The patches today</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Patch</th>
+                  <th scope="col">Adds</th>
+                  <th scope="col">Upstream</th>
+                  <th scope="col">Ember</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>0001-create-context.patch</code></td>
+                  <td><code>createContext()</code> from <code>@ember/helper</code></td>
+                  <td>
+                    <a href="https://github.com/emberjs/rfcs/pull/1200">RFC 1200</a>,
+                    <a href="https://github.com/emberjs/ember.js/pull/21450">ember.js #21450</a>
+                  </td>
+                  <td>7.4.2 and later</td>
+                </tr>
+                <tr>
+                  <td><code>0002-create-context-type-tests.patch</code></td>
+                  <td>The type tests of 0001</td>
+                  <td>The same</td>
+                  <td>7.5 and later</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Opt in with an alias</h3>
+          <p>
+            Use the exact version. Semver reads <code>7.4.2-veneer.1</code> as a prerelease, so a
+            range such as <code>^7.4.0</code> does not match it. Each addon of the app then gets the
+            patched Ember under the name <code>ember-source</code>. When the upstream PR merges and
+            ships in an Ember release, Veneer removes the patch, and you can remove the alias.
+          </p>
+          <pre data-lang="json"><code><span class="line"><span style="color:#F0F3F6">{</span></span>
+<span class="line"><span style="color:#72F088">  "devDependencies"</span><span style="color:#F0F3F6">: {</span></span>
+<span class="line"><span style="color:#72F088">    "ember-source"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"npm:@veneer-ts/ember-source@7.4.2-veneer.1"</span></span>
+<span class="line"><span style="color:#F0F3F6">  }</span></span>
+<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+          <p class="patch-note">
+            Not on npm yet. The bot builds each version and keeps the package for 90 days as a build
+            artifact, but it does not publish. First, the release kit of the Workbench must learn to
+            publish a package that a build makes. Then this package ships with trusted publishing,
+            as the other Veneer packages do.
+            <a href="https://github.com/joegaudet/veneer/tree/main/ember-source"
+              >Read the patches and the build</a
+            >.
+          </p>
         </div>
       </section>
 
@@ -398,7 +494,69 @@
         </div>
       </section>
 
-      <section class="section soft" id="status" aria-labelledby="status-title">
+      <section class="section soft" id="speed" aria-labelledby="speed-title">
+        <div class="container">
+          <p class="eyebrow">Speed</p>
+          <h2 id="speed-title">Veneer and FastBoot on the same app</h2>
+          <p class="lead">
+            FastBoot 6 and Veneer render one Ember app with ember-source 7.4.2, and each gives the
+            same HTML. Each value is the mean time for each request, the median of 5 runs on Node
+            24. A factor of more than 1× is faster than FastBoot.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Page</th>
+                  <th scope="col">FastBoot</th>
+                  <th scope="col">Veneer in the process</th>
+                  <th scope="col">Veneer sidecar</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>/about</code>, static</td>
+                  <td>3.02 ms</td>
+                  <td>2.35 ms (1.28×)</td>
+                  <td>3.46 ms (0.87×)</td>
+                </tr>
+                <tr>
+                  <td><code>/posts</code>, 100 rows</td>
+                  <td>36.8 ms</td>
+                  <td>23.5 ms (1.56×)</td>
+                  <td>30.2 ms (1.22×)</td>
+                </tr>
+                <tr>
+                  <td><code>/posts/42</code>, detail</td>
+                  <td>4.88 ms</td>
+                  <td>3.48 ms (1.40×)</td>
+                  <td>4.83 ms (1.01×)</td>
+                </tr>
+                <tr>
+                  <td>Cold start</td>
+                  <td>505 to 669 ms</td>
+                  <td>182 to 245 ms</td>
+                  <td>305 to 398 ms</td>
+                </tr>
+                <tr>
+                  <td>Live heap</td>
+                  <td>27 to 29 MB</td>
+                  <td>14 to 15 MB</td>
+                  <td>24 to 25 MB, two processes</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            The values come from a shared cloud container: compare the variants with each other. The
+            sidecar adds a hop over HTTP, the cost of a Rails, Django or Laravel host. See
+            <code>bench/README.md</code> for the fairness rules, and run <code>pnpm bench</code> on
+            your own machine.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="status" aria-labelledby="status-title">
         <div class="container">
           <p class="eyebrow">Status</p>
           <h2 id="status-title">The release steps</h2>
@@ -410,8 +568,8 @@
           </p>
           <ol class="steps">
             <li>
-              The SSR spike. Done: stock Ember renders in Node with no FastBoot, at 1.87 ms for each
-              request and a 16 MB heap.
+              The SSR spike. Done: stock Ember renders in Node with no FastBoot, 1.28× to 1.56×
+              faster than FastBoot 6 on the same app.
             </li>
             <li>
               The release bot, and <code>@veneer-ts/ember-source</code> with the context patch.
@@ -422,7 +580,8 @@
               Laravel, Express, Fastify, Hono, NestJS and Next.js. Built.
             </li>
             <li>
-              Template literals. Built. Glint, Prettier and the linter get the same change next.
+              Template literals. Built. Next: the hooks for Glint, Prettier, ESLint and the editors.
+              A prototype of each hook passes its tests.
             </li>
             <li>Typed query params. Built, with a first list of quirks.</li>
             <li>Islands, Head and rehydration. Built.</li>

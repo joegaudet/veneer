@@ -1,0 +1,12 @@
+{
+  "grammars": [
+    {
+      "name": "veneer_glimmer",
+      "scope": "source.veneer_glimmer",
+      "path": ".",
+      "file-types": ["hbs"],
+      "highlights": ["../../upstream/tree-sitter-glimmer/queries/glimmer/highlights.scm", "queries/highlights.scm"]
+    }
+  ],
+  "metadata": { "version": "0.0.0", "license": "MIT", "description": "Veneer spike", "links": { "repository": "https://example.invalid" } }
+}

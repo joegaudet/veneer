@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { checkToken, tokenCheck } from './auth.js'
 import type { Render, RenderIsland } from './contract.js'
 import { parseIslandRequest, parseRenderRequest, RenderRequestError } from './parse.js'
 
@@ -14,6 +15,13 @@ export interface SidecarOptions {
   maxBodyBytes?: number
   /** Gets each error of a render. The default writes it to stderr. */
   onError?: (error: unknown) => void
+  /**
+   * The shared secret of the sidecar and its hosts: 32 or more visible ASCII characters, for
+   * example the output of `openssl rand -hex 32`. With a token, each request but `GET /health`
+   * must have the header `Authorization: Bearer TOKEN`, else the answer is 401. Without a
+   * token, each host that can connect can render.
+   */
+  token?: string
 }
 
 class BodyTooLarge extends Error {}
@@ -33,9 +41,15 @@ const readBody = (request: IncomingMessage, limit: number): Promise<string> =>
     request.on('error', reject)
   })
 
-const send = (response: ServerResponse, status: number, body: unknown): void => {
+const send = (
+  response: ServerResponse,
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {},
+): void => {
   const text = JSON.stringify(body)
   response.writeHead(status, {
+    ...headers,
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(text),
   })
@@ -52,10 +66,12 @@ export type SidecarHandler = (request: IncomingMessage, response: ServerResponse
 
 /**
  * The request handler of the render sidecar, with no server: for a host that gives the request
- * and the response, such as a Node function on Vercel. `createSidecar` uses it. The routes are
- * the same: `POST /render`, `POST /island` and `GET /health`.
+ * and the response, such as a Node function on Vercel. `createSidecar` uses it. The routes and
+ * the token check are the same. It throws a `TypeError` for a token that `checkToken` refuses.
  */
 export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
+  if (options.token !== undefined) checkToken(options.token)
+  const authorized = options.token === undefined ? () => true : tokenCheck(options.token)
   const limit = options.maxBodyBytes ?? 1_000_000
   const onError = options.onError ?? ((error: unknown) => console.error('veneer-sidecar:', error))
   const { render, renderIsland } = options
@@ -71,6 +87,10 @@ export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
       response.end('ok')
       return
     }
+    // The answer does not tell if the token is missing or bad. The renderer never gets the
+    // headers of this request: it gets the `headers` of the JSON body only.
+    if (!authorized(request.headers.authorization))
+      return send(response, 401, { error: 'unauthorized' }, { 'www-authenticate': 'Bearer' })
     const route = Object.hasOwn(routes, path) ? routes[path] : undefined
     if (!route) return send(response, 404, { error: 'not found' })
     if (request.method !== 'POST') return send(response, 405, { error: 'use POST' })
@@ -105,7 +125,10 @@ export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
  * The render sidecar: a Node HTTP server next to the Rails or Django server. The host posts a
  * `RenderRequest` as JSON to `POST /render` and gets a `RenderResult`. With `renderIsland`, the
  * host posts an `IslandRequest` to `POST /island` and gets an `IslandResult`. `GET /health`
- * answers `ok`. Listen on a private address only: the sidecar trusts the host.
+ * answers `ok`. With `token`, each other request must have the token: the sidecar checks it
+ * before the path, the method and the body. A missing or bad token gives 401, with no detail.
+ * Without `token`, listen on a loopback address only: the sidecar trusts each host that can
+ * connect. It throws a `TypeError` for a token that `checkToken` refuses.
  */
 export function createSidecar(options: SidecarOptions): Server {
   return createServer(createSidecarHandler(options))

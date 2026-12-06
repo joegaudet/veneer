@@ -1,0 +1,36 @@
+{
+  "name": "fastboot-app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The FastBoot variant of the benchmark blog: a classic ember-cli app.",
+  "license": "MIT",
+  "scripts": {
+    "build": "ember build --environment=production"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.13",
+    "@ember/optional-features": "^3.0.0",
+    "@embroider/macros": "^1.21.4",
+    "@glimmer/component": "^2.2.1",
+    "broccoli-asset-rev": "^3.0.0",
+    "broccoli-merge-trees": "^4.2.0",
+    "ember-auto-import": "^2.13.1",
+    "ember-cli": "7.4.0",
+    "ember-cli-babel": "^8.3.2",
+    "ember-cli-fastboot": "6.0.0",
+    "ember-cli-htmlbars": "^7.0.1",
+    "ember-cli-terser": "^4.0.2",
+    "ember-load-initializers": "^3.0.1",
+    "ember-resolver": "^13.2.0",
+    "ember-source": "7.4.2",
+    "ember-template-imports": "^4.4.0",
+    "loader.js": "^4.7.0",
+    "webpack": "^5.112.2"
+  },
+  "engines": {
+    "node": ">= 22.22"
+  },
+  "ember": {
+    "edition": "octane"
+  }
+}

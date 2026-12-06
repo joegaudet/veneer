@@ -23,27 +23,59 @@ use stdClass;
  *
  * The client does not use the HTTP proxy of the environment (http_proxy, HTTP_PROXY): the
  * sidecar is on a private address.
+ *
+ * With a token, each request has the header "Authorization: Bearer TOKEN". No message of an
+ * error and no log line has the token. A stack trace does not show it (#[\SensitiveParameter]),
+ * and print_r() and var_dump() do not show it (__debugInfo()).
  */
 final class Client
 {
+    /** The message of a 401 of the sidecar when the client has no token. */
+    public const NO_TOKEN = 'the sidecar answered 401: the client has no token. Give the client the token of the sidecar.';
+
+    /** The message of a 401 of the sidecar when the client has a token. */
+    public const BAD_TOKEN = 'the sidecar answered 401: the token of the client is incorrect. Give the client the token of the sidecar.';
+
     /** The URL of the sidecar, with no "/" at the end. */
     public readonly string $sidecarUrl;
 
     /** The time limit in seconds to connect, and for all of the request. */
     public readonly float $timeout;
 
+    /** The token of the sidecar, or null. */
+    private readonly ?string $token;
+
     /**
-     * @throws InvalidArgumentException when the URL is not an http or https URL
+     * - token: the token of the sidecar (VENEER_SIDECAR_TOKEN or --token-file of
+     *   veneer-sidecar). null or "" gives no token.
+     *
+     * @throws InvalidArgumentException when the URL is not an http or https URL, or when the
+     *                                  token has a character that is not visible ASCII
      */
-    public function __construct(string $sidecarUrl, int|float $timeout = 2)
+    public function __construct(string $sidecarUrl, int|float $timeout = 2, #[\SensitiveParameter] ?string $token = null)
     {
         $url = rtrim($sidecarUrl, '/');
         $scheme = parse_url($url, PHP_URL_SCHEME);
         if (! in_array($scheme, ['http', 'https'], true) || ! is_string(parse_url($url, PHP_URL_HOST))) {
             throw new InvalidArgumentException('the sidecar URL must be an http or https URL, for example http://127.0.0.1:4300. The URL is "'.$sidecarUrl.'".');
         }
+        // A token with a character that is not visible ASCII cannot go in a header as it is.
+        if ($token !== null && $token !== '' && preg_match('/\A[\x21-\x7e]+\z/', $token) !== 1) {
+            throw new InvalidArgumentException('the token must be a string of visible ASCII characters, with no space');
+        }
         $this->sidecarUrl = $url;
         $this->timeout = (float) $timeout;
+        $this->token = $token === '' ? null : $token;
+    }
+
+    /**
+     * The properties for print_r() and var_dump(), with no token.
+     *
+     * @return array{sidecarUrl: string, timeout: float, token: string|null}
+     */
+    public function __debugInfo(): array
+    {
+        return ['sidecarUrl' => $this->sidecarUrl, 'timeout' => $this->timeout, 'token' => $this->token === null ? null : '[FILTERED]'];
     }
 
     /**
@@ -128,6 +160,11 @@ final class Client
                 throw new Unavailable('the sidecar sent a body that is not JSON', $status);
             }
         }
+        // The answer of the sidecar to a missing or bad token has no detail: the client knows if
+        // it sent a token.
+        if ($status === 401) {
+            throw new RenderError($this->token === null ? self::NO_TOKEN : self::BAD_TOKEN, $status);
+        }
         $message = $this->errorMessage($response);
         if ($status >= 400 && $status < 500) {
             throw new RenderError($message ?? "the sidecar answered {$status}", $status);
@@ -152,6 +189,9 @@ final class Client
             ->connectTimeout($this->timeout)
             ->timeout($this->timeout)
             ->accept('application/json');
+        if ($this->token !== null) {
+            $request = $request->withToken($this->token);
+        }
         try {
             return $send($request);
         } catch (ConnectionException|TransferException $error) {

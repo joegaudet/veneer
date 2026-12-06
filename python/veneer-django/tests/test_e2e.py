@@ -9,10 +9,12 @@ The default run does not select them (`addopts` in pyproject.toml). Run them wit
 
 from __future__ import annotations
 
+import os
 import queue
 import re
 import subprocess
 import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -42,9 +44,15 @@ ISLAND = (
 )
 
 
-@pytest.fixture(scope="module")
-def sidecar_url():
-    """Starts the sidecar on a free port, and stops it after the tests of this module."""
+#: The token of the sidecar of `token_sidecar_url`.
+TOKEN = "e2e-python-token-0123456789abcdef0123"
+
+
+def _sidecar(token: str | None) -> Iterator[str]:
+    """Starts the sidecar on a free port, gives its URL, and stops it at the end. With a token,
+    the sidecar needs it (`VENEER_SIDECAR_TOKEN`). With no token, the sidecar gets no
+    `VENEER_SIDECAR_TOKEN`, also when the env of the tests has one.
+    """
     command = [
         "node",
         str(SSR / "dist" / "cli.js"),
@@ -52,7 +60,12 @@ def sidecar_url():
         "--port",
         "0",
     ]
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    env = {name: value for name, value in os.environ.items() if name != "VENEER_SIDECAR_TOKEN"}
+    if token is not None:
+        env["VENEER_SIDECAR_TOKEN"] = token
+    process = subprocess.Popen(
+        command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env
+    )
     lines: queue.Queue[str | None] = queue.Queue()
 
     def read() -> None:
@@ -76,6 +89,18 @@ def sidecar_url():
     finally:
         process.terminate()
         process.wait(10)
+
+
+@pytest.fixture(scope="module")
+def sidecar_url():
+    """The sidecar with no token, for the tests of this module."""
+    yield from _sidecar(None)
+
+
+@pytest.fixture(scope="module")
+def token_sidecar_url():
+    """The sidecar that needs TOKEN, for the tests of this module."""
+    yield from _sidecar(TOKEN)
 
 
 @pytest.fixture
@@ -137,3 +162,38 @@ def test_an_unknown_island_is_a_render_error(veneer, rf):
     with pytest.raises(RenderError, match="no island Nope") as raised:
         veneer_django.island(rf.get("/"), "Nope")
     assert raised.value.status == 404
+
+
+@pytest.fixture
+def veneer_with_token(settings, token_sidecar_url):
+    settings.VENEER = {"SIDECAR_URL": token_sidecar_url, "TIMEOUT": 10, "TOKEN": TOKEN}
+    return settings.VENEER
+
+
+def test_the_token_of_the_setting_renders_with_a_sidecar_that_needs_it(veneer_with_token, rf):
+    response = veneer_django.render(rf.get("/posts/3"), PROPS)
+    assert response.status_code == 200
+    assert f'<div id="veneer-root">{BODY}</div>' in response.content.decode("utf-8")
+    assert veneer_django.island(rf.get("/posts/3"), "PostCard", PROPS) == ISLAND
+
+
+@pytest.mark.parametrize(
+    ("token", "cause"),
+    [
+        (None, "the client has no token"),
+        ("a-wrong-django-token-0123456789abcdef", "the token of the client is incorrect"),
+    ],
+    ids=["no token", "bad token"],
+)
+def test_no_token_or_a_bad_token_is_a_render_error_401(
+    settings, token_sidecar_url, rf, token, cause
+):
+    settings.VENEER = {"SIDECAR_URL": token_sidecar_url, "TIMEOUT": 10, "TOKEN": token}
+    message = f"the sidecar answered 401: {cause}. Give the client the token of the sidecar."
+    for call in [
+        lambda: veneer_django.render(rf.get("/posts/3"), PROPS),
+        lambda: veneer_django.island(rf.get("/posts/3"), "PostCard", PROPS),
+    ]:
+        with pytest.raises(RenderError) as raised:
+            call()
+        assert (str(raised.value), raised.value.status) == (message, 401)

@@ -1,0 +1,5627 @@
+{
+  "schema": 1,
+  "date": "2026-12-06T14:29:53.548Z",
+  "mode": "full",
+  "durationSeconds": 1169,
+  "settings": {
+    "runs": 5,
+    "warmupSeconds": 5,
+    "c1Seconds": 10,
+    "c10Seconds": 10,
+    "readyTimeoutSeconds": 60
+  },
+  "client": "lib/client.mjs: node:http, keep-alive, one connection for each concurrent client",
+  "variants": [
+    "fastboot",
+    "veneer",
+    "veneer-sidecar"
+  ],
+  "pages": [
+    "about",
+    "posts",
+    "post"
+  ],
+  "labels": {
+    "fastboot": "FastBoot",
+    "veneer": "Veneer (in the process)",
+    "veneer-sidecar": "Veneer (sidecar)"
+  },
+  "pageLabels": {
+    "about": "/about (static)",
+    "posts": "/posts (100 rows)",
+    "post": "/posts/:id (detail)"
+  },
+  "environment": {
+    "machine": {
+      "hostname": "vm",
+      "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+      "cpus": 4,
+      "availableParallelism": 4,
+      "cgroupCpuMax": null,
+      "memoryGiB": 15.7,
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "6.18.44-fc-v1252",
+      "arch": "x64",
+      "loadAverageAtStart": [
+        1.2,
+        1.15,
+        0.9
+      ]
+    },
+    "node": {
+      "version": "v24.11.1",
+      "v8": "13.6.233.10-node.28"
+    },
+    "repository": {
+      "commit": "6844e02f4914ac3de6acbe143a0455e78997d49d",
+      "packagesSsrChanged": true,
+      "packagesSsrDistSha256": "a568cd7dc50b2396"
+    },
+    "packages": {
+      "fastbootBuild": {
+        "ember-cli": "7.4.0",
+        "ember-source": "7.4.2",
+        "ember-cli-fastboot": "6.0.0",
+        "ember-cli-babel": "8.3.2",
+        "ember-cli-htmlbars": "7.0.1",
+        "ember-template-imports": "4.4.0",
+        "ember-auto-import": "2.13.1",
+        "ember-resolver": "13.2.0",
+        "ember-load-initializers": "3.0.1",
+        "loader.js": "4.7.0",
+        "webpack": "5.113.0",
+        "ember-cli-terser": "4.0.2",
+        "broccoli-asset-rev": "3.0.0",
+        "@embroider/macros": "1.21.4",
+        "@ember/optional-features": "3.0.0",
+        "@glimmer/component": "2.2.1",
+        "@babel/core": "7.29.17"
+      },
+      "fastbootServer": {
+        "fastboot": "6.0.0",
+        "simple-dom (of fastboot)": "1.4.0"
+      },
+      "veneerBuild": {
+        "ember-source": "7.4.2",
+        "@glimmer/component": "2.2.1",
+        "esbuild": "0.27.7",
+        "@babel/core": "7.29.17",
+        "babel-plugin-ember-template-compilation": "2.4.1",
+        "content-tag": "4.3.0"
+      },
+      "veneerServer": {
+        "@veneer-ts/ssr": "0.0.0",
+        "simple-dom (of @veneer-ts/ssr)": "1.4.0",
+        "@simple-dom/serializer": "1.4.0"
+      }
+    },
+    "loadAverageAtEnd": [
+      2.07,
+      2.08,
+      1.87
+    ]
+  },
+  "htmlCheck": [
+    {
+      "page": "about",
+      "renderedBytes": 678,
+      "sameBytesBeforeWhitespace": true,
+      "answerBytes": {
+        "fastboot": 2159,
+        "veneer": 1092,
+        "veneer-sidecar": 1092
+      }
+    },
+    {
+      "page": "posts",
+      "renderedBytes": 75983,
+      "sameBytesBeforeWhitespace": true,
+      "answerBytes": {
+        "fastboot": 126417,
+        "veneer": 125298,
+        "veneer-sidecar": 125298
+      }
+    },
+    {
+      "page": "post",
+      "renderedBytes": 5869,
+      "sameBytesBeforeWhitespace": true,
+      "answerBytes": {
+        "fastboot": 12304,
+        "veneer": 11188,
+        "veneer-sidecar": 11188
+      }
+    }
+  ],
+  "measurements": [
+    {
+      "run": 1,
+      "variant": "fastboot",
+      "page": "about",
+      "coldStartMs": 593.8961730000001,
+      "readyMs": 552.5865130000002,
+      "firstRequestMs": 41.309659999999894,
+      "coldMemory": {
+        "total": {
+          "rss": 104841216,
+          "heapUsed": 35323392,
+          "heapTotal": 59420672
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 104841216,
+            "heapTotal": 59420672,
+            "heapUsed": 35323392,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 1675,
+      "c1": {
+        "count": 3279,
+        "mean": 3.018260140591642,
+        "stddev": 1.5789269530748695,
+        "min": 1.929643,
+        "p50": 2.509391,
+        "p90": 4.741851,
+        "p95": 6.790872,
+        "p99": 9.428269,
+        "p999": 13.593824,
+        "max": 26.567165,
+        "throughput": 327.8348522647561,
+        "elapsedMs": 10001.987212000002,
+        "bytes": 7079361,
+        "errors": 0
+      },
+      "c10": {
+        "count": 3741,
+        "mean": 26.730390703555265,
+        "stddev": 8.402604617008837,
+        "min": 2.982123,
+        "p50": 24.776513,
+        "p90": 36.650405,
+        "p95": 43.942912,
+        "p99": 59.558265,
+        "p999": 70.660426,
+        "max": 105.281708,
+        "throughput": 373.3429869856656,
+        "elapsedMs": 10020.27661,
+        "bytes": 8076819,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 363442176,
+          "heapUsed": 37353272,
+          "heapTotal": 172056576
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 363442176,
+            "heapTotal": 172056576,
+            "heapUsed": 37353272,
+            "external": 100199743,
+            "arrayBuffers": 96527511
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 363442176,
+          "heapUsed": 27968008,
+          "heapTotal": 172056576
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 363442176,
+            "heapTotal": 172056576,
+            "heapUsed": 27968008,
+            "external": 100199767,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        1.51,
+        1.24,
+        0.93
+      ]
+    },
+    {
+      "run": 1,
+      "variant": "veneer",
+      "page": "about",
+      "coldStartMs": 168.79404599999907,
+      "readyMs": 139.53710599999977,
+      "firstRequestMs": 29.256939999999304,
+      "coldMemory": {
+        "total": {
+          "rss": 75493376,
+          "heapUsed": 13173120,
+          "heapTotal": 20324352
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 75493376,
+            "heapTotal": 20324352,
+            "heapUsed": 13173120,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 1909,
+      "c1": {
+        "count": 4208,
+        "mean": 2.350575030655891,
+        "stddev": 1.160612131877228,
+        "min": 1.279806,
+        "p50": 1.994063,
+        "p90": 4.044444,
+        "p95": 4.908098,
+        "p99": 6.534641,
+        "p999": 11.494508,
+        "max": 17.912053,
+        "throughput": 420.7715033761653,
+        "elapsedMs": 10000.677247,
+        "bytes": 4595136,
+        "errors": 0
+      },
+      "c10": {
+        "count": 4861,
+        "mean": 20.56576461057397,
+        "stddev": 7.374444616708763,
+        "min": 2.650908,
+        "p50": 18.458636,
+        "p90": 30.513092,
+        "p95": 35.327029,
+        "p99": 47.062102,
+        "p999": 63.16462,
+        "max": 78.881817,
+        "throughput": 485.2405453427728,
+        "elapsedMs": 10017.711929999998,
+        "bytes": 5308212,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 314863616,
+          "heapUsed": 27180416,
+          "heapTotal": 156377088
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 314863616,
+            "heapTotal": 156377088,
+            "heapUsed": 27180416,
+            "external": 142043677,
+            "arrayBuffers": 138439733
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 288141312,
+          "heapUsed": 14595088,
+          "heapTotal": 154279936
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 288141312,
+            "heapTotal": 154279936,
+            "heapUsed": 14595088,
+            "external": 24603189,
+            "arrayBuffers": 27725
+          }
+        }
+      },
+      "loadAverage": [
+        1.47,
+        1.25,
+        0.95
+      ]
+    },
+    {
+      "run": 1,
+      "variant": "veneer-sidecar",
+      "page": "about",
+      "coldStartMs": 304.55045000000246,
+      "readyMs": 238.9080180000019,
+      "firstRequestMs": 65.64243200000055,
+      "coldMemory": {
+        "total": {
+          "rss": 143818752,
+          "heapUsed": 20847376,
+          "heapTotal": 37949440
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 78188544,
+            "heapTotal": 19800064,
+            "heapUsed": 11291968,
+            "external": 7929978,
+            "arrayBuffers": 4213897
+          },
+          "host": {
+            "rss": 65630208,
+            "heapTotal": 18149376,
+            "heapUsed": 9555408,
+            "external": 3837011,
+            "arrayBuffers": 83782
+          }
+        }
+      },
+      "warmupRequests": 1955,
+      "c1": {
+        "count": 2885,
+        "mean": 3.43887628318891,
+        "stddev": 1.6337463406334165,
+        "min": 2.116232,
+        "p50": 2.882529,
+        "p90": 5.584675,
+        "p95": 6.976449,
+        "p99": 10.266671,
+        "p999": 15.067649,
+        "max": 21.57595,
+        "throughput": 288.44617003152547,
+        "elapsedMs": 10001.866205000006,
+        "bytes": 3150420,
+        "errors": 0
+      },
+      "c10": {
+        "count": 4440,
+        "mean": 22.51439772004506,
+        "stddev": 8.4710804636612,
+        "min": 3.291439,
+        "p50": 20.569595,
+        "p90": 32.546826,
+        "p95": 39.979247,
+        "p99": 52.538386,
+        "p999": 72.446394,
+        "max": 123.354023,
+        "throughput": 443.2391621156906,
+        "elapsedMs": 10017.165402999992,
+        "bytes": 4848480,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 547549184,
+          "heapUsed": 72932560,
+          "heapTotal": 344657920
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 283623424,
+            "heapTotal": 154017792,
+            "heapUsed": 14871704,
+            "external": 20514190,
+            "arrayBuffers": 16805085
+          },
+          "host": {
+            "rss": 263925760,
+            "heapTotal": 190640128,
+            "heapUsed": 58060856,
+            "external": 4761095,
+            "arrayBuffers": 1013109
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 545955840,
+          "heapUsed": 26071904,
+          "heapTotal": 308482048
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 282415104,
+            "heapTotal": 152444928,
+            "heapUsed": 13557976,
+            "external": 20514214,
+            "arrayBuffers": 27718
+          },
+          "host": {
+            "rss": 263540736,
+            "heapTotal": 156037120,
+            "heapUsed": 12513928,
+            "external": 4761119,
+            "arrayBuffers": 965620
+          }
+        }
+      },
+      "loadAverage": [
+        2.1,
+        1.42,
+        1.01
+      ]
+    },
+    {
+      "run": 1,
+      "variant": "fastboot",
+      "page": "posts",
+      "coldStartMs": 574.489035999999,
+      "readyMs": 444.83774000000267,
+      "firstRequestMs": 129.65129599999636,
+      "coldMemory": {
+        "total": {
+          "rss": 134070272,
+          "heapUsed": 34577352,
+          "heapTotal": 67620864
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 134070272,
+            "heapTotal": 67620864,
+            "heapUsed": 34577352,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 137,
+      "c1": {
+        "count": 272,
+        "mean": 36.75142587867647,
+        "stddev": 10.322802950309546,
+        "min": 26.712413,
+        "p50": 32.733051,
+        "p90": 49.26868,
+        "p95": 58.634009,
+        "p99": 72.499464,
+        "p999": 79.512228,
+        "max": 79.512228,
+        "throughput": 27.17252836188042,
+        "elapsedMs": 10010.110077999998,
+        "bytes": 34385424,
+        "errors": 0
+      },
+      "c10": {
+        "count": 275,
+        "mean": 369.6781679745453,
+        "stddev": 180.3856046663693,
+        "min": 40.79061,
+        "p50": 348.731271,
+        "p90": 443.6976,
+        "p95": 503.755095,
+        "p99": 1450.613492,
+        "p999": 2131.894644,
+        "max": 2131.894644,
+        "throughput": 26.622599960790666,
+        "elapsedMs": 10329.569629000005,
+        "bytes": 34764675,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 408850432,
+          "heapUsed": 111699448,
+          "heapTotal": 229478400
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 408850432,
+            "heapTotal": 229478400,
+            "heapUsed": 111699448,
+            "external": 75033919,
+            "arrayBuffers": 71361687
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 408850432,
+          "heapUsed": 28883632,
+          "heapTotal": 169447424
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 408850432,
+            "heapTotal": 169447424,
+            "heapUsed": 28883632,
+            "external": 3730775,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        1.93,
+        1.43,
+        1.03
+      ]
+    },
+    {
+      "run": 1,
+      "variant": "veneer",
+      "page": "posts",
+      "coldStartMs": 224.3738769999909,
+      "readyMs": 136.2916009999899,
+      "firstRequestMs": 88.082276000001,
+      "coldMemory": {
+        "total": {
+          "rss": 101482496,
+          "heapUsed": 19410904,
+          "heapTotal": 33169408
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 101482496,
+            "heapTotal": 33169408,
+            "heapUsed": 19410904,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 194,
+      "c1": {
+        "count": 430,
+        "mean": 23.2559498139535,
+        "stddev": 8.365523691116893,
+        "min": 15.864684,
+        "p50": 18.411838,
+        "p90": 34.967779,
+        "p95": 38.423119,
+        "p99": 50.991172,
+        "p999": 55.46915,
+        "max": 55.46915,
+        "throughput": 42.9135832780541,
+        "elapsedMs": 10020.137382,
+        "bytes": 53878140,
+        "errors": 0
+      },
+      "c10": {
+        "count": 439,
+        "mean": 230.5070368063782,
+        "stddev": 32.040022680364004,
+        "min": 19.183797,
+        "p50": 220.96664,
+        "p90": 271.830382,
+        "p95": 281.541273,
+        "p99": 314.34304,
+        "p999": 326.605553,
+        "max": 326.605553,
+        "throughput": 43.01400274602195,
+        "elapsedMs": 10205.978797000003,
+        "bytes": 55005822,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 347508736,
+          "heapUsed": 59571840,
+          "heapTotal": 182603776
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 347508736,
+            "heapTotal": 182603776,
+            "heapUsed": 59571840,
+            "external": 41380381,
+            "arrayBuffers": 37776437
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 299126784,
+          "heapUsed": 15504848,
+          "heapTotal": 153505792
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 299126784,
+            "heapTotal": 153505792,
+            "heapUsed": 15504848,
+            "external": 3631669,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        1.75,
+        1.43,
+        1.04
+      ]
+    },
+    {
+      "run": 1,
+      "variant": "veneer-sidecar",
+      "page": "posts",
+      "coldStartMs": 330.1966109999921,
+      "readyMs": 213.7454049999942,
+      "firstRequestMs": 116.45120599999791,
+      "coldMemory": {
+        "total": {
+          "rss": 174166016,
+          "heapUsed": 27278520,
+          "heapTotal": 51843072
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 107245568,
+            "heapTotal": 33431552,
+            "heapUsed": 16963128,
+            "external": 7978879,
+            "arrayBuffers": 4262798
+          },
+          "host": {
+            "rss": 66920448,
+            "heapTotal": 18411520,
+            "heapUsed": 10315392,
+            "external": 4389952,
+            "arrayBuffers": 571187
+          }
+        }
+      },
+      "warmupRequests": 169,
+      "c1": {
+        "count": 329,
+        "mean": 30.359806063829783,
+        "stddev": 9.990410966389808,
+        "min": 18.255079,
+        "p50": 27.82481,
+        "p90": 46.062744,
+        "p95": 50.150285,
+        "p99": 63.163825,
+        "p999": 73.607847,
+        "max": 73.607847,
+        "throughput": 32.88557583067442,
+        "elapsedMs": 10004.386169000005,
+        "bytes": 41223042,
+        "errors": 0
+      },
+      "c10": {
+        "count": 361,
+        "mean": 280.41401918559575,
+        "stddev": 120.88408250854552,
+        "min": 30.294191,
+        "p50": 252.369273,
+        "p90": 424.729403,
+        "p95": 519.324202,
+        "p99": 660.046845,
+        "p999": 1273.714457,
+        "max": 1273.714457,
+        "throughput": 35.30371628744331,
+        "elapsedMs": 10225.552377000015,
+        "bytes": 45232578,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 577368064,
+          "heapUsed": 89435752,
+          "heapTotal": 330252288
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 390696960,
+            "heapTotal": 180768768,
+            "heapUsed": 69324648,
+            "external": 37576700,
+            "arrayBuffers": 33867595
+          },
+          "host": {
+            "rss": 186671104,
+            "heapTotal": 149483520,
+            "heapUsed": 20111104,
+            "external": 10304376,
+            "arrayBuffers": 6490854
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 577368064,
+          "heapUsed": 25336768,
+          "heapTotal": 305086464
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 390696960,
+            "heapTotal": 156127232,
+            "heapUsed": 15088224,
+            "external": 37576724,
+            "arrayBuffers": 19526
+          },
+          "host": {
+            "rss": 186671104,
+            "heapTotal": 148959232,
+            "heapUsed": 10248544,
+            "external": 10304400,
+            "arrayBuffers": 81916
+          }
+        }
+      },
+      "loadAverage": [
+        2.64,
+        1.64,
+        1.12
+      ]
+    },
+    {
+      "run": 1,
+      "variant": "fastboot",
+      "page": "post",
+      "coldStartMs": 514.9744249999931,
+      "readyMs": 454.9032909999951,
+      "firstRequestMs": 60.07113399999798,
+      "coldMemory": {
+        "total": {
+          "rss": 109092864,
+          "heapUsed": 29043224,
+          "heapTotal": 60018688
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 109092864,
+            "heapTotal": 60018688,
+            "heapUsed": 29043224,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 890,
+      "c1": {
+        "count": 1725,
+        "mean": 5.773342420289861,
+        "stddev": 3.088068448663663,
+        "min": 3.117942,
+        "p50": 4.863044,
+        "p90": 8.799555,
+        "p95": 12.538624,
+        "p99": 18.794947,
+        "p999": 25.211909,
+        "max": 26.602228,
+        "throughput": 172.33112223835315,
+        "elapsedMs": 10009.799609000009,
+        "bytes": 21224400,
+        "errors": 0
+      },
+      "c10": {
+        "count": 1819,
+        "mean": 55.10442428642104,
+        "stddev": 20.065774348429343,
+        "min": 8.487214,
+        "p50": 51.594842,
+        "p90": 80.192394,
+        "p95": 93.874077,
+        "p99": 123.305498,
+        "p999": 203.93323,
+        "max": 266.443397,
+        "throughput": 181.03185972533652,
+        "elapsedMs": 10047.95511000001,
+        "bytes": 22380976,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 316334080,
+          "heapUsed": 50255400,
+          "heapTotal": 171794432
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 316334080,
+            "heapTotal": 171794432,
+            "heapUsed": 50255400,
+            "external": 66645311,
+            "arrayBuffers": 62973079
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 307519488,
+          "heapUsed": 29384624,
+          "heapTotal": 171270144
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 307519488,
+            "heapTotal": 171270144,
+            "heapUsed": 29384624,
+            "external": 66645335,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        2.35,
+        1.65,
+        1.13
+      ]
+    },
+    {
+      "run": 1,
+      "variant": "veneer",
+      "page": "post",
+      "coldStartMs": 224.91833799998858,
+      "readyMs": 173.52824499999406,
+      "firstRequestMs": 51.39009299999452,
+      "coldMemory": {
+        "total": {
+          "rss": 77221888,
+          "heapUsed": 12359088,
+          "heapTotal": 21110784
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 77221888,
+            "heapTotal": 21110784,
+            "heapUsed": 12359088,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 1136,
+      "c1": {
+        "count": 2242,
+        "mean": 4.429613140499552,
+        "stddev": 2.786157822140698,
+        "min": 2.311592,
+        "p50": 3.540816,
+        "p90": 7.731488,
+        "p95": 10.40477,
+        "p99": 15.825752,
+        "p999": 24.632731,
+        "max": 26.319273,
+        "throughput": 224.17294344659086,
+        "elapsedMs": 10001.206949999993,
+        "bytes": 25083496,
+        "errors": 0
+      },
+      "c10": {
+        "count": 2534,
+        "mean": 39.50832516337804,
+        "stddev": 15.542988776923446,
+        "min": 4.238797,
+        "p50": 35.842513,
+        "p90": 59.214694,
+        "p95": 69.286977,
+        "p99": 86.259678,
+        "p999": 107.116822,
+        "max": 170.557004,
+        "throughput": 252.544272219824,
+        "elapsedMs": 10033.884267999994,
+        "bytes": 28350392,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 318709760,
+          "heapUsed": 28086112,
+          "heapTotal": 155725824
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 318709760,
+            "heapTotal": 155725824,
+            "heapUsed": 28086112,
+            "external": 49768989,
+            "arrayBuffers": 46165045
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 318709760,
+          "heapUsed": 15259280,
+          "heapTotal": 154677248
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 318709760,
+            "heapTotal": 154677248,
+            "heapUsed": 15259280,
+            "external": 49769013,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        3.31,
+        1.93,
+        1.24
+      ]
+    },
+    {
+      "run": 1,
+      "variant": "veneer-sidecar",
+      "page": "post",
+      "coldStartMs": 442.6055950000009,
+      "readyMs": 341.3944350000238,
+      "firstRequestMs": 101.2111599999771,
+      "coldMemory": {
+        "total": {
+          "rss": 151072768,
+          "heapUsed": 22362656,
+          "heapTotal": 38735872
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 84975616,
+            "heapTotal": 20586496,
+            "heapUsed": 12802960,
+            "external": 7934883,
+            "arrayBuffers": 4218802
+          },
+          "host": {
+            "rss": 66097152,
+            "heapTotal": 18149376,
+            "heapUsed": 9559696,
+            "external": 3878793,
+            "arrayBuffers": 125564
+          }
+        }
+      },
+      "warmupRequests": 751,
+      "c1": {
+        "count": 1688,
+        "mean": 6.0136623412322345,
+        "stddev": 7.222020322253641,
+        "min": 3.010073,
+        "p50": 4.358589,
+        "p90": 11.187386,
+        "p95": 14.794373,
+        "p99": 22.933267,
+        "p999": 99.914157,
+        "max": 233.283363,
+        "throughput": 165.39521759906657,
+        "elapsedMs": 10205.85736699999,
+        "bytes": 18885344,
+        "errors": 0
+      },
+      "c10": {
+        "count": 2656,
+        "mean": 37.687603208207804,
+        "stddev": 16.220705253623493,
+        "min": 6.268998,
+        "p50": 33.149368,
+        "p90": 58.816549,
+        "p95": 68.426339,
+        "p99": 87.762293,
+        "p999": 190.373057,
+        "max": 259.390807,
+        "throughput": 264.8766134660849,
+        "elapsedMs": 10027.310320999997,
+        "bytes": 29715328,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 619491328,
+          "heapUsed": 88769288,
+          "heapTotal": 335618048
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 367685632,
+            "heapTotal": 157822976,
+            "heapUsed": 38535120,
+            "external": 100420139,
+            "arrayBuffers": 96711034
+          },
+          "host": {
+            "rss": 251805696,
+            "heapTotal": 177795072,
+            "heapUsed": 50234168,
+            "external": 11515950,
+            "arrayBuffers": 7762702
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 619491328,
+          "heapUsed": 25164408,
+          "heapTotal": 323297280
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 367685632,
+            "heapTotal": 152580096,
+            "heapUsed": 11965832,
+            "external": 3728646,
+            "arrayBuffers": 19526
+          },
+          "host": {
+            "rss": 251805696,
+            "heapTotal": 170717184,
+            "heapUsed": 13198576,
+            "external": 11515974,
+            "arrayBuffers": 7757781
+          }
+        }
+      },
+      "loadAverage": [
+        4.36,
+        2.3,
+        1.39
+      ]
+    },
+    {
+      "run": 2,
+      "variant": "veneer",
+      "page": "about",
+      "coldStartMs": 222.0328799999843,
+      "readyMs": 176.30208900000434,
+      "firstRequestMs": 45.730790999979945,
+      "coldMemory": {
+        "total": {
+          "rss": 69259264,
+          "heapUsed": 13180768,
+          "heapTotal": 20062208
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 69259264,
+            "heapTotal": 20062208,
+            "heapUsed": 13180768,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 1681,
+      "c1": {
+        "count": 3502,
+        "mean": 2.83018898400914,
+        "stddev": 2.102427748905996,
+        "min": 1.418725,
+        "p50": 2.056028,
+        "p90": 5.491055,
+        "p95": 7.428251,
+        "p99": 11.551376,
+        "p999": 16.276301,
+        "max": 25.121218,
+        "throughput": 350.1661260144847,
+        "elapsedMs": 10000.96736899999,
+        "bytes": 3824184,
+        "errors": 0
+      },
+      "c10": {
+        "count": 4144,
+        "mean": 24.14462050168915,
+        "stddev": 10.13805897407056,
+        "min": 1.814416,
+        "p50": 21.415599,
+        "p90": 37.44976,
+        "p95": 43.206036,
+        "p99": 58.902859,
+        "p999": 78.708446,
+        "max": 146.635097,
+        "throughput": 413.45444964351583,
+        "elapsedMs": 10022.869516999985,
+        "bytes": 4525248,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 337788928,
+          "heapUsed": 23877448,
+          "heapTotal": 155066368
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 337788928,
+            "heapTotal": 155066368,
+            "heapUsed": 23877448,
+            "external": 116877853,
+            "arrayBuffers": 113273909
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 274726912,
+          "heapUsed": 14274960,
+          "heapTotal": 152444928
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 274726912,
+            "heapTotal": 152444928,
+            "heapUsed": 14274960,
+            "external": 3631669,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        4.63,
+        2.55,
+        1.49
+      ]
+    },
+    {
+      "run": 2,
+      "variant": "veneer-sidecar",
+      "page": "about",
+      "coldStartMs": 298.8132920000062,
+      "readyMs": 231.6905530000222,
+      "firstRequestMs": 67.122738999984,
+      "coldMemory": {
+        "total": {
+          "rss": 145256448,
+          "heapUsed": 20826928,
+          "heapTotal": 38211584
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 79204352,
+            "heapTotal": 20062208,
+            "heapUsed": 11300016,
+            "external": 7929978,
+            "arrayBuffers": 4213897
+          },
+          "host": {
+            "rss": 66052096,
+            "heapTotal": 18149376,
+            "heapUsed": 9526912,
+            "external": 3837011,
+            "arrayBuffers": 83782
+          }
+        }
+      },
+      "warmupRequests": 1601,
+      "c1": {
+        "count": 2745,
+        "mean": 3.6103766149362513,
+        "stddev": 1.9435093254588829,
+        "min": 2.149215,
+        "p50": 2.907124,
+        "p90": 6.315642,
+        "p95": 7.90746,
+        "p99": 11.535299,
+        "p999": 15.647921,
+        "max": 18.469039,
+        "throughput": 274.4703180387375,
+        "elapsedMs": 10001.081426999997,
+        "bytes": 2997540,
+        "errors": 0
+      },
+      "c10": {
+        "count": 3990,
+        "mean": 25.06838749172933,
+        "stddev": 10.628362243050855,
+        "min": 2.604333,
+        "p50": 22.290009,
+        "p90": 39.31452,
+        "p95": 45.303748,
+        "p99": 62.807514,
+        "p999": 89.370823,
+        "max": 111.30489,
+        "throughput": 397.9516028694647,
+        "elapsedMs": 10026.344840000034,
+        "bytes": 4357080,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 533594112,
+          "heapUsed": 71062864,
+          "heapTotal": 357240832
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 269357056,
+            "heapTotal": 154542080,
+            "heapUsed": 16759680,
+            "external": 49874598,
+            "arrayBuffers": 46165493
+          },
+          "host": {
+            "rss": 264237056,
+            "heapTotal": 202698752,
+            "heapUsed": 54303184,
+            "external": 4635166,
+            "arrayBuffers": 881918
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 533594112,
+          "heapUsed": 25974456,
+          "heapTotal": 308482048
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 269357056,
+            "heapTotal": 154542080,
+            "heapUsed": 13615712,
+            "external": 49874622,
+            "arrayBuffers": 46165517
+          },
+          "host": {
+            "rss": 264237056,
+            "heapTotal": 153939968,
+            "heapUsed": 12358744,
+            "external": 4629928,
+            "arrayBuffers": 863136
+          }
+        }
+      },
+      "loadAverage": [
+        4.71,
+        2.74,
+        1.59
+      ]
+    },
+    {
+      "run": 2,
+      "variant": "fastboot",
+      "page": "about",
+      "coldStartMs": 637.1150609999895,
+      "readyMs": 580.4573470000178,
+      "firstRequestMs": 56.65771399997175,
+      "coldMemory": {
+        "total": {
+          "rss": 104579072,
+          "heapUsed": 35204712,
+          "heapTotal": 59420672
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 104579072,
+            "heapTotal": 59420672,
+            "heapUsed": 35204712,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 1549,
+      "c1": {
+        "count": 3091,
+        "mean": 3.210472735360725,
+        "stddev": 1.6942754735484489,
+        "min": 1.927134,
+        "p50": 2.763231,
+        "p90": 4.969105,
+        "p95": 7.378485,
+        "p99": 10.19653,
+        "p999": 13.188517,
+        "max": 16.248091,
+        "throughput": 309.05904374276986,
+        "elapsedMs": 10001.325192000018,
+        "bytes": 6673469,
+        "errors": 0
+      },
+      "c10": {
+        "count": 3399,
+        "mean": 29.44236749338045,
+        "stddev": 10.55555450388931,
+        "min": 2.907668,
+        "p50": 26.835503,
+        "p90": 41.674011,
+        "p95": 51.304474,
+        "p99": 66.288588,
+        "p999": 88.844224,
+        "max": 127.234334,
+        "throughput": 338.83495428537833,
+        "elapsedMs": 10031.43258100003,
+        "bytes": 7338441,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 306577408,
+          "heapUsed": 31946288,
+          "heapTotal": 172191744
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 306577408,
+            "heapTotal": 172191744,
+            "heapUsed": 31946288,
+            "external": 54062399,
+            "arrayBuffers": 50390167
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 305135616,
+          "heapUsed": 28193616,
+          "heapTotal": 172191744
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 305135616,
+            "heapTotal": 172191744,
+            "heapUsed": 28193616,
+            "external": 54062423,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        4.3,
+        2.8,
+        1.64
+      ]
+    },
+    {
+      "run": 2,
+      "variant": "veneer",
+      "page": "posts",
+      "coldStartMs": 323.73942599998554,
+      "readyMs": 196.0658140000305,
+      "firstRequestMs": 127.67361199995503,
+      "coldMemory": {
+        "total": {
+          "rss": 108384256,
+          "heapUsed": 19299472,
+          "heapTotal": 33169408
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 108384256,
+            "heapTotal": 33169408,
+            "heapUsed": 19299472,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 153,
+      "c1": {
+        "count": 342,
+        "mean": 29.24010961403507,
+        "stddev": 11.586887954883991,
+        "min": 16.331618,
+        "p50": 26.029565,
+        "p90": 47.294366,
+        "p95": 52.031472,
+        "p99": 58.512589,
+        "p999": 71.594175,
+        "max": 71.594175,
+        "throughput": 34.141328083305176,
+        "elapsedMs": 10017.18501299998,
+        "bytes": 42851916,
+        "errors": 0
+      },
+      "c10": {
+        "count": 340,
+        "mean": 299.84331334117655,
+        "stddev": 134.9983868484235,
+        "min": 26.802558,
+        "p50": 288.48655,
+        "p90": 358.022482,
+        "p95": 372.501251,
+        "p99": 869.159421,
+        "p999": 1780.232646,
+        "max": 1780.232646,
+        "throughput": 32.9191384337406,
+        "elapsedMs": 10328.338351999992,
+        "bytes": 42601320,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 345628672,
+          "heapUsed": 40766568,
+          "heapTotal": 180768768
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 345628672,
+            "heapTotal": 180768768,
+            "heapUsed": 40766568,
+            "external": 24603165,
+            "arrayBuffers": 20999221
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 297299968,
+          "heapUsed": 15736120,
+          "heapTotal": 154816512
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 297299968,
+            "heapTotal": 154816512,
+            "heapUsed": 15736120,
+            "external": 24603189,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        3.99,
+        2.85,
+        1.68
+      ]
+    },
+    {
+      "run": 2,
+      "variant": "veneer-sidecar",
+      "page": "posts",
+      "coldStartMs": 421.5895470000105,
+      "readyMs": 269.2941340000252,
+      "firstRequestMs": 152.29541299998527,
+      "coldMemory": {
+        "total": {
+          "rss": 177004544,
+          "heapUsed": 21443592,
+          "heapTotal": 48959488
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 110604288,
+            "heapTotal": 30810112,
+            "heapUsed": 11124544,
+            "external": 3735598,
+            "arrayBuffers": 19517
+          },
+          "host": {
+            "rss": 66400256,
+            "heapTotal": 18149376,
+            "heapUsed": 10319048,
+            "external": 4389952,
+            "arrayBuffers": 571187
+          }
+        }
+      },
+      "warmupRequests": 147,
+      "c1": {
+        "count": 320,
+        "mean": 31.206616718749995,
+        "stddev": 10.802910651498978,
+        "min": 18.048597,
+        "p50": 28.70675,
+        "p90": 45.542957,
+        "p95": 48.692762,
+        "p99": 73.428948,
+        "p999": 84.068516,
+        "max": 84.068516,
+        "throughput": 31.991562852332226,
+        "elapsedMs": 10002.637304000033,
+        "bytes": 40095360,
+        "errors": 0
+      },
+      "c10": {
+        "count": 360,
+        "mean": 280.73997664444437,
+        "stddev": 117.286530051328,
+        "min": 47.996994,
+        "p50": 258.928461,
+        "p90": 422.67899,
+        "p95": 530.66299,
+        "p99": 672.783582,
+        "p999": 1117.045779,
+        "max": 1117.045779,
+        "throughput": 35.20669478146493,
+        "elapsedMs": 10225.327945000026,
+        "bytes": 45107280,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 568516608,
+          "heapUsed": 102287104,
+          "heapTotal": 332873728
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 345124864,
+            "heapTotal": 183914496,
+            "heapUsed": 82925496,
+            "external": 50159612,
+            "arrayBuffers": 46450507
+          },
+          "host": {
+            "rss": 223391744,
+            "heapTotal": 148959232,
+            "heapUsed": 19361608,
+            "external": 9766191,
+            "arrayBuffers": 5952669
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 525053952,
+          "heapUsed": 24598712,
+          "heapTotal": 300630016
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 301662208,
+            "heapTotal": 152195072,
+            "heapUsed": 14309640,
+            "external": 3728646,
+            "arrayBuffers": 19526
+          },
+          "host": {
+            "rss": 223391744,
+            "heapTotal": 148434944,
+            "heapUsed": 10289072,
+            "external": 9766215,
+            "arrayBuffers": 81916
+          }
+        }
+      },
+      "loadAverage": [
+        3.61,
+        2.86,
+        1.73
+      ]
+    },
+    {
+      "run": 2,
+      "variant": "fastboot",
+      "page": "posts",
+      "coldStartMs": 701.471669999999,
+      "readyMs": 529.7329980000504,
+      "firstRequestMs": 171.73867199994856,
+      "coldMemory": {
+        "total": {
+          "rss": 132771840,
+          "heapUsed": 43703864,
+          "heapTotal": 65523712
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 132771840,
+            "heapTotal": 65523712,
+            "heapUsed": 43703864,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 130,
+      "c1": {
+        "count": 254,
+        "mean": 39.4029074488189,
+        "stddev": 12.560781289090269,
+        "min": 25.957619,
+        "p50": 37.906634,
+        "p90": 55.138492,
+        "p95": 61.344917,
+        "p99": 80.168759,
+        "p999": 98.616474,
+        "max": 98.616474,
+        "throughput": 25.34758661779258,
+        "elapsedMs": 10020.677859000047,
+        "bytes": 32109918,
+        "errors": 0
+      },
+      "c10": {
+        "count": 286,
+        "mean": 354.9055403566432,
+        "stddev": 163.39698939272682,
+        "min": 27.536943,
+        "p50": 342.214601,
+        "p90": 426.526587,
+        "p95": 443.888013,
+        "p99": 1298.973822,
+        "p999": 2085.497687,
+        "max": 2085.497687,
+        "throughput": 27.766816479078496,
+        "elapsedMs": 10300.064474999963,
+        "bytes": 36155262,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 465338368,
+          "heapUsed": 58063136,
+          "heapTotal": 219779072
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 465338368,
+            "heapTotal": 219779072,
+            "heapUsed": 58063136,
+            "external": 24702271,
+            "arrayBuffers": 21030039
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 465338368,
+          "heapUsed": 30404720,
+          "heapTotal": 175476736
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 465338368,
+            "heapTotal": 175476736,
+            "heapUsed": 30404720,
+            "external": 24702295,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        2.95,
+        2.77,
+        1.73
+      ]
+    },
+    {
+      "run": 2,
+      "variant": "veneer",
+      "page": "post",
+      "coldStartMs": 203.71728499996243,
+      "readyMs": 163.33886199997505,
+      "firstRequestMs": 40.37842299998738,
+      "coldMemory": {
+        "total": {
+          "rss": 76611584,
+          "heapUsed": 12403032,
+          "heapTotal": 21897216
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 76611584,
+            "heapTotal": 21897216,
+            "heapUsed": 12403032,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 1239,
+      "c1": {
+        "count": 2855,
+        "mean": 3.4758262437828393,
+        "stddev": 1.4582638254375984,
+        "min": 2.280831,
+        "p50": 2.891313,
+        "p90": 5.374114,
+        "p95": 6.793786,
+        "p99": 9.153217,
+        "p999": 12.001453,
+        "max": 12.868596,
+        "throughput": 285.4984846025926,
+        "elapsedMs": 10000.053079000034,
+        "bytes": 31941740,
+        "errors": 0
+      },
+      "c10": {
+        "count": 2875,
+        "mean": 34.81347161843484,
+        "stddev": 12.3405835930522,
+        "min": 4.815403,
+        "p50": 31.291355,
+        "p90": 50.985622,
+        "p95": 61.960142,
+        "p99": 79.554696,
+        "p999": 109.351268,
+        "max": 165.597257,
+        "throughput": 286.5256132638563,
+        "elapsedMs": 10034.006967999972,
+        "bytes": 32165500,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 350212096,
+          "heapUsed": 30425480,
+          "heapTotal": 161230848
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 350212096,
+            "heapTotal": 161230848,
+            "heapUsed": 30425480,
+            "external": 74934813,
+            "arrayBuffers": 71330869
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 349507584,
+          "heapUsed": 15302056,
+          "heapTotal": 158085120
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 349507584,
+            "heapTotal": 158085120,
+            "heapUsed": 15302056,
+            "external": 74934837,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        2.28,
+        2.63,
+        1.71
+      ]
+    },
+    {
+      "run": 2,
+      "variant": "veneer-sidecar",
+      "page": "post",
+      "coldStartMs": 351.75347100000363,
+      "readyMs": 270.04658200003905,
+      "firstRequestMs": 81.70688899996458,
+      "coldMemory": {
+        "total": {
+          "rss": 155549696,
+          "heapUsed": 22371144,
+          "heapTotal": 39784448
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 89391104,
+            "heapTotal": 21372928,
+            "heapUsed": 12804696,
+            "external": 7934883,
+            "arrayBuffers": 4218802
+          },
+          "host": {
+            "rss": 66158592,
+            "heapTotal": 18411520,
+            "heapUsed": 9566448,
+            "external": 3878793,
+            "arrayBuffers": 125564
+          }
+        }
+      },
+      "warmupRequests": 1297,
+      "c1": {
+        "count": 2062,
+        "mean": 4.825562319107657,
+        "stddev": 1.896359337427406,
+        "min": 3.128428,
+        "p50": 4.254916,
+        "p90": 7.629417,
+        "p95": 9.200657,
+        "p99": 12.301574,
+        "p999": 15.313418,
+        "max": 16.110796,
+        "throughput": 206.1146958055222,
+        "elapsedMs": 10004.138676000002,
+        "bytes": 23069656,
+        "errors": 0
+      },
+      "c10": {
+        "count": 2779,
+        "mean": 36.03798026340409,
+        "stddev": 13.262566272560766,
+        "min": 5.933773,
+        "p50": 33.082309,
+        "p90": 51.977594,
+        "p95": 65.100923,
+        "p99": 80.255108,
+        "p999": 135.143831,
+        "max": 205.866322,
+        "throughput": 276.81133374348707,
+        "elapsedMs": 10039.32881799998,
+        "bytes": 31091452,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 522412032,
+          "heapUsed": 45205136,
+          "heapTotal": 304947200
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 344641536,
+            "heapTotal": 154677248,
+            "heapUsed": 23315200,
+            "external": 37357229,
+            "arrayBuffers": 33648124
+          },
+          "host": {
+            "rss": 177770496,
+            "heapTotal": 150269952,
+            "heapUsed": 21889936,
+            "external": 7182881,
+            "arrayBuffers": 3434895
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 522412032,
+          "heapUsed": 25399696,
+          "heapTotal": 304160768
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 344641536,
+            "heapTotal": 154677248,
+            "heapUsed": 14637440,
+            "external": 37357253,
+            "arrayBuffers": 19526
+          },
+          "host": {
+            "rss": 177770496,
+            "heapTotal": 149483520,
+            "heapUsed": 10762256,
+            "external": 7182905,
+            "arrayBuffers": 3315242
+          }
+        }
+      },
+      "loadAverage": [
+        2.47,
+        2.66,
+        1.74
+      ]
+    },
+    {
+      "run": 2,
+      "variant": "fastboot",
+      "page": "post",
+      "coldStartMs": 712.0508469999768,
+      "readyMs": 617.4337999999989,
+      "firstRequestMs": 94.6170469999779,
+      "coldMemory": {
+        "total": {
+          "rss": 110587904,
+          "heapUsed": 28842760,
+          "heapTotal": 59756544
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 110587904,
+            "heapTotal": 59756544,
+            "heapUsed": 28842760,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 903,
+      "c1": {
+        "count": 1942,
+        "mean": 5.124779818743555,
+        "stddev": 2.0088557761967505,
+        "min": 3.442203,
+        "p50": 4.370088,
+        "p90": 7.565283,
+        "p95": 9.541096,
+        "p99": 12.896658,
+        "p999": 16.975838,
+        "max": 17.534678,
+        "throughput": 194.1096921350773,
+        "elapsedMs": 10004.652414000011,
+        "bytes": 23894368,
+        "errors": 0
+      },
+      "c10": {
+        "count": 1906,
+        "mean": 52.5691322455405,
+        "stddev": 18.982421185049525,
+        "min": 6.370859,
+        "p50": 48.88372,
+        "p90": 72.60631,
+        "p95": 89.726171,
+        "p99": 116.645294,
+        "p999": 225.240208,
+        "max": 293.767744,
+        "throughput": 189.812255526919,
+        "elapsedMs": 10041.501243999985,
+        "bytes": 23451424,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 314933248,
+          "heapUsed": 47957400,
+          "heapTotal": 172580864
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 314933248,
+            "heapTotal": 172580864,
+            "heapUsed": 47957400,
+            "external": 62451007,
+            "arrayBuffers": 58778775
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 314646528,
+          "heapUsed": 29440128,
+          "heapTotal": 172318720
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 314646528,
+            "heapTotal": 172318720,
+            "heapUsed": 29440128,
+            "external": 62451031,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        2.19,
+        2.58,
+        1.74
+      ]
+    },
+    {
+      "run": 3,
+      "variant": "veneer-sidecar",
+      "page": "about",
+      "coldStartMs": 353.3741680000094,
+      "readyMs": 283.43564300000435,
+      "firstRequestMs": 69.93852500000503,
+      "coldMemory": {
+        "total": {
+          "rss": 144441344,
+          "heapUsed": 20785584,
+          "heapTotal": 37949440
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 78942208,
+            "heapTotal": 19800064,
+            "heapUsed": 11272088,
+            "external": 7929978,
+            "arrayBuffers": 4213897
+          },
+          "host": {
+            "rss": 65499136,
+            "heapTotal": 18149376,
+            "heapUsed": 9513496,
+            "external": 3837011,
+            "arrayBuffers": 83782
+          }
+        }
+      },
+      "warmupRequests": 1782,
+      "c1": {
+        "count": 2646,
+        "mean": 3.7514248435374173,
+        "stddev": 2.166306356708092,
+        "min": 2.137898,
+        "p50": 2.990565,
+        "p90": 6.354334,
+        "p95": 8.41795,
+        "p99": 13.023206,
+        "p999": 20.574957,
+        "max": 21.597626,
+        "throughput": 264.5254252830821,
+        "elapsedMs": 10002.819189000002,
+        "bytes": 2889432,
+        "errors": 0
+      },
+      "c10": {
+        "count": 4224,
+        "mean": 23.686771612926137,
+        "stddev": 8.756203213256436,
+        "min": 3.235367,
+        "p50": 21.543486,
+        "p90": 36.329278,
+        "p95": 42.023185,
+        "p99": 52.925409,
+        "p999": 70.336623,
+        "max": 109.519853,
+        "throughput": 421.03245815621773,
+        "elapsedMs": 10032.480674999999,
+        "bytes": 4612608,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 592928768,
+          "heapUsed": 80465960,
+          "heapTotal": 351997952
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 335593472,
+            "heapTotal": 155328512,
+            "heapUsed": 19756352,
+            "external": 83429350,
+            "arrayBuffers": 79720245
+          },
+          "host": {
+            "rss": 257335296,
+            "heapTotal": 196669440,
+            "heapUsed": 60709608,
+            "external": 4262523,
+            "arrayBuffers": 509275
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 590000128,
+          "heapUsed": 26337208,
+          "heapTotal": 330764288
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 332664832,
+            "heapTotal": 154804224,
+            "heapUsed": 13566744,
+            "external": 83429374,
+            "arrayBuffers": 27718
+          },
+          "host": {
+            "rss": 257335296,
+            "heapTotal": 175960064,
+            "heapUsed": 12770464,
+            "external": 4257285,
+            "arrayBuffers": 437574
+          }
+        }
+      },
+      "loadAverage": [
+        1.87,
+        2.46,
+        1.73
+      ]
+    },
+    {
+      "run": 3,
+      "variant": "fastboot",
+      "page": "about",
+      "coldStartMs": 504.900335000013,
+      "readyMs": 460.81219999998575,
+      "firstRequestMs": 44.08813500002725,
+      "coldMemory": {
+        "total": {
+          "rss": 104828928,
+          "heapUsed": 35111760,
+          "heapTotal": 59682816
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 104828928,
+            "heapTotal": 59682816,
+            "heapUsed": 35111760,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 1538,
+      "c1": {
+        "count": 3268,
+        "mean": 3.035622587821298,
+        "stddev": 1.5845636547934165,
+        "min": 1.861728,
+        "p50": 2.605586,
+        "p90": 4.808947,
+        "p95": 6.909762,
+        "p99": 9.216867,
+        "p999": 13.343098,
+        "max": 16.787269,
+        "throughput": 326.7553107544392,
+        "elapsedMs": 10001.367667000042,
+        "bytes": 7055612,
+        "errors": 0
+      },
+      "c10": {
+        "count": 3915,
+        "mean": 25.545492399744546,
+        "stddev": 7.95010028954389,
+        "min": 3.120589,
+        "p50": 23.582082,
+        "p90": 35.182998,
+        "p95": 43.371393,
+        "p99": 54.423971,
+        "p999": 65.875426,
+        "max": 111.900765,
+        "throughput": 390.838977398739,
+        "elapsedMs": 10016.912914000044,
+        "bytes": 8452485,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 416894976,
+          "heapUsed": 31145848,
+          "heapTotal": 171794432
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 416894976,
+            "heapTotal": 171794432,
+            "heapUsed": 31145848,
+            "external": 45673791,
+            "arrayBuffers": 42001559
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 416894976,
+          "heapUsed": 27967208,
+          "heapTotal": 171794432
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 416894976,
+            "heapTotal": 171794432,
+            "heapUsed": 27967208,
+            "external": 45673815,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        1.72,
+        2.38,
+        1.72
+      ]
+    },
+    {
+      "run": 3,
+      "variant": "veneer",
+      "page": "about",
+      "coldStartMs": 181.55939800001215,
+      "readyMs": 150.71127600001637,
+      "firstRequestMs": 30.848121999995783,
+      "coldMemory": {
+        "total": {
+          "rss": 69181440,
+          "heapUsed": 13145176,
+          "heapTotal": 20324352
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 69181440,
+            "heapTotal": 20324352,
+            "heapUsed": 13145176,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 1920,
+      "c1": {
+        "count": 4190,
+        "mean": 2.3630348384248183,
+        "stddev": 1.0698104588522346,
+        "min": 1.396033,
+        "p50": 2.045665,
+        "p90": 3.979061,
+        "p95": 4.898457,
+        "p99": 6.312804,
+        "p999": 8.224427,
+        "max": 11.522464,
+        "throughput": 418.97713570544704,
+        "elapsedMs": 10000.545716999914,
+        "bytes": 4575480,
+        "errors": 0
+      },
+      "c10": {
+        "count": 4862,
+        "mean": 20.562863626285523,
+        "stddev": 7.139103466357198,
+        "min": 2.740226,
+        "p50": 18.674984,
+        "p90": 29.258841,
+        "p95": 35.324884,
+        "p99": 46.870315,
+        "p999": 63.295419,
+        "max": 86.82199,
+        "throughput": 485.4216613164377,
+        "elapsedMs": 10016.034280000022,
+        "bytes": 5309304,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 262250496,
+          "heapUsed": 22482480,
+          "heapTotal": 156377088
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 262250496,
+            "heapTotal": 156377088,
+            "heapUsed": 22482480,
+            "external": 95906333,
+            "arrayBuffers": 92302389
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 262250496,
+          "heapUsed": 14604848,
+          "heapTotal": 156114944
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 262250496,
+            "heapTotal": 156114944,
+            "heapUsed": 14604848,
+            "external": 95906357,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        2.04,
+        2.4,
+        1.74
+      ]
+    },
+    {
+      "run": 3,
+      "variant": "veneer-sidecar",
+      "page": "posts",
+      "coldStartMs": 416.64887099992484,
+      "readyMs": 260.6899179999018,
+      "firstRequestMs": 155.95895300002303,
+      "coldMemory": {
+        "total": {
+          "rss": 172765184,
+          "heapUsed": 27259544,
+          "heapTotal": 51580928
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 106270720,
+            "heapTotal": 33431552,
+            "heapUsed": 16948088,
+            "external": 7978879,
+            "arrayBuffers": 4262798
+          },
+          "host": {
+            "rss": 66494464,
+            "heapTotal": 18149376,
+            "heapUsed": 10311456,
+            "external": 4389952,
+            "arrayBuffers": 571187
+          }
+        }
+      },
+      "warmupRequests": 187,
+      "c1": {
+        "count": 380,
+        "mean": 26.32846356052631,
+        "stddev": 7.9897423257443645,
+        "min": 17.528685,
+        "p50": 24.815219,
+        "p90": 36.624098,
+        "p95": 42.617616,
+        "p99": 57.395901,
+        "p999": 61.44571,
+        "max": 61.44571,
+        "throughput": 37.915917956084876,
+        "elapsedMs": 10022.175921999966,
+        "bytes": 47613240,
+        "errors": 0
+      },
+      "c10": {
+        "count": 418,
+        "mean": 241.7008297511961,
+        "stddev": 99.79127094414311,
+        "min": 24.076828,
+        "p50": 214.773241,
+        "p90": 391.860695,
+        "p95": 438.221341,
+        "p99": 557.311872,
+        "p999": 1119.817335,
+        "max": 1119.817335,
+        "throughput": 40.91480274369043,
+        "elapsedMs": 10216.351344000082,
+        "bytes": 52374564,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 501739520,
+          "heapUsed": 37977752,
+          "heapTotal": 328417280
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 342843392,
+            "heapTotal": 179982336,
+            "heapUsed": 26107800,
+            "external": 8020808,
+            "arrayBuffers": 4311703
+          },
+          "host": {
+            "rss": 158896128,
+            "heapTotal": 148434944,
+            "heapUsed": 11869952,
+            "external": 4776035,
+            "arrayBuffers": 962513
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 501739520,
+          "heapUsed": 24825640,
+          "heapTotal": 301678592
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 342843392,
+            "heapTotal": 154292224,
+            "heapUsed": 14635632,
+            "external": 8020832,
+            "arrayBuffers": 19526
+          },
+          "host": {
+            "rss": 158896128,
+            "heapTotal": 147386368,
+            "heapUsed": 10190008,
+            "external": 4776059,
+            "arrayBuffers": 81916
+          }
+        }
+      },
+      "loadAverage": [
+        1.75,
+        2.3,
+        1.73
+      ]
+    },
+    {
+      "run": 3,
+      "variant": "fastboot",
+      "page": "posts",
+      "coldStartMs": 668.5485470000422,
+      "readyMs": 489.97955300007015,
+      "firstRequestMs": 178.568993999972,
+      "coldMemory": {
+        "total": {
+          "rss": 130138112,
+          "heapUsed": 34505648,
+          "heapTotal": 66834432
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 130138112,
+            "heapTotal": 66834432,
+            "heapUsed": 34505648,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 132,
+      "c1": {
+        "count": 278,
+        "mean": 35.994630672661884,
+        "stddev": 8.771359512640526,
+        "min": 26.62599,
+        "p50": 31.548204,
+        "p90": 48.3703,
+        "p95": 51.104256,
+        "p99": 61.115277,
+        "p999": 74.547467,
+        "max": 74.547467,
+        "throughput": 27.746700043144074,
+        "elapsedMs": 10019.209476000047,
+        "bytes": 35143926,
+        "errors": 0
+      },
+      "c10": {
+        "count": 284,
+        "mean": 358.317317503521,
+        "stddev": 152.9713497252782,
+        "min": 28.25098,
+        "p50": 348.433808,
+        "p90": 440.506224,
+        "p95": 461.735016,
+        "p99": 1215.515498,
+        "p999": 1817.997108,
+        "max": 1817.997108,
+        "throughput": 27.39396551405642,
+        "elapsedMs": 10367.246751999948,
+        "bytes": 35902428,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 405667840,
+          "heapUsed": 60653536,
+          "heapTotal": 218730496
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 405667840,
+            "heapTotal": 218730496,
+            "heapUsed": 60653536,
+            "external": 12119359,
+            "arrayBuffers": 8447127
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 394096640,
+          "heapUsed": 29928712,
+          "heapTotal": 171544576
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 394096640,
+            "heapTotal": 171544576,
+            "heapUsed": 29928712,
+            "external": 12119383,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        1.55,
+        2.21,
+        1.71
+      ]
+    },
+    {
+      "run": 3,
+      "variant": "veneer",
+      "page": "posts",
+      "coldStartMs": 232.4838260000106,
+      "readyMs": 148.53346300008707,
+      "firstRequestMs": 83.95036299992353,
+      "coldMemory": {
+        "total": {
+          "rss": 99536896,
+          "heapUsed": 19490352,
+          "heapTotal": 33693696
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 99536896,
+            "heapTotal": 33693696,
+            "heapUsed": 19490352,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 194,
+      "c1": {
+        "count": 412,
+        "mean": 24.2599998616505,
+        "stddev": 8.625589234979435,
+        "min": 15.836788,
+        "p50": 20.114162,
+        "p90": 37.243648,
+        "p95": 42.455686,
+        "p99": 48.253485,
+        "p999": 50.837783,
+        "max": 50.837783,
+        "throughput": 41.13264538367626,
+        "elapsedMs": 10016.374977999949,
+        "bytes": 51622776,
+        "errors": 0
+      },
+      "c10": {
+        "count": 426,
+        "mean": 237.20503576760575,
+        "stddev": 81.51627456317782,
+        "min": 17.022571,
+        "p50": 228.842444,
+        "p90": 293.501801,
+        "p95": 319.424419,
+        "p99": 414.591938,
+        "p999": 1183.245979,
+        "max": 1183.245979,
+        "throughput": 41.659840520065096,
+        "elapsedMs": 10225.675247000065,
+        "bytes": 53376948,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 340787200,
+          "heapUsed": 38438072,
+          "heapTotal": 182079488
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 340787200,
+            "heapTotal": 182079488,
+            "heapUsed": 38438072,
+            "external": 12020253,
+            "arrayBuffers": 8416309
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 292421632,
+          "heapUsed": 15522600,
+          "heapTotal": 155602944
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 292421632,
+            "heapTotal": 155602944,
+            "heapUsed": 15522600,
+            "external": 12020277,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        1.73,
+        2.18,
+        1.72
+      ]
+    },
+    {
+      "run": 3,
+      "variant": "veneer-sidecar",
+      "page": "post",
+      "coldStartMs": 281.9971039999509,
+      "readyMs": 212.14297899999656,
+      "firstRequestMs": 69.85412499995437,
+      "coldMemory": {
+        "total": {
+          "rss": 151240704,
+          "heapUsed": 22396176,
+          "heapTotal": 39522304
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 85610496,
+            "heapTotal": 21110784,
+            "heapUsed": 12810256,
+            "external": 7934883,
+            "arrayBuffers": 4218802
+          },
+          "host": {
+            "rss": 65630208,
+            "heapTotal": 18411520,
+            "heapUsed": 9585920,
+            "external": 3878793,
+            "arrayBuffers": 125564
+          }
+        }
+      },
+      "warmupRequests": 1290,
+      "c1": {
+        "count": 2179,
+        "mean": 4.561967504359795,
+        "stddev": 1.727944185786356,
+        "min": 3.024054,
+        "p50": 3.950568,
+        "p90": 6.972936,
+        "p95": 8.252464,
+        "p99": 11.857626,
+        "p999": 15.654839,
+        "max": 19.783981,
+        "throughput": 217.89420102910339,
+        "elapsedMs": 10000.26613699994,
+        "bytes": 24378652,
+        "errors": 0
+      },
+      "c10": {
+        "count": 2925,
+        "mean": 34.20160450324787,
+        "stddev": 12.899446462574799,
+        "min": 4.8465,
+        "p50": 30.998679,
+        "p90": 51.709364,
+        "p95": 61.073534,
+        "p99": 81.309765,
+        "p999": 122.632573,
+        "max": 158.357174,
+        "throughput": 291.8469174882769,
+        "elapsedMs": 10022.377571000019,
+        "bytes": 32724900,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 576229376,
+          "heapUsed": 91311184,
+          "heapTotal": 316481536
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 321318912,
+            "heapTotal": 154677248,
+            "heapUsed": 29450384,
+            "external": 58383144,
+            "arrayBuffers": 54674039
+          },
+          "host": {
+            "rss": 254910464,
+            "heapTotal": 161804288,
+            "heapUsed": 61860800,
+            "external": 19091414,
+            "arrayBuffers": 15343428
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 575746048,
+          "heapUsed": 26163200,
+          "heapTotal": 304422912
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 321318912,
+            "heapTotal": 154677248,
+            "heapUsed": 14680136,
+            "external": 58383168,
+            "arrayBuffers": 19526
+          },
+          "host": {
+            "rss": 254427136,
+            "heapTotal": 149745664,
+            "heapUsed": 11483064,
+            "external": 19091438,
+            "arrayBuffers": 81916
+          }
+        }
+      },
+      "loadAverage": [
+        1.62,
+        2.11,
+        1.71
+      ]
+    },
+    {
+      "run": 3,
+      "variant": "fastboot",
+      "page": "post",
+      "coldStartMs": 514.8825660001021,
+      "readyMs": 447.7417210000567,
+      "firstRequestMs": 67.14084500004537,
+      "coldMemory": {
+        "total": {
+          "rss": 109670400,
+          "heapUsed": 29062584,
+          "heapTotal": 59756544
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 109670400,
+            "heapTotal": 59756544,
+            "heapUsed": 29062584,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 948,
+      "c1": {
+        "count": 2039,
+        "mean": 4.879075683668463,
+        "stddev": 1.8525068051216755,
+        "min": 3.100526,
+        "p50": 4.152208,
+        "p90": 6.982781,
+        "p95": 9.196035,
+        "p99": 11.843542,
+        "p999": 13.825824,
+        "max": 15.448051,
+        "throughput": 203.85388291071618,
+        "elapsedMs": 10002.262261999887,
+        "bytes": 25087856,
+        "errors": 0
+      },
+      "c10": {
+        "count": 2201,
+        "mean": 45.532131184915904,
+        "stddev": 15.652210521363752,
+        "min": 5.528908,
+        "p50": 41.96414,
+        "p90": 66.410647,
+        "p95": 79.100785,
+        "p99": 101.21319,
+        "p999": 140.903751,
+        "max": 212.94382,
+        "throughput": 218.88953698612198,
+        "elapsedMs": 10055.300176999997,
+        "bytes": 27081104,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 286814208,
+          "heapUsed": 38078336,
+          "heapTotal": 172056576
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 286814208,
+            "heapTotal": 172056576,
+            "heapUsed": 38078336,
+            "external": 33090879,
+            "arrayBuffers": 29418647
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 281878528,
+          "heapUsed": 29559512,
+          "heapTotal": 171794432
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 281878528,
+            "heapTotal": 171794432,
+            "heapUsed": 29559512,
+            "external": 33090903,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        2.01,
+        2.17,
+        1.74
+      ]
+    },
+    {
+      "run": 3,
+      "variant": "veneer",
+      "page": "post",
+      "coldStartMs": 222.21244699996896,
+      "readyMs": 169.1440639999928,
+      "firstRequestMs": 53.068382999976166,
+      "coldMemory": {
+        "total": {
+          "rss": 78123008,
+          "heapUsed": 12391080,
+          "heapTotal": 22159360
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 78123008,
+            "heapTotal": 22159360,
+            "heapUsed": 12391080,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 1373,
+      "c1": {
+        "count": 2933,
+        "mean": 3.384987562222979,
+        "stddev": 1.3434399780244013,
+        "min": 2.272135,
+        "p50": 2.773277,
+        "p90": 5.391189,
+        "p95": 6.369854,
+        "p99": 8.422672,
+        "p999": 10.938658,
+        "max": 12.947287,
+        "throughput": 293.2386182660917,
+        "elapsedMs": 10002.09323499992,
+        "bytes": 32814404,
+        "errors": 0
+      },
+      "c10": {
+        "count": 2924,
+        "mean": 34.237679540013694,
+        "stddev": 11.893147749293032,
+        "min": 3.658881,
+        "p50": 31.36068,
+        "p90": 48.862662,
+        "p95": 59.66415,
+        "p99": 76.684877,
+        "p999": 92.119932,
+        "max": 139.803969,
+        "throughput": 291.38661281151474,
+        "elapsedMs": 10034.778096999973,
+        "bytes": 32713712,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 301072384,
+          "heapUsed": 23005504,
+          "heapTotal": 159920128
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 301072384,
+            "heapTotal": 159920128,
+            "heapUsed": 23005504,
+            "external": 45574685,
+            "arrayBuffers": 41970741
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 301072384,
+          "heapUsed": 15247808,
+          "heapTotal": 157560832
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 301072384,
+            "heapTotal": 157560832,
+            "heapUsed": 15247808,
+            "external": 45574709,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        2.18,
+        2.19,
+        1.75
+      ]
+    },
+    {
+      "run": 4,
+      "variant": "fastboot",
+      "page": "about",
+      "coldStartMs": 487.513741999981,
+      "readyMs": 439.3413489999948,
+      "firstRequestMs": 48.17239299998619,
+      "coldMemory": {
+        "total": {
+          "rss": 105807872,
+          "heapUsed": 35354160,
+          "heapTotal": 59420672
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 105807872,
+            "heapTotal": 59420672,
+            "heapUsed": 35354160,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 1785,
+      "c1": {
+        "count": 3407,
+        "mean": 2.9118329275021995,
+        "stddev": 1.563926889462055,
+        "min": 1.591745,
+        "p50": 2.272458,
+        "p90": 4.893612,
+        "p95": 6.615233,
+        "p99": 8.836166,
+        "p999": 12.820072,
+        "max": 20.801668,
+        "throughput": 340.6486949341211,
+        "elapsedMs": 10001.506098999991,
+        "bytes": 7355713,
+        "errors": 0
+      },
+      "c10": {
+        "count": 3710,
+        "mean": 26.976337495148176,
+        "stddev": 9.39628638772108,
+        "min": 2.571919,
+        "p50": 24.767126,
+        "p90": 39.161314,
+        "p95": 45.478013,
+        "p99": 62.151443,
+        "p999": 77.713952,
+        "max": 117.2675,
+        "throughput": 369.95379268653176,
+        "elapsedMs": 10028.279405000038,
+        "bytes": 8009890,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 304136192,
+          "heapUsed": 43675528,
+          "heapTotal": 171929600
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 304136192,
+            "heapTotal": 171929600,
+            "heapUsed": 43675528,
+            "external": 146337087,
+            "arrayBuffers": 142664855
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 264847360,
+          "heapUsed": 28180320,
+          "heapTotal": 170881024
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 264847360,
+            "heapTotal": 170881024,
+            "heapUsed": 28180320,
+            "external": 28896599,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        2.02,
+        2.14,
+        1.75
+      ]
+    },
+    {
+      "run": 4,
+      "variant": "veneer",
+      "page": "about",
+      "coldStartMs": 169.8042129999958,
+      "readyMs": 140.20319000002928,
+      "firstRequestMs": 29.601022999966517,
+      "coldMemory": {
+        "total": {
+          "rss": 68993024,
+          "heapUsed": 13160280,
+          "heapTotal": 20586496
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 68993024,
+            "heapTotal": 20586496,
+            "heapUsed": 13160280,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 2350,
+      "c1": {
+        "count": 4440,
+        "mean": 2.2290079092342387,
+        "stddev": 0.977915443536254,
+        "min": 1.410682,
+        "p50": 1.896262,
+        "p90": 3.843784,
+        "p95": 4.523972,
+        "p99": 5.819793,
+        "p999": 7.609589,
+        "max": 9.848028,
+        "throughput": 443.9249279886039,
+        "elapsedMs": 10001.691097000032,
+        "bytes": 4848480,
+        "errors": 0
+      },
+      "c10": {
+        "count": 5072,
+        "mean": 19.711806016758697,
+        "stddev": 6.236524847906533,
+        "min": 2.809521,
+        "p50": 18.203943,
+        "p90": 26.007819,
+        "p95": 34.355355,
+        "p99": 43.31749,
+        "p999": 52.918743,
+        "max": 105.564393,
+        "throughput": 506.19642973933503,
+        "elapsedMs": 10019.82570799999,
+        "bytes": 5538624,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 332111872,
+          "heapUsed": 26395904,
+          "heapTotal": 156377088
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 332111872,
+            "heapTotal": 156377088,
+            "heapUsed": 26395904,
+            "external": 133655069,
+            "arrayBuffers": 130051125
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 332111872,
+          "heapUsed": 14639648,
+          "heapTotal": 154017792
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 332111872,
+            "heapTotal": 154017792,
+            "heapUsed": 14639648,
+            "external": 16214581,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        1.97,
+        2.13,
+        1.76
+      ]
+    },
+    {
+      "run": 4,
+      "variant": "veneer-sidecar",
+      "page": "about",
+      "coldStartMs": 280.4770750000607,
+      "readyMs": 220.9579790000571,
+      "firstRequestMs": 59.51909600000363,
+      "coldMemory": {
+        "total": {
+          "rss": 144920576,
+          "heapUsed": 20771728,
+          "heapTotal": 38211584
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 79122432,
+            "heapTotal": 20062208,
+            "heapUsed": 11244872,
+            "external": 7929978,
+            "arrayBuffers": 4213897
+          },
+          "host": {
+            "rss": 65798144,
+            "heapTotal": 18149376,
+            "heapUsed": 9526856,
+            "external": 3837011,
+            "arrayBuffers": 83782
+          }
+        }
+      },
+      "warmupRequests": 2186,
+      "c1": {
+        "count": 3018,
+        "mean": 3.284563956925114,
+        "stddev": 1.5070738486201345,
+        "min": 2.082056,
+        "p50": 2.783609,
+        "p90": 5.173069,
+        "p95": 6.459088,
+        "p99": 9.493857,
+        "p999": 13.500572,
+        "max": 21.117267,
+        "throughput": 301.76594586389365,
+        "elapsedMs": 10001.128494999954,
+        "bytes": 3295656,
+        "errors": 0
+      },
+      "c10": {
+        "count": 4616,
+        "mean": 21.65746084922006,
+        "stddev": 7.352501082102139,
+        "min": 3.746495,
+        "p50": 19.894123,
+        "p90": 30.308921,
+        "p95": 36.338607,
+        "p99": 47.525438,
+        "p999": 59.358,
+        "max": 96.083309,
+        "throughput": 460.881165029549,
+        "elapsedMs": 10015.596969999955,
+        "bytes": 5040672,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 562622464,
+          "heapUsed": 56011304,
+          "heapTotal": 354230272
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 302903296,
+            "heapTotal": 153493504,
+            "heapUsed": 15199616,
+            "external": 24708534,
+            "arrayBuffers": 20999429
+          },
+          "host": {
+            "rss": 259719168,
+            "heapTotal": 200736768,
+            "heapUsed": 40811688,
+            "external": 4657038,
+            "arrayBuffers": 903790
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 562286592,
+          "heapUsed": 25334576,
+          "heapTotal": 304685056
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 302903296,
+            "heapTotal": 152444928,
+            "heapUsed": 13627648,
+            "external": 24708558,
+            "arrayBuffers": 27718
+          },
+          "host": {
+            "rss": 259383296,
+            "heapTotal": 152240128,
+            "heapUsed": 11706928,
+            "external": 4651800,
+            "arrayBuffers": 743357
+          }
+        }
+      },
+      "loadAverage": [
+        2.43,
+        2.24,
+        1.8
+      ]
+    },
+    {
+      "run": 4,
+      "variant": "fastboot",
+      "page": "posts",
+      "coldStartMs": 662.7429199999897,
+      "readyMs": 542.518104000017,
+      "firstRequestMs": 120.22481599997263,
+      "coldMemory": {
+        "total": {
+          "rss": 137166848,
+          "heapUsed": 34537784,
+          "heapTotal": 67358720
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 137166848,
+            "heapTotal": 67358720,
+            "heapUsed": 34537784,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 130,
+      "c1": {
+        "count": 256,
+        "mean": 39.0148276171875,
+        "stddev": 11.33875819316195,
+        "min": 25.770534,
+        "p50": 37.942326,
+        "p90": 53.448558,
+        "p95": 61.485479,
+        "p99": 74.565204,
+        "p999": 79.098553,
+        "max": 79.098553,
+        "throughput": 25.599471207082978,
+        "elapsedMs": 10000.206563999993,
+        "bytes": 32362752,
+        "errors": 0
+      },
+      "c10": {
+        "count": 258,
+        "mean": 393.76888689147273,
+        "stddev": 183.17268673968655,
+        "min": 29.392383,
+        "p50": 379.881615,
+        "p90": 493.305669,
+        "p95": 516.847342,
+        "p99": 1285.035066,
+        "p999": 2172.088731,
+        "max": 2172.088731,
+        "throughput": 24.9819779333382,
+        "elapsedMs": 10327.444876000052,
+        "bytes": 32615586,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 418476032,
+          "heapUsed": 114644816,
+          "heapTotal": 235769856
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 418476032,
+            "heapTotal": 235769856,
+            "heapUsed": 114644816,
+            "external": 79228223,
+            "arrayBuffers": 75555991
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 401821696,
+          "heapUsed": 29396600,
+          "heapTotal": 168923136
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 401821696,
+            "heapTotal": 168923136,
+            "heapUsed": 29396600,
+            "external": 3730775,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        2.07,
+        2.17,
+        1.8
+      ]
+    },
+    {
+      "run": 4,
+      "variant": "veneer",
+      "page": "posts",
+      "coldStartMs": 265.3639419999672,
+      "readyMs": 149.5678580000531,
+      "firstRequestMs": 115.79608399991412,
+      "coldMemory": {
+        "total": {
+          "rss": 100257792,
+          "heapUsed": 19404056,
+          "heapTotal": 32382976
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 100257792,
+            "heapTotal": 32382976,
+            "heapUsed": 19404056,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 202,
+      "c1": {
+        "count": 425,
+        "mean": 23.493399839999988,
+        "stddev": 8.43994425078684,
+        "min": 15.58787,
+        "p50": 18.790387,
+        "p90": 35.270341,
+        "p95": 39.651235,
+        "p99": 47.308096,
+        "p999": 52.047519,
+        "max": 52.047519,
+        "throughput": 42.487651958169394,
+        "elapsedMs": 10002.906266000005,
+        "bytes": 53251650,
+        "errors": 0
+      },
+      "c10": {
+        "count": 435,
+        "mean": 232.83820977931038,
+        "stddev": 80.65272060222438,
+        "min": 16.656425,
+        "p50": 225.699402,
+        "p90": 278.067737,
+        "p95": 293.258899,
+        "p99": 429.893497,
+        "p999": 1190.566665,
+        "max": 1190.566665,
+        "throughput": 42.38773437562381,
+        "elapsedMs": 10262.40270700003,
+        "bytes": 54504630,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 350859264,
+          "heapUsed": 63184960,
+          "heapTotal": 181817344
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 350859264,
+            "heapTotal": 181817344,
+            "heapUsed": 63184960,
+            "external": 20408861,
+            "arrayBuffers": 16804917
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 302469120,
+          "heapUsed": 15772904,
+          "heapTotal": 155865088
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 302469120,
+            "heapTotal": 155865088,
+            "heapUsed": 15772904,
+            "external": 20408885,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        1.84,
+        2.11,
+        1.79
+      ]
+    },
+    {
+      "run": 4,
+      "variant": "veneer-sidecar",
+      "page": "posts",
+      "coldStartMs": 367.2941390000051,
+      "readyMs": 236.12853900005575,
+      "firstRequestMs": 131.16559999994934,
+      "coldMemory": {
+        "total": {
+          "rss": 177664000,
+          "heapUsed": 21440408,
+          "heapTotal": 50532352
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 110616576,
+            "heapTotal": 32120832,
+            "heapUsed": 11128200,
+            "external": 7978879,
+            "arrayBuffers": 19517
+          },
+          "host": {
+            "rss": 67047424,
+            "heapTotal": 18411520,
+            "heapUsed": 10312208,
+            "external": 4389952,
+            "arrayBuffers": 571187
+          }
+        }
+      },
+      "warmupRequests": 188,
+      "c1": {
+        "count": 332,
+        "mean": 30.163721292168674,
+        "stddev": 9.712513422212954,
+        "min": 18.321562,
+        "p50": 28.604753,
+        "p90": 43.274849,
+        "p95": 49.864942,
+        "p99": 59.065809,
+        "p999": 74.289912,
+        "max": 74.289912,
+        "throughput": 33.103635254876096,
+        "elapsedMs": 10029.110019000014,
+        "bytes": 41598936,
+        "errors": 0
+      },
+      "c10": {
+        "count": 388,
+        "mean": 261.413483265464,
+        "stddev": 113.79346951991704,
+        "min": 24.21164,
+        "p50": 231.94728,
+        "p90": 417.416763,
+        "p95": 479.319407,
+        "p99": 615.794529,
+        "p999": 1291.457242,
+        "max": 1291.457242,
+        "throughput": 37.72171152263975,
+        "elapsedMs": 10285.853539999924,
+        "bytes": 48615624,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 545923072,
+          "heapUsed": 84022640,
+          "heapTotal": 328155136
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 354476032,
+            "heapTotal": 179458048,
+            "heapUsed": 50986248,
+            "external": 16605180,
+            "arrayBuffers": 12896075
+          },
+          "host": {
+            "rss": 191447040,
+            "heapTotal": 148697088,
+            "heapUsed": 33036392,
+            "external": 18083339,
+            "arrayBuffers": 14269817
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 545923072,
+          "heapUsed": 24930976,
+          "heapTotal": 300630016
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 354476032,
+            "heapTotal": 153505792,
+            "heapUsed": 14679640,
+            "external": 16605204,
+            "arrayBuffers": 19526
+          },
+          "host": {
+            "rss": 191447040,
+            "heapTotal": 147124224,
+            "heapUsed": 10251336,
+            "external": 3895453,
+            "arrayBuffers": 81916
+          }
+        }
+      },
+      "loadAverage": [
+        1.97,
+        2.11,
+        1.8
+      ]
+    },
+    {
+      "run": 4,
+      "variant": "fastboot",
+      "page": "post",
+      "coldStartMs": 585.670611999929,
+      "readyMs": 522.3836649999721,
+      "firstRequestMs": 63.286946999956854,
+      "coldMemory": {
+        "total": {
+          "rss": 109625344,
+          "heapUsed": 29070488,
+          "heapTotal": 60280832
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 109625344,
+            "heapTotal": 60280832,
+            "heapUsed": 29070488,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 927,
+      "c1": {
+        "count": 2079,
+        "mean": 4.785797512265518,
+        "stddev": 1.8989920093702142,
+        "min": 3.092986,
+        "p50": 4.031076,
+        "p90": 6.772182,
+        "p95": 9.628194,
+        "p99": 12.337885,
+        "p999": 14.877852,
+        "max": 16.713869,
+        "throughput": 207.87025247807503,
+        "elapsedMs": 10001.431061999989,
+        "bytes": 25580016,
+        "errors": 0
+      },
+      "c10": {
+        "count": 2211,
+        "mean": 45.28383386476704,
+        "stddev": 15.682129179641436,
+        "min": 6.850945,
+        "p50": 41.512444,
+        "p90": 70.876244,
+        "p95": 80.431699,
+        "p99": 93.899385,
+        "p999": 161.095196,
+        "max": 247.577225,
+        "throughput": 220.30652955106203,
+        "elapsedMs": 10036.016655999934,
+        "bytes": 27204144,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 292392960,
+          "heapUsed": 60328400,
+          "heapTotal": 172318720
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 292392960,
+            "heapTotal": 172318720,
+            "heapUsed": 60328400,
+            "external": 91811135,
+            "arrayBuffers": 88138903
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 291827712,
+          "heapUsed": 29411224,
+          "heapTotal": 171270144
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 291827712,
+            "heapTotal": 171270144,
+            "heapUsed": 29411224,
+            "external": 12119383,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        2.54,
+        2.25,
+        1.85
+      ]
+    },
+    {
+      "run": 4,
+      "variant": "veneer",
+      "page": "post",
+      "coldStartMs": 227.08089099999052,
+      "readyMs": 169.64826499996707,
+      "firstRequestMs": 57.43262600002345,
+      "coldMemory": {
+        "total": {
+          "rss": 76943360,
+          "heapUsed": 12433640,
+          "heapTotal": 21635072
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 76943360,
+            "heapTotal": 21635072,
+            "heapUsed": 12433640,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 1360,
+      "c1": {
+        "count": 2916,
+        "mean": 3.4071647880658436,
+        "stddev": 1.2979138949932192,
+        "min": 2.277639,
+        "p50": 3.017085,
+        "p90": 5.131436,
+        "p95": 6.428221,
+        "p99": 8.311003,
+        "p999": 9.675972,
+        "max": 10.500474,
+        "throughput": 291.42455463707415,
+        "elapsedMs": 10006.020266999956,
+        "bytes": 32624208,
+        "errors": 0
+      },
+      "c10": {
+        "count": 2795,
+        "mean": 35.82768933810379,
+        "stddev": 12.878407758798607,
+        "min": 3.327368,
+        "p50": 32.872589,
+        "p90": 51.445124,
+        "p95": 63.938287,
+        "p99": 80.712021,
+        "p999": 97.385676,
+        "max": 106.803186,
+        "throughput": 278.4245752497102,
+        "elapsedMs": 10038.62535300001,
+        "bytes": 31270460,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 294838272,
+          "heapUsed": 28747032,
+          "heapTotal": 156250112
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 294838272,
+            "heapTotal": 156250112,
+            "heapUsed": 28747032,
+            "external": 53963293,
+            "arrayBuffers": 50359349
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 291618816,
+          "heapUsed": 15321584,
+          "heapTotal": 155725824
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 291618816,
+            "heapTotal": 155725824,
+            "heapUsed": 15321584,
+            "external": 53963317,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        2.25,
+        2.19,
+        1.84
+      ]
+    },
+    {
+      "run": 4,
+      "variant": "veneer-sidecar",
+      "page": "post",
+      "coldStartMs": 321.3727030000882,
+      "readyMs": 239.40625900006853,
+      "firstRequestMs": 81.96644400001969,
+      "coldMemory": {
+        "total": {
+          "rss": 150691840,
+          "heapUsed": 22351384,
+          "heapTotal": 39260160
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 84627456,
+            "heapTotal": 20848640,
+            "heapUsed": 12788464,
+            "external": 7934883,
+            "arrayBuffers": 4218802
+          },
+          "host": {
+            "rss": 66064384,
+            "heapTotal": 18411520,
+            "heapUsed": 9562920,
+            "external": 3878793,
+            "arrayBuffers": 125564
+          }
+        }
+      },
+      "warmupRequests": 1213,
+      "c1": {
+        "count": 1886,
+        "mean": 5.2773339559915176,
+        "stddev": 2.3004534440425877,
+        "min": 2.941062,
+        "p50": 4.477332,
+        "p90": 8.027721,
+        "p95": 9.472744,
+        "p99": 14.122767,
+        "p999": 23.167198,
+        "max": 40.827657,
+        "throughput": 188.5757840218356,
+        "elapsedMs": 10001.284151000087,
+        "bytes": 21100568,
+        "errors": 0
+      },
+      "c10": {
+        "count": 2672,
+        "mean": 37.51719362724549,
+        "stddev": 13.853809804279418,
+        "min": 4.40272,
+        "p50": 34.439718,
+        "p90": 55.970162,
+        "p95": 67.313637,
+        "p99": 82.833347,
+        "p999": 119.88745,
+        "max": 178.749874,
+        "throughput": 265.6763367242408,
+        "elapsedMs": 10057.350357000018,
+        "bytes": 29894336,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 591028224,
+          "heapUsed": 87451528,
+          "heapTotal": 328802304
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 334589952,
+            "heapTotal": 158347264,
+            "heapUsed": 23475520,
+            "external": 49969811,
+            "arrayBuffers": 46260706
+          },
+          "host": {
+            "rss": 256438272,
+            "heapTotal": 170455040,
+            "heapUsed": 63976008,
+            "external": 19576190,
+            "arrayBuffers": 15828204
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 591028224,
+          "heapUsed": 25448880,
+          "heapTotal": 306520064
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 334589952,
+            "heapTotal": 155987968,
+            "heapUsed": 13997592,
+            "external": 49969835,
+            "arrayBuffers": 8427914
+          },
+          "host": {
+            "rss": 256438272,
+            "heapTotal": 150532096,
+            "heapUsed": 11451288,
+            "external": 19576214,
+            "arrayBuffers": 14313975
+          }
+        }
+      },
+      "loadAverage": [
+        2.11,
+        2.16,
+        1.84
+      ]
+    },
+    {
+      "run": 5,
+      "variant": "veneer",
+      "page": "about",
+      "coldStartMs": 209.7696879999712,
+      "readyMs": 166.59472399996594,
+      "firstRequestMs": 43.174964000005275,
+      "coldMemory": {
+        "total": {
+          "rss": 70209536,
+          "heapUsed": 13136728,
+          "heapTotal": 20324352
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 70209536,
+            "heapTotal": 20324352,
+            "heapUsed": 13136728,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 2090,
+      "c1": {
+        "count": 4335,
+        "mean": 2.2832766025374833,
+        "stddev": 1.2389768604548177,
+        "min": 1.3879,
+        "p50": 1.964508,
+        "p90": 3.834331,
+        "p95": 4.633538,
+        "p99": 6.00981,
+        "p999": 9.553393,
+        "max": 37.693709,
+        "throughput": 433.47324516436134,
+        "elapsedMs": 10000.617220000015,
+        "bytes": 4733820,
+        "errors": 0
+      },
+      "c10": {
+        "count": 4789,
+        "mean": 20.879387113384915,
+        "stddev": 7.080465432268404,
+        "min": 4.914363,
+        "p50": 18.927593,
+        "p90": 29.549208,
+        "p95": 34.619781,
+        "p99": 45.938232,
+        "p999": 63.307473,
+        "max": 123.802295,
+        "throughput": 477.83886714600703,
+        "elapsedMs": 10022.20691800001,
+        "bytes": 5229588,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 290103296,
+          "heapUsed": 19771712,
+          "heapTotal": 156901376
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 290103296,
+            "heapTotal": 156901376,
+            "heapUsed": 19771712,
+            "external": 70740509,
+            "arrayBuffers": 67136565
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 289398784,
+          "heapUsed": 14451264,
+          "heapTotal": 155590656
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 289398784,
+            "heapTotal": 155590656,
+            "heapUsed": 14451264,
+            "external": 70740533,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        1.73,
+        2.07,
+        1.82
+      ]
+    },
+    {
+      "run": 5,
+      "variant": "veneer-sidecar",
+      "page": "about",
+      "coldStartMs": 369.35336000006646,
+      "readyMs": 293.1308310000459,
+      "firstRequestMs": 76.22252900002059,
+      "coldMemory": {
+        "total": {
+          "rss": 144920576,
+          "heapUsed": 20844544,
+          "heapTotal": 38473728
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 79044608,
+            "heapTotal": 20062208,
+            "heapUsed": 11285680,
+            "external": 7929978,
+            "arrayBuffers": 4213897
+          },
+          "host": {
+            "rss": 65875968,
+            "heapTotal": 18411520,
+            "heapUsed": 9558864,
+            "external": 3837011,
+            "arrayBuffers": 83782
+          }
+        }
+      },
+      "warmupRequests": 1950,
+      "c1": {
+        "count": 2866,
+        "mean": 3.460806137822744,
+        "stddev": 1.8495305005237248,
+        "min": 2.1924,
+        "p50": 2.929435,
+        "p90": 5.362274,
+        "p95": 6.781283,
+        "p99": 10.080734,
+        "p999": 21.260625,
+        "max": 45.884727,
+        "throughput": 286.581767696599,
+        "elapsedMs": 10000.636198999942,
+        "bytes": 3129672,
+        "errors": 0
+      },
+      "c10": {
+        "count": 4487,
+        "mean": 22.28625413683971,
+        "stddev": 8.89908374376877,
+        "min": 3.262817,
+        "p50": 19.728887,
+        "p90": 33.987349,
+        "p95": 39.976239,
+        "p99": 52.075458,
+        "p999": 73.577532,
+        "max": 122.31182,
+        "throughput": 447.8363161366521,
+        "elapsedMs": 10019.285704000038,
+        "bytes": 4899804,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 522100736,
+          "heapUsed": 104811192,
+          "heapTotal": 352133120
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 266870784,
+            "heapTotal": 154279936,
+            "heapUsed": 15113528,
+            "external": 24708534,
+            "arrayBuffers": 20999429
+          },
+          "host": {
+            "rss": 255229952,
+            "heapTotal": 197853184,
+            "heapUsed": 89697664,
+            "external": 4750928,
+            "arrayBuffers": 997680
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 522231808,
+          "heapUsed": 27991400,
+          "heapTotal": 342433792
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 267001856,
+            "heapTotal": 152969216,
+            "heapUsed": 13541792,
+            "external": 24708558,
+            "arrayBuffers": 27718
+          },
+          "host": {
+            "rss": 255229952,
+            "heapTotal": 189464576,
+            "heapUsed": 14449608,
+            "external": 4750952,
+            "arrayBuffers": 979585
+          }
+        }
+      },
+      "loadAverage": [
+        2.02,
+        2.1,
+        1.83
+      ]
+    },
+    {
+      "run": 5,
+      "variant": "fastboot",
+      "page": "about",
+      "coldStartMs": 494.42081100004725,
+      "readyMs": 454.9189620000543,
+      "firstRequestMs": 39.501848999992944,
+      "coldMemory": {
+        "total": {
+          "rss": 104841216,
+          "heapUsed": 35079128,
+          "heapTotal": 59420672
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 104841216,
+            "heapTotal": 59420672,
+            "heapUsed": 35079128,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 1814,
+      "c1": {
+        "count": 3459,
+        "mean": 2.867269626481641,
+        "stddev": 1.459080696688525,
+        "min": 1.860048,
+        "p50": 2.348659,
+        "p90": 4.612982,
+        "p95": 6.590626,
+        "p99": 8.352684,
+        "p999": 11.274939,
+        "max": 24.277535,
+        "throughput": 345.80838913316535,
+        "elapsedMs": 10002.649180000066,
+        "bytes": 7467981,
+        "errors": 0
+      },
+      "c10": {
+        "count": 3895,
+        "mean": 25.68838898125803,
+        "stddev": 8.55403147255335,
+        "min": 4.272691,
+        "p50": 23.507891,
+        "p90": 35.515114,
+        "p95": 43.320247,
+        "p99": 56.398724,
+        "p999": 78.977948,
+        "max": 163.519974,
+        "throughput": 388.4421027158588,
+        "elapsedMs": 10027.234362000017,
+        "bytes": 8409305,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 408944640,
+          "heapUsed": 36596288,
+          "heapTotal": 172056576
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 408944640,
+            "heapTotal": 172056576,
+            "heapUsed": 36596288,
+            "external": 91811135,
+            "arrayBuffers": 88138903
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 408944640,
+          "heapUsed": 28025488,
+          "heapTotal": 171532288
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 408944640,
+            "heapTotal": 171532288,
+            "heapUsed": 28025488,
+            "external": 91811159,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        1.87,
+        2.06,
+        1.83
+      ]
+    },
+    {
+      "run": 5,
+      "variant": "veneer",
+      "page": "posts",
+      "coldStartMs": 245.39680200000294,
+      "readyMs": 146.7257779999636,
+      "firstRequestMs": 98.67102400003932,
+      "coldMemory": {
+        "total": {
+          "rss": 94978048,
+          "heapUsed": 19279856,
+          "heapTotal": 32645120
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 94978048,
+            "heapTotal": 32645120,
+            "heapUsed": 19279856,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 195,
+      "c1": {
+        "count": 433,
+        "mean": 23.071940023094694,
+        "stddev": 7.999626844164279,
+        "min": 15.252985,
+        "p50": 18.477158,
+        "p90": 35.286255,
+        "p95": 38.344522,
+        "p99": 45.295807,
+        "p999": 52.521081,
+        "max": 52.521081,
+        "throughput": 43.2579501233017,
+        "elapsedMs": 10009.720727999927,
+        "bytes": 54254034,
+        "errors": 0
+      },
+      "c10": {
+        "count": 428,
+        "mean": 236.18363939953264,
+        "stddev": 94.49325676941568,
+        "min": 40.628342,
+        "p50": 220.998043,
+        "p90": 308.364709,
+        "p95": 325.33801,
+        "p99": 591.523527,
+        "p999": 1322.340894,
+        "max": 1322.340894,
+        "throughput": 41.86280042773293,
+        "elapsedMs": 10223.874075000058,
+        "bytes": 53627544,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 393572352,
+          "heapUsed": 51199488,
+          "heapTotal": 182079488
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 393572352,
+            "heapTotal": 182079488,
+            "heapUsed": 51199488,
+            "external": 16214557,
+            "arrayBuffers": 12610613
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 393572352,
+          "heapUsed": 16031968,
+          "heapTotal": 155865088
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 393572352,
+            "heapTotal": 155865088,
+            "heapUsed": 16031968,
+            "external": 16214581,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        1.57,
+        1.97,
+        1.8
+      ]
+    },
+    {
+      "run": 5,
+      "variant": "veneer-sidecar",
+      "page": "posts",
+      "coldStartMs": 397.88532899995334,
+      "readyMs": 240.75864599994384,
+      "firstRequestMs": 157.1266830000095,
+      "coldMemory": {
+        "total": {
+          "rss": 167596032,
+          "heapUsed": 21435768,
+          "heapTotal": 50008064
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 101158912,
+            "heapTotal": 31858688,
+            "heapUsed": 11120336,
+            "external": 3735598,
+            "arrayBuffers": 19517
+          },
+          "host": {
+            "rss": 66437120,
+            "heapTotal": 18149376,
+            "heapUsed": 10315432,
+            "external": 4389952,
+            "arrayBuffers": 571187
+          }
+        }
+      },
+      "warmupRequests": 197,
+      "c1": {
+        "count": 377,
+        "mean": 26.48241379310344,
+        "stddev": 8.213914376165192,
+        "min": 17.281784,
+        "p50": 24.295434,
+        "p90": 37.014101,
+        "p95": 44.721107,
+        "p99": 52.062165,
+        "p999": 55.832417,
+        "max": 55.832417,
+        "throughput": 37.694552021474635,
+        "elapsedMs": 10001.445295999874,
+        "bytes": 47237346,
+        "errors": 0
+      },
+      "c10": {
+        "count": 438,
+        "mean": 231.05414153881284,
+        "stddev": 93.24605430079313,
+        "min": 31.990132,
+        "p50": 201.510353,
+        "p90": 378.624916,
+        "p95": 421.187784,
+        "p99": 553.854638,
+        "p999": 1021.24231,
+        "max": 1021.24231,
+        "throughput": 42.8876366466225,
+        "elapsedMs": 10212.73341799993,
+        "bytes": 54880524,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 561311744,
+          "heapUsed": 68287272,
+          "heapTotal": 329465856
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 346771456,
+            "heapTotal": 181293056,
+            "heapUsed": 57943704,
+            "external": 41917827,
+            "arrayBuffers": 37866135
+          },
+          "host": {
+            "rss": 214540288,
+            "heapTotal": 148172800,
+            "heapUsed": 10343568,
+            "external": 3895429,
+            "arrayBuffers": 81907
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 538804224,
+          "heapUsed": 24745088,
+          "heapTotal": 299057152
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 324263936,
+            "heapTotal": 151932928,
+            "heapUsed": 14511456,
+            "external": 3728631,
+            "arrayBuffers": 19526
+          },
+          "host": {
+            "rss": 214540288,
+            "heapTotal": 147124224,
+            "heapUsed": 10233632,
+            "external": 3895453,
+            "arrayBuffers": 81916
+          }
+        }
+      },
+      "loadAverage": [
+        2.29,
+        2.1,
+        1.85
+      ]
+    },
+    {
+      "run": 5,
+      "variant": "fastboot",
+      "page": "posts",
+      "coldStartMs": 685.351682000095,
+      "readyMs": 518.0009870000649,
+      "firstRequestMs": 167.3506950000301,
+      "coldMemory": {
+        "total": {
+          "rss": 132435968,
+          "heapUsed": 34535896,
+          "heapTotal": 67620864
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 132435968,
+            "heapTotal": 67620864,
+            "heapUsed": 34535896,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 141,
+      "c1": {
+        "count": 289,
+        "mean": 34.590611304498275,
+        "stddev": 10.064753713155788,
+        "min": 25.202012,
+        "p50": 29.226952,
+        "p90": 46.6455,
+        "p95": 50.264552,
+        "p99": 79.387337,
+        "p999": 83.559904,
+        "max": 83.559904,
+        "throughput": 28.872029502505818,
+        "elapsedMs": 10009.687749000033,
+        "bytes": 36534513,
+        "errors": 0
+      },
+      "c10": {
+        "count": 304,
+        "mean": 334.6005860098686,
+        "stddev": 151.47334197222338,
+        "min": 34.78621,
+        "p50": 324.96218,
+        "p90": 386.472099,
+        "p95": 411.706652,
+        "p99": 947.096694,
+        "p999": 1964.898229,
+        "max": 1964.898229,
+        "throughput": 29.490456207810862,
+        "elapsedMs": 10308.419709000038,
+        "bytes": 38430768,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 402776064,
+          "heapUsed": 107349392,
+          "heapTotal": 220041216
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 402776064,
+            "heapTotal": 220041216,
+            "heapUsed": 107349392,
+            "external": 45673791,
+            "arrayBuffers": 42001559
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 398573568,
+          "heapUsed": 30167552,
+          "heapTotal": 189108224
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 398573568,
+            "heapTotal": 189108224,
+            "heapUsed": 30167552,
+            "external": 45673815,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        1.85,
+        2.01,
+        1.83
+      ]
+    },
+    {
+      "run": 5,
+      "variant": "veneer",
+      "page": "post",
+      "coldStartMs": 193.9641990000382,
+      "readyMs": 148.15963000012562,
+      "firstRequestMs": 45.80456899991259,
+      "coldMemory": {
+        "total": {
+          "rss": 78098432,
+          "heapUsed": 12452600,
+          "heapTotal": 21372928
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 78098432,
+            "heapTotal": 21372928,
+            "heapUsed": 12452600,
+            "external": 7831207,
+            "arrayBuffers": 4222041
+          }
+        }
+      },
+      "warmupRequests": 1284,
+      "c1": {
+        "count": 2469,
+        "mean": 4.024810577156746,
+        "stddev": 2.1375331030909823,
+        "min": 1.888118,
+        "p50": 3.415115,
+        "p90": 6.232681,
+        "p95": 8.558182,
+        "p99": 11.65041,
+        "p999": 23.094288,
+        "max": 28.538216,
+        "throughput": 246.8680748724366,
+        "elapsedMs": 10001.293206000002,
+        "bytes": 27623172,
+        "errors": 0
+      },
+      "c10": {
+        "count": 2794,
+        "mean": 35.82005191159624,
+        "stddev": 14.170382394002287,
+        "min": 4.598234,
+        "p50": 32.055648,
+        "p90": 54.85158,
+        "p95": 62.779198,
+        "p99": 83.953723,
+        "p999": 103.035962,
+        "max": 169.054431,
+        "throughput": 278.5217305198172,
+        "elapsedMs": 10031.533247999847,
+        "bytes": 31259272,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 311709696,
+          "heapUsed": 40540600,
+          "heapTotal": 160182272
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 311709696,
+            "heapTotal": 160182272,
+            "heapUsed": 40540600,
+            "external": 108489245,
+            "arrayBuffers": 104885301
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 239009792,
+          "heapUsed": 15257560,
+          "heapTotal": 156774400
+        },
+        "byProcess": {
+          "veneer": {
+            "rss": 239009792,
+            "heapTotal": 156774400,
+            "heapUsed": 15257560,
+            "external": 108489269,
+            "arrayBuffers": 27710
+          }
+        }
+      },
+      "loadAverage": [
+        2.22,
+        2.08,
+        1.85
+      ]
+    },
+    {
+      "run": 5,
+      "variant": "veneer-sidecar",
+      "page": "post",
+      "coldStartMs": 302.43101099994965,
+      "readyMs": 225.5079230000265,
+      "firstRequestMs": 76.92308799992315,
+      "coldMemory": {
+        "total": {
+          "rss": 155213824,
+          "heapUsed": 22418504,
+          "heapTotal": 39522304
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 89370624,
+            "heapTotal": 21372928,
+            "heapUsed": 12825480,
+            "external": 7934883,
+            "arrayBuffers": 4218802
+          },
+          "host": {
+            "rss": 65843200,
+            "heapTotal": 18149376,
+            "heapUsed": 9593024,
+            "external": 3878793,
+            "arrayBuffers": 125564
+          }
+        }
+      },
+      "warmupRequests": 1319,
+      "c1": {
+        "count": 2213,
+        "mean": 4.490191667419794,
+        "stddev": 1.7963141619538132,
+        "min": 3.008641,
+        "p50": 3.798532,
+        "p90": 6.843066,
+        "p95": 8.318684,
+        "p99": 12.219639,
+        "p999": 18.791791,
+        "max": 19.298899,
+        "throughput": 221.23554085706655,
+        "elapsedMs": 10002.91359799984,
+        "bytes": 24759044,
+        "errors": 0
+      },
+      "c10": {
+        "count": 2985,
+        "mean": 33.54458061574545,
+        "stddev": 11.59424592909143,
+        "min": 3.93216,
+        "p50": 30.940163,
+        "p90": 48.50205,
+        "p95": 58.960867,
+        "p99": 73.596799,
+        "p999": 97.895378,
+        "max": 136.642935,
+        "throughput": 297.5604568448266,
+        "elapsedMs": 10031.574865999864,
+        "bytes": 33396180,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 574824448,
+          "heapUsed": 71072480,
+          "heapTotal": 324083712
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 319119360,
+            "heapTotal": 161492992,
+            "heapUsed": 35187024,
+            "external": 96215945,
+            "arrayBuffers": 92506840
+          },
+          "host": {
+            "rss": 255705088,
+            "heapTotal": 162590720,
+            "heapUsed": 35885456,
+            "external": 9670237,
+            "arrayBuffers": 5922251
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 574488576,
+          "heapUsed": 26351008,
+          "heapTotal": 305995776
+        },
+        "byProcess": {
+          "veneer-sidecar": {
+            "rss": 319119360,
+            "heapTotal": 155725824,
+            "heapUsed": 14701792,
+            "external": 96215969,
+            "arrayBuffers": 19526
+          },
+          "host": {
+            "rss": 255369216,
+            "heapTotal": 150269952,
+            "heapUsed": 11649216,
+            "external": 9670261,
+            "arrayBuffers": 4411018
+          }
+        }
+      },
+      "loadAverage": [
+        2.43,
+        2.14,
+        1.88
+      ]
+    },
+    {
+      "run": 5,
+      "variant": "fastboot",
+      "page": "post",
+      "coldStartMs": 536.3106869999319,
+      "readyMs": 466.4468620000407,
+      "firstRequestMs": 69.86382499989122,
+      "coldMemory": {
+        "total": {
+          "rss": 110444544,
+          "heapUsed": 28987912,
+          "heapTotal": 60018688
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 110444544,
+            "heapTotal": 60018688,
+            "heapUsed": 28987912,
+            "external": 7930298,
+            "arrayBuffers": 4252823
+          }
+        }
+      },
+      "warmupRequests": 1045,
+      "c1": {
+        "count": 2190,
+        "mean": 4.542945735159822,
+        "stddev": 1.9386458917316838,
+        "min": 2.983151,
+        "p50": 3.740693,
+        "p90": 6.318957,
+        "p95": 9.064932,
+        "p99": 11.822694,
+        "p999": 18.137796,
+        "max": 27.182679,
+        "throughput": 218.97212611838194,
+        "elapsedMs": 10001.272942000069,
+        "bytes": 26945760,
+        "errors": 0
+      },
+      "c10": {
+        "count": 2360,
+        "mean": 42.42920925847464,
+        "stddev": 14.246211261853544,
+        "min": 6.660618,
+        "p50": 39.851807,
+        "p90": 61.384075,
+        "p95": 74.356694,
+        "p99": 88.119183,
+        "p999": 127.825798,
+        "max": 214.411535,
+        "throughput": 235.18356830940948,
+        "elapsedMs": 10034.714657000033,
+        "bytes": 29037440,
+        "errors": 0
+      },
+      "afterMemory": {
+        "total": {
+          "rss": 313765888,
+          "heapUsed": 57955376,
+          "heapTotal": 173105152
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 313765888,
+            "heapTotal": 173105152,
+            "heapUsed": 57955376,
+            "external": 87616831,
+            "arrayBuffers": 83944599
+          }
+        }
+      },
+      "afterGcMemory": {
+        "total": {
+          "rss": 313618432,
+          "heapUsed": 27874992,
+          "heapTotal": 171008000
+        },
+        "byProcess": {
+          "fastboot": {
+            "rss": 313618432,
+            "heapTotal": 171008000,
+            "heapUsed": 27874992,
+            "external": 3730775,
+            "arrayBuffers": 58528
+          }
+        }
+      },
+      "loadAverage": [
+        2.07,
+        2.08,
+        1.87
+      ]
+    }
+  ],
+  "summary": {
+    "about": {
+      "fastboot": {
+        "coldStartMs": {
+          "median": 504.900335000013,
+          "min": 487.513741999981,
+          "max": 637.1150609999895,
+          "runs": 5
+        },
+        "readyMs": {
+          "median": 460.81219999998575,
+          "min": 439.3413489999948,
+          "max": 580.4573470000178,
+          "runs": 5
+        },
+        "firstRequestMs": {
+          "median": 44.08813500002725,
+          "min": 39.501848999992944,
+          "max": 56.65771399997175,
+          "runs": 5
+        },
+        "coldRssMB": {
+          "median": 99.984375,
+          "min": 99.734375,
+          "max": 100.90625,
+          "runs": 5
+        },
+        "c1p50": {
+          "median": 2.509391,
+          "min": 2.272458,
+          "max": 2.763231,
+          "runs": 5
+        },
+        "c1p95": {
+          "median": 6.790872,
+          "min": 6.590626,
+          "max": 7.378485,
+          "runs": 5
+        },
+        "c1p99": {
+          "median": 9.216867,
+          "min": 8.352684,
+          "max": 10.19653,
+          "runs": 5
+        },
+        "c1mean": {
+          "median": 3.018260140591642,
+          "min": 2.867269626481641,
+          "max": 3.210472735360725,
+          "runs": 5
+        },
+        "c1throughput": {
+          "median": 327.8348522647561,
+          "min": 309.05904374276986,
+          "max": 345.80838913316535,
+          "runs": 5
+        },
+        "c10p50": {
+          "median": 24.767126,
+          "min": 23.507891,
+          "max": 26.835503,
+          "runs": 5
+        },
+        "c10p95": {
+          "median": 43.942912,
+          "min": 43.320247,
+          "max": 51.304474,
+          "runs": 5
+        },
+        "c10p99": {
+          "median": 59.558265,
+          "min": 54.423971,
+          "max": 66.288588,
+          "runs": 5
+        },
+        "c10mean": {
+          "median": 26.730390703555265,
+          "min": 25.545492399744546,
+          "max": 29.44236749338045,
+          "runs": 5
+        },
+        "c10throughput": {
+          "median": 373.3429869856656,
+          "min": 338.83495428537833,
+          "max": 390.838977398739,
+          "runs": 5
+        },
+        "afterRssMB": {
+          "median": 346.60546875,
+          "min": 290.046875,
+          "max": 397.58203125,
+          "runs": 5
+        },
+        "afterHeapUsedMB": {
+          "median": 34.90093994140625,
+          "min": 29.70299530029297,
+          "max": 41.65222930908203,
+          "runs": 5
+        },
+        "liveHeapMB": {
+          "median": 26.727188110351562,
+          "min": 26.671607971191406,
+          "max": 26.887527465820312,
+          "runs": 5
+        }
+      },
+      "veneer": {
+        "coldStartMs": {
+          "median": 181.55939800001215,
+          "min": 168.79404599999907,
+          "max": 222.0328799999843,
+          "runs": 5
+        },
+        "readyMs": {
+          "median": 150.71127600001637,
+          "min": 139.53710599999977,
+          "max": 176.30208900000434,
+          "runs": 5
+        },
+        "firstRequestMs": {
+          "median": 30.848121999995783,
+          "min": 29.256939999999304,
+          "max": 45.730790999979945,
+          "runs": 5
+        },
+        "coldRssMB": {
+          "median": 66.05078125,
+          "min": 65.796875,
+          "max": 71.99609375,
+          "runs": 5
+        },
+        "c1p50": {
+          "median": 1.994063,
+          "min": 1.896262,
+          "max": 2.056028,
+          "runs": 5
+        },
+        "c1p95": {
+          "median": 4.898457,
+          "min": 4.523972,
+          "max": 7.428251,
+          "runs": 5
+        },
+        "c1p99": {
+          "median": 6.312804,
+          "min": 5.819793,
+          "max": 11.551376,
+          "runs": 5
+        },
+        "c1mean": {
+          "median": 2.350575030655891,
+          "min": 2.2290079092342387,
+          "max": 2.83018898400914,
+          "runs": 5
+        },
+        "c1throughput": {
+          "median": 420.7715033761653,
+          "min": 350.1661260144847,
+          "max": 443.9249279886039,
+          "runs": 5
+        },
+        "c10p50": {
+          "median": 18.674984,
+          "min": 18.203943,
+          "max": 21.415599,
+          "runs": 5
+        },
+        "c10p95": {
+          "median": 35.324884,
+          "min": 34.355355,
+          "max": 43.206036,
+          "runs": 5
+        },
+        "c10p99": {
+          "median": 46.870315,
+          "min": 43.31749,
+          "max": 58.902859,
+          "runs": 5
+        },
+        "c10mean": {
+          "median": 20.56576461057397,
+          "min": 19.711806016758697,
+          "max": 24.14462050168915,
+          "runs": 5
+        },
+        "c10throughput": {
+          "median": 485.2405453427728,
+          "min": 413.45444964351583,
+          "max": 506.19642973933503,
+          "runs": 5
+        },
+        "afterRssMB": {
+          "median": 300.27734375,
+          "min": 250.1015625,
+          "max": 322.140625,
+          "runs": 5
+        },
+        "afterHeapUsedMB": {
+          "median": 22.77130889892578,
+          "min": 18.85577392578125,
+          "max": 25.9212646484375,
+          "runs": 5
+        },
+        "liveHeapMB": {
+          "median": 13.918960571289062,
+          "min": 13.613662719726562,
+          "max": 13.961456298828125,
+          "runs": 5
+        }
+      },
+      "veneer-sidecar": {
+        "coldStartMs": {
+          "median": 304.55045000000246,
+          "min": 280.4770750000607,
+          "max": 369.35336000006646,
+          "runs": 5
+        },
+        "readyMs": {
+          "median": 238.9080180000019,
+          "min": 220.9579790000571,
+          "max": 293.1308310000459,
+          "runs": 5
+        },
+        "firstRequestMs": {
+          "median": 67.122738999984,
+          "min": 59.51909600000363,
+          "max": 76.22252900002059,
+          "runs": 5
+        },
+        "coldRssMB": {
+          "median": 138.20703125,
+          "min": 137.15625,
+          "max": 138.52734375,
+          "runs": 5
+        },
+        "c1p50": {
+          "median": 2.907124,
+          "min": 2.783609,
+          "max": 2.990565,
+          "runs": 5
+        },
+        "c1p95": {
+          "median": 6.976449,
+          "min": 6.459088,
+          "max": 8.41795,
+          "runs": 5
+        },
+        "c1p99": {
+          "median": 10.266671,
+          "min": 9.493857,
+          "max": 13.023206,
+          "runs": 5
+        },
+        "c1mean": {
+          "median": 3.460806137822744,
+          "min": 3.284563956925114,
+          "max": 3.7514248435374173,
+          "runs": 5
+        },
+        "c1throughput": {
+          "median": 286.581767696599,
+          "min": 264.5254252830821,
+          "max": 301.76594586389365,
+          "runs": 5
+        },
+        "c10p50": {
+          "median": 20.569595,
+          "min": 19.728887,
+          "max": 22.290009,
+          "runs": 5
+        },
+        "c10p95": {
+          "median": 39.979247,
+          "min": 36.338607,
+          "max": 45.303748,
+          "runs": 5
+        },
+        "c10p99": {
+          "median": 52.538386,
+          "min": 47.525438,
+          "max": 62.807514,
+          "runs": 5
+        },
+        "c10mean": {
+          "median": 22.51439772004506,
+          "min": 21.65746084922006,
+          "max": 25.06838749172933,
+          "runs": 5
+        },
+        "c10throughput": {
+          "median": 443.2391621156906,
+          "min": 397.9516028694647,
+          "max": 460.881165029549,
+          "runs": 5
+        },
+        "afterRssMB": {
+          "median": 522.18359375,
+          "min": 497.9140625,
+          "max": 565.4609375,
+          "runs": 5
+        },
+        "afterHeapUsedMB": {
+          "median": 69.55390930175781,
+          "min": 53.416542053222656,
+          "max": 99.95574188232422,
+          "runs": 5
+        },
+        "liveHeapMB": {
+          "median": 24.864105224609375,
+          "min": 24.160934448242188,
+          "max": 26.694679260253906,
+          "runs": 5
+        }
+      }
+    },
+    "posts": {
+      "fastboot": {
+        "coldStartMs": {
+          "median": 668.5485470000422,
+          "min": 574.489035999999,
+          "max": 701.471669999999,
+          "runs": 5
+        },
+        "readyMs": {
+          "median": 518.0009870000649,
+          "min": 444.83774000000267,
+          "max": 542.518104000017,
+          "runs": 5
+        },
+        "firstRequestMs": {
+          "median": 167.3506950000301,
+          "min": 120.22481599997263,
+          "max": 178.568993999972,
+          "runs": 5
+        },
+        "coldRssMB": {
+          "median": 126.62109375,
+          "min": 124.109375,
+          "max": 130.8125,
+          "runs": 5
+        },
+        "c1p50": {
+          "median": 32.733051,
+          "min": 29.226952,
+          "max": 37.942326,
+          "runs": 5
+        },
+        "c1p95": {
+          "median": 58.634009,
+          "min": 50.264552,
+          "max": 61.485479,
+          "runs": 5
+        },
+        "c1p99": {
+          "median": 74.565204,
+          "min": 61.115277,
+          "max": 80.168759,
+          "runs": 5
+        },
+        "c1mean": {
+          "median": 36.75142587867647,
+          "min": 34.590611304498275,
+          "max": 39.4029074488189,
+          "runs": 5
+        },
+        "c1throughput": {
+          "median": 27.17252836188042,
+          "min": 25.34758661779258,
+          "max": 28.872029502505818,
+          "runs": 5
+        },
+        "c10p50": {
+          "median": 348.433808,
+          "min": 324.96218,
+          "max": 379.881615,
+          "runs": 5
+        },
+        "c10p95": {
+          "median": 461.735016,
+          "min": 411.706652,
+          "max": 516.847342,
+          "runs": 5
+        },
+        "c10p99": {
+          "median": 1285.035066,
+          "min": 947.096694,
+          "max": 1450.613492,
+          "runs": 5
+        },
+        "c10mean": {
+          "median": 358.317317503521,
+          "min": 334.6005860098686,
+          "max": 393.76888689147273,
+          "runs": 5
+        },
+        "c10throughput": {
+          "median": 27.39396551405642,
+          "min": 24.9819779333382,
+          "max": 29.490456207810862,
+          "runs": 5
+        },
+        "afterRssMB": {
+          "median": 389.91015625,
+          "min": 384.1171875,
+          "max": 443.78125,
+          "runs": 5
+        },
+        "afterHeapUsedMB": {
+          "median": 102.37635803222656,
+          "min": 55.373321533203125,
+          "max": 109.33381652832031,
+          "runs": 5
+        },
+        "liveHeapMB": {
+          "median": 28.54224395751953,
+          "min": 27.545578002929688,
+          "max": 28.996200561523438,
+          "runs": 5
+        }
+      },
+      "veneer": {
+        "coldStartMs": {
+          "median": 245.39680200000294,
+          "min": 224.3738769999909,
+          "max": 323.73942599998554,
+          "runs": 5
+        },
+        "readyMs": {
+          "median": 148.53346300008707,
+          "min": 136.2916009999899,
+          "max": 196.0658140000305,
+          "runs": 5
+        },
+        "firstRequestMs": {
+          "median": 98.67102400003932,
+          "min": 83.95036299992353,
+          "max": 127.67361199995503,
+          "runs": 5
+        },
+        "coldRssMB": {
+          "median": 95.61328125,
+          "min": 90.578125,
+          "max": 103.36328125,
+          "runs": 5
+        },
+        "c1p50": {
+          "median": 18.790387,
+          "min": 18.411838,
+          "max": 26.029565,
+          "runs": 5
+        },
+        "c1p95": {
+          "median": 39.651235,
+          "min": 38.344522,
+          "max": 52.031472,
+          "runs": 5
+        },
+        "c1p99": {
+          "median": 48.253485,
+          "min": 45.295807,
+          "max": 58.512589,
+          "runs": 5
+        },
+        "c1mean": {
+          "median": 23.493399839999988,
+          "min": 23.071940023094694,
+          "max": 29.24010961403507,
+          "runs": 5
+        },
+        "c1throughput": {
+          "median": 42.487651958169394,
+          "min": 34.141328083305176,
+          "max": 43.2579501233017,
+          "runs": 5
+        },
+        "c10p50": {
+          "median": 225.699402,
+          "min": 220.96664,
+          "max": 288.48655,
+          "runs": 5
+        },
+        "c10p95": {
+          "median": 319.424419,
+          "min": 281.541273,
+          "max": 372.501251,
+          "runs": 5
+        },
+        "c10p99": {
+          "median": 429.893497,
+          "min": 314.34304,
+          "max": 869.159421,
+          "runs": 5
+        },
+        "c10mean": {
+          "median": 236.18363939953264,
+          "min": 230.5070368063782,
+          "max": 299.84331334117655,
+          "runs": 5
+        },
+        "c10throughput": {
+          "median": 41.86280042773293,
+          "min": 32.9191384337406,
+          "max": 43.01400274602195,
+          "runs": 5
+        },
+        "afterRssMB": {
+          "median": 331.41015625,
+          "min": 325,
+          "max": 375.33984375,
+          "runs": 5
+        },
+        "afterHeapUsedMB": {
+          "median": 48.82763671875,
+          "min": 36.65740203857422,
+          "max": 60.25787353515625,
+          "runs": 5
+        },
+        "liveHeapMB": {
+          "median": 15.007133483886719,
+          "min": 14.786575317382812,
+          "max": 15.289276123046875,
+          "runs": 5
+        }
+      },
+      "veneer-sidecar": {
+        "coldStartMs": {
+          "median": 397.88532899995334,
+          "min": 330.1966109999921,
+          "max": 421.5895470000105,
+          "runs": 5
+        },
+        "readyMs": {
+          "median": 240.75864599994384,
+          "min": 213.7454049999942,
+          "max": 269.2941340000252,
+          "runs": 5
+        },
+        "firstRequestMs": {
+          "median": 152.29541299998527,
+          "min": 116.45120599999791,
+          "max": 157.1266830000095,
+          "runs": 5
+        },
+        "coldRssMB": {
+          "median": 166.09765625,
+          "min": 159.83203125,
+          "max": 169.43359375,
+          "runs": 5
+        },
+        "c1p50": {
+          "median": 27.82481,
+          "min": 24.295434,
+          "max": 28.70675,
+          "runs": 5
+        },
+        "c1p95": {
+          "median": 48.692762,
+          "min": 42.617616,
+          "max": 50.150285,
+          "runs": 5
+        },
+        "c1p99": {
+          "median": 59.065809,
+          "min": 52.062165,
+          "max": 73.428948,
+          "runs": 5
+        },
+        "c1mean": {
+          "median": 30.163721292168674,
+          "min": 26.32846356052631,
+          "max": 31.206616718749995,
+          "runs": 5
+        },
+        "c1throughput": {
+          "median": 33.103635254876096,
+          "min": 31.991562852332226,
+          "max": 37.915917956084876,
+          "runs": 5
+        },
+        "c10p50": {
+          "median": 231.94728,
+          "min": 201.510353,
+          "max": 258.928461,
+          "runs": 5
+        },
+        "c10p95": {
+          "median": 479.319407,
+          "min": 421.187784,
+          "max": 530.66299,
+          "runs": 5
+        },
+        "c10p99": {
+          "median": 615.794529,
+          "min": 553.854638,
+          "max": 672.783582,
+          "runs": 5
+        },
+        "c10mean": {
+          "median": 261.413483265464,
+          "min": 231.05414153881284,
+          "max": 280.73997664444437,
+          "runs": 5
+        },
+        "c10throughput": {
+          "median": 37.72171152263975,
+          "min": 35.20669478146493,
+          "max": 42.8876366466225,
+          "runs": 5
+        },
+        "afterRssMB": {
+          "median": 535.30859375,
+          "min": 478.49609375,
+          "max": 550.62109375,
+          "runs": 5
+        },
+        "afterHeapUsedMB": {
+          "median": 80.13023376464844,
+          "min": 36.218406677246094,
+          "max": 97.548583984375,
+          "runs": 5
+        },
+        "liveHeapMB": {
+          "median": 23.675575256347656,
+          "min": 23.45915985107422,
+          "max": 24.16302490234375,
+          "runs": 5
+        }
+      }
+    },
+    "post": {
+      "fastboot": {
+        "coldStartMs": {
+          "median": 536.3106869999319,
+          "min": 514.8825660001021,
+          "max": 712.0508469999768,
+          "runs": 5
+        },
+        "readyMs": {
+          "median": 466.4468620000407,
+          "min": 447.7417210000567,
+          "max": 617.4337999999989,
+          "runs": 5
+        },
+        "firstRequestMs": {
+          "median": 67.14084500004537,
+          "min": 60.07113399999798,
+          "max": 94.6170469999779,
+          "runs": 5
+        },
+        "coldRssMB": {
+          "median": 104.58984375,
+          "min": 104.0390625,
+          "max": 105.46484375,
+          "runs": 5
+        },
+        "c1p50": {
+          "median": 4.152208,
+          "min": 3.740693,
+          "max": 4.863044,
+          "runs": 5
+        },
+        "c1p95": {
+          "median": 9.541096,
+          "min": 9.064932,
+          "max": 12.538624,
+          "runs": 5
+        },
+        "c1p99": {
+          "median": 12.337885,
+          "min": 11.822694,
+          "max": 18.794947,
+          "runs": 5
+        },
+        "c1mean": {
+          "median": 4.879075683668463,
+          "min": 4.542945735159822,
+          "max": 5.773342420289861,
+          "runs": 5
+        },
+        "c1throughput": {
+          "median": 203.85388291071618,
+          "min": 172.33112223835315,
+          "max": 218.97212611838194,
+          "runs": 5
+        },
+        "c10p50": {
+          "median": 41.96414,
+          "min": 39.851807,
+          "max": 51.594842,
+          "runs": 5
+        },
+        "c10p95": {
+          "median": 80.431699,
+          "min": 74.356694,
+          "max": 93.874077,
+          "runs": 5
+        },
+        "c10p99": {
+          "median": 101.21319,
+          "min": 88.119183,
+          "max": 123.305498,
+          "runs": 5
+        },
+        "c10mean": {
+          "median": 45.532131184915904,
+          "min": 42.42920925847464,
+          "max": 55.10442428642104,
+          "runs": 5
+        },
+        "c10throughput": {
+          "median": 218.88953698612198,
+          "min": 181.03185972533652,
+          "max": 235.18356830940948,
+          "runs": 5
+        },
+        "afterRssMB": {
+          "median": 299.23046875,
+          "min": 273.52734375,
+          "max": 301.6796875,
+          "runs": 5
+        },
+        "afterHeapUsedMB": {
+          "median": 47.927284240722656,
+          "min": 36.3143310546875,
+          "max": 57.53364562988281,
+          "runs": 5
+        },
+        "liveHeapMB": {
+          "median": 28.048728942871094,
+          "min": 26.583663940429688,
+          "max": 28.190147399902344,
+          "runs": 5
+        }
+      },
+      "veneer": {
+        "coldStartMs": {
+          "median": 222.21244699996896,
+          "min": 193.9641990000382,
+          "max": 227.08089099999052,
+          "runs": 5
+        },
+        "readyMs": {
+          "median": 169.1440639999928,
+          "min": 148.15963000012562,
+          "max": 173.52824499999406,
+          "runs": 5
+        },
+        "firstRequestMs": {
+          "median": 51.39009299999452,
+          "min": 40.37842299998738,
+          "max": 57.43262600002345,
+          "runs": 5
+        },
+        "coldRssMB": {
+          "median": 73.64453125,
+          "min": 73.0625,
+          "max": 74.50390625,
+          "runs": 5
+        },
+        "c1p50": {
+          "median": 3.017085,
+          "min": 2.773277,
+          "max": 3.540816,
+          "runs": 5
+        },
+        "c1p95": {
+          "median": 6.793786,
+          "min": 6.369854,
+          "max": 10.40477,
+          "runs": 5
+        },
+        "c1p99": {
+          "median": 9.153217,
+          "min": 8.311003,
+          "max": 15.825752,
+          "runs": 5
+        },
+        "c1mean": {
+          "median": 3.4758262437828393,
+          "min": 3.384987562222979,
+          "max": 4.429613140499552,
+          "runs": 5
+        },
+        "c1throughput": {
+          "median": 285.4984846025926,
+          "min": 224.17294344659086,
+          "max": 293.2386182660917,
+          "runs": 5
+        },
+        "c10p50": {
+          "median": 32.055648,
+          "min": 31.291355,
+          "max": 35.842513,
+          "runs": 5
+        },
+        "c10p95": {
+          "median": 62.779198,
+          "min": 59.66415,
+          "max": 69.286977,
+          "runs": 5
+        },
+        "c10p99": {
+          "median": 80.712021,
+          "min": 76.684877,
+          "max": 86.259678,
+          "runs": 5
+        },
+        "c10mean": {
+          "median": 35.82005191159624,
+          "min": 34.237679540013694,
+          "max": 39.50832516337804,
+          "runs": 5
+        },
+        "c10throughput": {
+          "median": 278.5217305198172,
+          "min": 252.544272219824,
+          "max": 291.38661281151474,
+          "runs": 5
+        },
+        "afterRssMB": {
+          "median": 297.26953125,
+          "min": 281.1796875,
+          "max": 333.98828125,
+          "runs": 5
+        },
+        "afterHeapUsedMB": {
+          "median": 27.415306091308594,
+          "min": 21.93975830078125,
+          "max": 38.66252899169922,
+          "runs": 5
+        },
+        "liveHeapMB": {
+          "median": 14.552383422851562,
+          "min": 14.54144287109375,
+          "max": 14.611801147460938,
+          "runs": 5
+        }
+      },
+      "veneer-sidecar": {
+        "coldStartMs": {
+          "median": 321.3727030000882,
+          "min": 281.9971039999509,
+          "max": 442.6055950000009,
+          "runs": 5
+        },
+        "readyMs": {
+          "median": 239.40625900006853,
+          "min": 212.14297899999656,
+          "max": 341.3944350000238,
+          "runs": 5
+        },
+        "firstRequestMs": {
+          "median": 81.70688899996458,
+          "min": 69.85412499995437,
+          "max": 101.2111599999771,
+          "runs": 5
+        },
+        "coldRssMB": {
+          "median": 144.234375,
+          "min": 143.7109375,
+          "max": 148.34375,
+          "runs": 5
+        },
+        "c1p50": {
+          "median": 4.254916,
+          "min": 3.798532,
+          "max": 4.477332,
+          "runs": 5
+        },
+        "c1p95": {
+          "median": 9.200657,
+          "min": 8.252464,
+          "max": 14.794373,
+          "runs": 5
+        },
+        "c1p99": {
+          "median": 12.301574,
+          "min": 11.857626,
+          "max": 22.933267,
+          "runs": 5
+        },
+        "c1mean": {
+          "median": 4.825562319107657,
+          "min": 4.490191667419794,
+          "max": 6.0136623412322345,
+          "runs": 5
+        },
+        "c1throughput": {
+          "median": 206.1146958055222,
+          "min": 165.39521759906657,
+          "max": 221.23554085706655,
+          "runs": 5
+        },
+        "c10p50": {
+          "median": 33.082309,
+          "min": 30.940163,
+          "max": 34.439718,
+          "runs": 5
+        },
+        "c10p95": {
+          "median": 65.100923,
+          "min": 58.960867,
+          "max": 68.426339,
+          "runs": 5
+        },
+        "c10p99": {
+          "median": 81.309765,
+          "min": 73.596799,
+          "max": 87.762293,
+          "runs": 5
+        },
+        "c10mean": {
+          "median": 36.03798026340409,
+          "min": 33.54458061574545,
+          "max": 37.687603208207804,
+          "runs": 5
+        },
+        "c10throughput": {
+          "median": 276.81133374348707,
+          "min": 264.8766134660849,
+          "max": 297.5604568448266,
+          "runs": 5
+        },
+        "afterRssMB": {
+          "median": 549.53515625,
+          "min": 498.2109375,
+          "max": 590.79296875,
+          "runs": 5
+        },
+        "afterHeapUsedMB": {
+          "median": 83.40027618408203,
+          "min": 43.11097717285156,
+          "max": 87.08113098144531,
+          "runs": 5
+        },
+        "liveHeapMB": {
+          "median": 24.269943237304688,
+          "min": 23.99864959716797,
+          "max": 25.130279541015625,
+          "runs": 5
+        }
+      }
+    }
+  }
+}

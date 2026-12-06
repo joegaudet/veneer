@@ -18,7 +18,12 @@ final class NodeSidecar
 {
     public const START_SECONDS = 30;
 
+    /** The token of the sidecar of withToken(). */
+    public const TOKEN = 'e2e-laravel-token-0123456789abcdef0123';
+
     private static ?self $instance = null;
+
+    private static ?self $withToken = null;
 
     /** @param resource $process */
     private function __construct(private $process, private readonly string $log, public readonly string $url) {}
@@ -34,7 +39,22 @@ final class NodeSidecar
         return self::$instance;
     }
 
-    public static function start(): self
+    /** Starts one sidecar that needs TOKEN for all the tests of the process, and stops it at the end. */
+    public static function withToken(): self
+    {
+        if (self::$withToken === null) {
+            self::$withToken = self::start(self::TOKEN);
+            register_shutdown_function(fn () => self::$withToken?->stop());
+        }
+
+        return self::$withToken;
+    }
+
+    /**
+     * Starts a sidecar. With a token, the sidecar needs it (VENEER_SIDECAR_TOKEN). With no token,
+     * the sidecar gets no VENEER_SIDECAR_TOKEN, also when the environment of the tests has one.
+     */
+    public static function start(?string $token = null): self
     {
         $root = getenv('VENEER_ROOT') ?: dirname(__DIR__, 4);
         $cli = "{$root}/packages/ssr/dist/cli.js";
@@ -48,11 +68,16 @@ final class NodeSidecar
         $log = tempnam(sys_get_temp_dir(), 'veneer-sidecar-');
         $error = "The command \"{$node}\" did not start. Put Node 24 on the PATH, or set VENEER_NODE.";
         try {
+            $env = getenv();
+            unset($env['VENEER_SIDECAR_TOKEN']);
+            if ($token !== null) {
+                $env['VENEER_SIDECAR_TOKEN'] = $token;
+            }
             $process = proc_open([$node, $cli, $app, '--port', '0'], [
                 0 => ['file', '/dev/null', 'r'],
                 1 => ['file', $log, 'w'],
                 2 => ['file', $log, 'a'],
-            ], $pipes);
+            ], $pipes, null, $env);
         } catch (ErrorException $warning) {
             // Laravel changes the warning of proc_open() into an ErrorException.
             throw new RuntimeException($error, 0, $warning);

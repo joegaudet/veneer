@@ -15,6 +15,7 @@ import httpx
 from .client import (
     DEFAULT_SIDECAR_URL,
     Result,
+    auth_headers,
     check_answer,
     endpoint,
     island_payload,
@@ -35,11 +36,17 @@ class AsyncClient:
     """
 
     def __init__(
-        self, url: str = DEFAULT_SIDECAR_URL, *, timeout: float = 2, encoder: Encoder = None
+        self,
+        url: str = DEFAULT_SIDECAR_URL,
+        *,
+        timeout: float = 2,
+        encoder: Encoder = None,
+        token: str | None = None,
     ) -> None:
         self.url = url
         self.timeout = timeout
         self.encoder = encoder
+        self._headers = auth_headers(token)
 
     async def render(
         self,
@@ -69,19 +76,19 @@ class AsyncClient:
 
     async def _post(self, path: str, payload: Mapping[str, Any]) -> str:
         data = to_json(payload, self.encoder).encode("utf-8")
-        return check_answer(*await self._send("POST", path, data))
+        return check_answer(*await self._send("POST", path, data), has_token=bool(self._headers))
 
     async def _send(self, method: str, path: str, data: bytes | None) -> tuple[int, str]:
         """Sends the request. Returns the status and the body. Raises `Unavailable` when there
         is no answer.
         """
         url = endpoint(self.url, path)
-        headers = {"content-type": "application/json", "accept": "application/json"}
+        headers = dict(self._headers)
+        if data is not None:
+            headers.update({"content-type": "application/json", "accept": "application/json"})
         try:
             async with httpx.AsyncClient(timeout=self.timeout, trust_env=False) as http:
-                response = await http.request(
-                    method, url, content=data, headers=headers if data is not None else None
-                )
+                response = await http.request(method, url, content=data, headers=headers)
         except httpx.TimeoutException as error:
             raise no_answer(url, self.timeout, TimeoutError()) from error
         except httpx.TransportError as error:

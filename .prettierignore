@@ -31,3 +31,7 @@ python/veneer-django/src/veneer_django/templates/
 
 # The build of the demos for Vercel.
 demos/.vercel/
+# The tooling spike: prototypes with stock-tool probes that Prettier cannot read (spikes/tooling/REPORT.md).
+spikes/
+# The benchmark results: bench/run.mjs writes them.
+bench/results/

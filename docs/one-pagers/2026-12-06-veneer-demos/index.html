@@ -532,6 +532,7 @@ img{max-width:100%;height:auto}
       <tr><td>2026-12-06</td><td>Joe Gaudet (agent)</td><td>Step 2 is done and passes the gate. The demo shows the real output of <code>rewriteLiterals</code> and of <code>veneer adopt</code> (<code>rewriteModule</code>), which the build writes to <code>generated.json</code>; the browser does not load the compiler. The compiler writes <code>{{array "ember" "ssr"}}</code> with no parentheses, so the demo shows that form. The demo shows no private field, so its title is "Literals and template strings".</td></tr>
       <tr><td>2026-12-06</td><td>Joe Gaudet (agent)</td><td>Decision of Joe: step 4 waits until <code>@veneer-ts/ember-source</code> is on npm after the first Veneer release. The Vercel build does not build ember-source.</td></tr>
       <tr><td>2026-12-06</td><td>Joe Gaudet (agent)</td><td>The demo pages get the Workbench footer and a Home link, as the other Workbench sites. The pages are built again with the edge skillsaw CLI (main, 3ca9a7b), and the text passes its STE check.</td></tr>
+      <tr><td>2026-12-06</td><td>Joe Gaudet (agent)</td><td>Main got token auth for the sidecar. The demo sidecar on Vercel is public, so it now needs the token too. The token is the secret <code>VENEER_SIDECAR_TOKEN</code> of the Vercel project, and GitHub stores no token. The host sends it, and a request with no token gets 401. The demo branches merge with main in one PR, with the section on the patched ember-source.</td></tr>
     </tbody>
   </table></div>
 </section>

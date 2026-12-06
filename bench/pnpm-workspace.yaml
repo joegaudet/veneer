@@ -1,0 +1,8 @@
+# The benchmark is a workspace of its own, with its own lockfile: the root install and CI do not
+# install ember-cli and FastBoot.
+packages:
+  - fastboot
+
+# esbuild installs its binary with a script.
+allowBuilds:
+  esbuild: true

@@ -52,6 +52,8 @@ Start the render sidecar next to the Laravel server. It is the `veneer-sidecar` 
 npx veneer-sidecar dist/ssr/ssr.js --port 4300 --host 127.0.0.1
 ```
 
+To give the sidecar a token, see [The token](#the-token).
+
 ## Configure
 
 The config works with no change. To change it, publish the file `config/veneer.php`:
@@ -63,6 +65,7 @@ php artisan vendor:publish --tag=veneer-config
 | Key               | Default                                        | Description                                                                                                                |
 | ----------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `sidecar_url`     | `env('VENEER_URL')` or `http://127.0.0.1:4300` | The URL of the render sidecar.                                                                                             |
+| `token`           | `env('VENEER_TOKEN')` or `null`                | The token of the sidecar. See [The token](#the-token). `null` or `''` gives no token.                                      |
 | `timeout`         | `2`                                            | The time limit in seconds to connect to the sidecar, and for all of one request.                                           |
 | `forward_headers` | `['accept-language']`                          | The request headers that go to the sidecar. The package writes each name in lower case. No other header goes.              |
 | `fallback`        | `true`                                         | When the sidecar is not available, render the page for the browser only. When `false`, throw `Veneer\Laravel\Unavailable`. |
@@ -209,7 +212,9 @@ The sidecar is not available when:
 
 When the sidecar refuses the request (a 4xx status), `Veneer::render()` throws
 `Veneer\Laravel\RenderError` with the message of the sidecar. A fallback does not help in this
-case: the request does not keep the contract. Fix the code of the host.
+case: the request does not keep the contract. Fix the code of the host. A 401 also throws
+`Veneer\Laravel\RenderError`: the message tells that the client has no token, or that its token
+is incorrect. Fix the `token` key of the config.
 
 To turn off the fallback, set `'fallback' => false`. `Veneer::render()` then throws
 `Veneer\Laravel\Unavailable`.
@@ -285,7 +290,7 @@ To turn off the fallback, set `'fallback' => false`. The directive then throws
 use Veneer\Laravel\Client;
 use Veneer\Laravel\Markup;
 
-$client = new Client('http://127.0.0.1:4300', timeout: 2);
+$client = new Client('http://127.0.0.1:4300', timeout: 2, token: env('VENEER_TOKEN'));
 $result = $client->render('/posts/1', ['accept-language' => 'en'], ['post' => ['title' => 'Hello']]);
 $result->status;       // 200
 $result->head;         // '<title>Hello</title>'
@@ -305,10 +310,49 @@ throws `InvalidArgumentException` for a bad name or for props that are not a JSO
 then sends no request. The client uses the HTTP client of Laravel (`Http`), so `Http::fake()`
 works in the tests of your app. It does not use the HTTP proxy of the environment.
 
+With a token, each request (also `healthy()`) has the header `Authorization: Bearer TOKEN`. A
+token with a character that is not visible ASCII throws `InvalidArgumentException`, and the
+message does not show it.
+
+## The token
+
+Give the same token to the sidecar and to Laravel. Use a token of 32 or more visible ASCII
+characters, with no space, for example the output of `openssl rand -hex 32`.
+
+- The sidecar reads the token from the file of `--token-file <path>`, or else from the env var
+  `VENEER_SIDECAR_TOKEN`. There is no `--token` option: the process list shows each argument.
+
+  ```bash
+  npx veneer-sidecar dist/ssr/ssr.js --host 10.0.0.5 --token-file /run/secrets/veneer-token
+  ```
+
+- Laravel reads the env var `VENEER_TOKEN` (`'token' => env('VENEER_TOKEN')` in
+  `config/veneer.php`). Put it in `.env`, not in the published config file:
+
+  ```dotenv
+  VENEER_TOKEN=0123...
+  ```
+
+With a token, the sidecar answers 401 to each request with no token or an incorrect token. Only
+`GET /health` does not need it. The 401 throws `Veneer\Laravel\RenderError`, with no fallback.
+
+Without a token, the sidecar renders for each computer that can connect to it. So it does not
+start with no token on a host that is not a loopback address (`127.0.0.0/8`, `::1` or
+`localhost`), for example `--host 0.0.0.0` in a container. To start it on such a host with no
+token, for example on a private network that you trust, add `--allow-no-token`.
+
+The package does not write the token to a log or into the message of an exception. The token
+parameter of the `Client` constructor has `#[\SensitiveParameter]`, so a stack trace does not
+show it. `var_dump()` and `print_r()` of a `Client` show `[FILTERED]` in place of the token.
+`php artisan config:show veneer` shows the token: do not run it where other persons can see the
+output. With an http URL, the token goes on the network as clear text: on a network that you do
+not trust, put the sidecar behind HTTPS.
+
 ## Security
 
-- Run the sidecar on a private address only, for example `127.0.0.1`. The sidecar trusts the
-  host. The package writes the HTML of the sidecar into the page as it is.
+- Run the sidecar on a private address, for example `127.0.0.1`, and give it a token. The
+  sidecar renders for each client that has its token. See [The token](#the-token). The package
+  writes the HTML of the sidecar into the page as it is.
 - The props are in the source of the page, in the state script or in the props script of an
   island. Each user who can see the page can read them. Send only the data that the user may
   see. Do not send a secret, a token or the data of a different user. An API resource helps you
@@ -333,7 +377,8 @@ client with `Http::fake()` and with real sockets, and feature tests through the 
 small app (`workbench/`) with Orchestra Testbench.
 
 The suite `e2e` starts the real sidecar with the blog app of the tests of `@veneer-ts/ssr`
-(`packages/ssr/tests/fixtures/blog-app.mjs`):
+(`packages/ssr/tests/fixtures/blog-app.mjs`). A second sidecar has a token: the tests render with
+the token, and get `Veneer\Laravel\RenderError` with no token and with an incorrect token:
 
 ```bash
 vendor/bin/pest --testsuite=e2e

@@ -19,9 +19,9 @@ const shell = ({ title, body, script, nav = navFor('ssr') }) =>
   `<title>${escape(title)}</title><link rel="stylesheet" href="/demo.css">` +
   `<script type="module" src="${script}"></script></head><body>${nav}<main>${body}</main></body></html>`
 
-export function createHost({ sidecarUrl, parentOrigin, timeout = 15_000 }) {
+export function createHost({ sidecarUrl, parentOrigin, token, timeout = 15_000 }) {
   // A cold start of the sidecar function can take some seconds.
-  const sidecar = createSidecarClient({ url: sidecarUrl, timeout })
+  const sidecar = createSidecarClient({ url: sidecarUrl, timeout, token })
   const veneer = script =>
     createVeneer({
       render: sidecar.render,

@@ -12,6 +12,13 @@ export interface SidecarClientOptions {
   timeout?: number
   /** The fetch function. The default is the global `fetch`. */
   fetch?: typeof globalThis.fetch
+  /**
+   * The token of the sidecar (`VENEER_SIDECAR_TOKEN` or `--token-file` of `veneer-sidecar`).
+   * Each request then has the header `Authorization: Bearer TOKEN`. With no token or an empty
+   * token, the requests have no `Authorization` header. The client does not read an env var:
+   * give it the token, for example `process.env.VENEER_TOKEN` or a secret of the Worker.
+   */
+  token?: string
 }
 
 /** A renderer and an island renderer that call a sidecar over HTTP. */
@@ -30,7 +37,10 @@ export interface SidecarClient {
  * a sidecar that runs as its own process. It is the Node form of `Veneer::Client` (Rails) and
  * `veneer_django.client` (Django).
  *
- * - A 4xx answer throws a `RenderRefusedError` with the message of the sidecar.
+ * - A 4xx answer throws a `RenderRefusedError` with the message of the sidecar. For a 401, the
+ *   message tells that the client has no token, or that its token is incorrect.
+ * - No message of an error has the token. A token with a character that is not visible ASCII
+ *   throws a `TypeError` at once, with no token in the message.
  * - A refused connection, the time limit, a 5xx answer, a body that is not JSON and an answer
  *   that does not keep the contract throw a `RendererUnavailableError`: the adapters then fall
  *   back to the page for the browser.
@@ -41,6 +51,8 @@ export function createSidecarClient(options: SidecarClientOptions = {}): Sidecar
   const base = sidecarUrl(options.url ?? DEFAULT_SIDECAR_URL)
   const timeout = options.timeout ?? 2000
   const fetch = options.fetch ?? globalThis.fetch
+  const token = clientToken(options.token)
+  const authorization: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {}
 
   /** Sends one request. A failure with no answer throws a `RendererUnavailableError`. */
   async function send(path: string, init: RequestInit): Promise<{ status: number; text: string }> {
@@ -71,7 +83,7 @@ export function createSidecarClient(options: SidecarClientOptions = {}): Sidecar
   async function post(path: string, payload: unknown): Promise<unknown> {
     const { status, text } = await send(path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      headers: { ...authorization, 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify(payload),
     })
     if (status >= 200 && status < 300) {
@@ -83,6 +95,9 @@ export function createSidecarClient(options: SidecarClientOptions = {}): Sidecar
         })
       }
     }
+    // The answer of the sidecar to a missing or bad token has no detail: the client knows if it
+    // sent a token.
+    if (status === 401) throw new RenderRefusedError(token ? BAD_TOKEN : NO_TOKEN, status)
     const message = errorMessage(text)
     if (status >= 400 && status < 500)
       throw new RenderRefusedError(message ?? `the sidecar answered ${status}`, status)
@@ -101,12 +116,29 @@ export function createSidecarClient(options: SidecarClientOptions = {}): Sidecar
     },
     healthy: async () => {
       try {
-        return (await send('/health', { method: 'GET' })).status === 200
+        return (await send('/health', { method: 'GET', headers: authorization })).status === 200
       } catch {
         return false
       }
     },
   }
+}
+
+const NO_TOKEN =
+  'the sidecar answered 401: the client has no token. Give the client the token of the sidecar.'
+const BAD_TOKEN =
+  'the sidecar answered 401: the token of the client is incorrect. Give the client the token of the sidecar.'
+
+/**
+ * The token of the options, or undefined for no token or an empty token. It throws a `TypeError`
+ * for a token that cannot go in a header as it is. The message does not show the token: the
+ * error of `fetch` for a bad header shows the value of the header.
+ */
+function clientToken(token: unknown): string | undefined {
+  if (token === undefined || token === '') return undefined
+  if (typeof token !== 'string' || !/^[\x21-\x7e]+$/.test(token))
+    throw new TypeError('the token must be a string of visible ASCII characters, with no space')
+  return token
 }
 
 /** The URL of the sidecar with no `/` at the end. It throws a `TypeError` for a bad URL. */

@@ -8,6 +8,7 @@ Each test runs with the sync client (`veneer.Client`) and with the async client
 import datetime
 import decimal
 import json
+import traceback
 
 import anyio
 import pytest
@@ -329,6 +330,91 @@ def test_island_does_not_use_an_http_proxy(client, sidecar, refused_url, monkeyp
     monkeypatch.setenv("HTTP_PROXY", refused_url)
     sidecar.answer_json(200, {"status": 200, "html": ISLAND_HTML})
     assert client.island("PostCard") == ISLAND_HTML
+
+
+TOKEN = "python-test-token-0123456789abcdef0123"
+NO_TOKEN = (
+    "the sidecar answered 401: the client has no token. Give the client the token of the sidecar."
+)
+BAD_TOKEN = (
+    "the sidecar answered 401: the token of the client is incorrect. "
+    "Give the client the token of the sidecar."
+)
+
+
+def test_the_token_goes_in_the_authorization_header_of_each_request(make, sidecar):
+    client = make(sidecar.url, timeout=1, token=TOKEN)
+    sidecar.answer_result()
+    client.render("/")
+    sidecar.answer_json(200, {"status": 200, "html": ISLAND_HTML})
+    client.island("PostCard")
+    client.healthy()
+    assert [
+        (received.path, received.headers.get("authorization")) for received in sidecar.requests
+    ] == [
+        ("/render", f"Bearer {TOKEN}"),
+        ("/island", f"Bearer {TOKEN}"),
+        ("/health", f"Bearer {TOKEN}"),
+    ]
+
+
+def test_no_token_and_an_empty_token_send_no_authorization_header(make, sidecar):
+    sidecar.answer_result()
+    make(sidecar.url).render("/")
+    make(sidecar.url, token=None).render("/")
+    make(sidecar.url, token="").render("/")
+    assert [received.headers.get("authorization") for received in sidecar.requests] == [None] * 3
+
+
+@pytest.mark.parametrize("call", ["render", "island"])
+def test_a_401_raises_a_render_error_that_tells_that_the_client_has_no_token(client, sidecar, call):
+    sidecar.answer_json(401, {"error": "unauthorized"})
+    with pytest.raises(RenderError) as raised:
+        client.render("/") if call == "render" else client.island("PostCard")
+    assert str(raised.value) == NO_TOKEN
+    assert raised.value.status == 401
+
+
+@pytest.mark.parametrize("call", ["render", "island"])
+def test_a_401_raises_a_render_error_that_tells_that_the_token_is_incorrect(make, sidecar, call):
+    sidecar.answer_json(401, {"error": "unauthorized"})
+    client = make(sidecar.url, timeout=1, token=TOKEN)
+    with pytest.raises(RenderError) as raised:
+        client.render("/") if call == "render" else client.island("PostCard")
+    assert str(raised.value) == BAD_TOKEN
+    assert raised.value.status == 401
+    assert TOKEN not in "".join(traceback.format_exception(raised.value))
+
+
+def test_no_error_message_has_the_token(make, sidecar, refused_url):
+    errors = []
+    with pytest.raises(Unavailable) as raised:
+        make(refused_url, token=TOKEN).render("/")
+    errors.append(raised.value)
+    sidecar.answer_json(500, {"error": "the render failed"})
+    with pytest.raises(Unavailable) as raised:
+        make(sidecar.url, timeout=1, token=TOKEN).render("/")
+    errors.append(raised.value)
+    for error in errors:
+        assert TOKEN not in "".join(traceback.format_exception(error))
+
+
+@pytest.mark.parametrize(
+    ("token", "kind"),
+    [
+        (f"{TOKEN} x", ValueError),
+        (f"{TOKEN}\n", ValueError),
+        (f"{TOKEN}é", ValueError),
+        (7, TypeError),
+    ],
+    ids=["space", "line break", "not ascii", "not a string"],
+)
+def test_a_token_that_is_not_visible_ascii_is_an_error_that_does_not_show_it(make, token, kind):
+    with pytest.raises(kind) as raised:
+        make("http://127.0.0.1:4300", token=token)
+    assert (
+        str(raised.value) == "the token must be a string of visible ASCII characters, with no space"
+    )
 
 
 def test_the_errors_are_veneer_errors():

@@ -1,0 +1,3 @@
+# The quick mode is a smoke test. Its results are not for the README or the site.
+results/*-quick.json
+results/*-quick.md

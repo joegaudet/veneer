@@ -20,9 +20,11 @@ function packageConfig(): array
 
 it('has the defaults of the Rails gem and the Django package', function () {
     $restore = setEnv('VENEER_URL', '');
+    $restoreToken = setEnv('VENEER_TOKEN', '');
     try {
         expect(packageConfig())->toBe([
             'sidecar_url' => 'http://127.0.0.1:4300',
+            'token' => null,
             'timeout' => 2,
             'forward_headers' => ['accept-language'],
             'fallback' => true,
@@ -31,6 +33,16 @@ it('has the defaults of the Rails gem and the Django package', function () {
             'lang' => null,
             'root_id' => null,
         ]);
+    } finally {
+        $restore();
+        $restoreToken();
+    }
+});
+
+it('takes the token from the env var VENEER_TOKEN', function () {
+    $restore = setEnv('VENEER_TOKEN', 'env-token-0123456789abcdef0123456789');
+    try {
+        expect(packageConfig()['token'])->toBe('env-token-0123456789abcdef0123456789');
     } finally {
         $restore();
     }

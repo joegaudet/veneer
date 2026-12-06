@@ -3,6 +3,8 @@
 //
 // - app/islands/[name]/route.ts and app/down/islands/[name]/route.ts: the island
 // - app/[[...path]]/route.ts and app/down/[[...path]]/route.ts: the page, with `veneer.page()`
+// - the same routes under app/token, app/token-none and app/token-wrong: a sidecar that needs a
+//   token, with the token of `process.env.VENEER_TOKEN`, with no token and with WRONG_TOKEN
 //
 // `dispatch()` calls them as Next.js does: with a `NextRequest`, and the context `{ params }`
 // (a promise). When a handler throws, Next.js answers 500: here the text has the error.
@@ -11,13 +13,18 @@
 import { NextRequest } from 'next/dist/server/web/spec-extension/request'
 import { createSidecarClient } from '@veneer-ts/ssr/fetch'
 import { createVeneer } from '../../dist/index.js'
-import { ISLAND_PROPS, OPTIONS, PAGE_PROPS } from '../../../ssr/tests/runtimes/fixtures.mjs'
+import {
+  ISLAND_PROPS,
+  OPTIONS,
+  PAGE_PROPS,
+  WRONG_TOKEN,
+} from '../../../ssr/tests/runtimes/fixtures.mjs'
 
 const warnings = []
 const logger = { warn: message => void warnings.push(message) }
 
-function routes(url) {
-  const { render, renderIsland } = createSidecarClient({ url })
+function routes(url, token) {
+  const { render, renderIsland } = createSidecarClient({ url, token })
   const veneer = createVeneer({ render, renderIsland, ...OPTIONS, logger })
   return {
     page: veneer.page(() => PAGE_PROPS),
@@ -33,7 +40,13 @@ function routes(url) {
 
 const { env } = globalThis.process
 const live = routes(env.VENEER_URL)
-const down = routes(env.VENEER_DOWN_URL)
+// The first segment of the path selects the handlers. Each other path goes to `live`.
+const prefixes = {
+  down: routes(env.VENEER_DOWN_URL),
+  token: routes(env.VENEER_TOKEN_URL, env.VENEER_TOKEN),
+  'token-none': routes(env.VENEER_TOKEN_URL),
+  'token-wrong': routes(env.VENEER_TOKEN_URL, WRONG_TOKEN),
+}
 
 const json = value =>
   new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } })
@@ -49,7 +62,10 @@ async function dispatch(incoming) {
       require: typeof globalThis.require,
       setImmediate: typeof globalThis.setImmediate,
     })
-  const [handlers, rest] = path.startsWith('/down/') ? [down, path.slice(5)] : [live, path]
+  const first = path.split('/')[1]
+  const [handlers, rest] = Object.hasOwn(prefixes, first)
+    ? [prefixes[first], path.slice(first.length + 1)]
+    : [live, path]
   const island = /^\/islands\/([^/]+)$/.exec(rest)
   try {
     if (island)

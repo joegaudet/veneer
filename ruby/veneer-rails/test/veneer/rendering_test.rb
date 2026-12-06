@@ -190,6 +190,39 @@ class RenderingTest < ActionDispatch::IntegrationTest
     assert_equal "props must be an object", error.message
   end
 
+  TOKEN = "rails-test-token-0123456789abcdef0123"
+
+  def test_sends_the_token_of_the_configuration
+    Veneer.config.token = TOKEN
+    @sidecar.answer_json(200, PAGE)
+
+    get "/posts/1?tab=comments"
+
+    assert_response 200
+    assert_equal "Bearer #{TOKEN}", @sidecar.requests.last.headers["authorization"]
+  end
+
+  def test_raises_a_render_error_on_401_and_does_not_fall_back
+    @sidecar.answer_json(401, { "error" => "unauthorized" })
+
+    error = assert_raises(Veneer::RenderError) { get "/posts/1" }
+
+    assert_equal 401, error.status
+    assert_equal "the sidecar answered 401: the client has no token. Give the client the token of the sidecar.",
+                 error.message
+  end
+
+  def test_the_warning_of_the_fallback_does_not_have_the_token
+    Veneer.config.token = TOKEN
+    @sidecar.stop
+
+    get "/posts/1?tab=comments"
+
+    assert_response 200
+    assert_match(/veneer: the sidecar is not available/, VeneerTestApp::LOG.string)
+    refute_includes VeneerTestApp::LOG.string, TOKEN
+  end
+
   def test_an_app_layout_uses_the_helpers
     @sidecar.answer_json(200, PAGE)
 

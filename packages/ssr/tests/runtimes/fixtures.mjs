@@ -22,3 +22,9 @@ export const REQUEST_HEADERS = {
   cookie: 'session=secret',
   'x-private': 'do not forward',
 }
+
+/**
+ * A token that the sidecar of the token tests does not have. The routes of `/token-wrong` send it.
+ * The real token comes to the app in the env var `VENEER_TOKEN`, as a secret does.
+ */
+export const WRONG_TOKEN = 'a-wrong-runtime-token-0123456789abcdef'

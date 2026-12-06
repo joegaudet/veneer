@@ -1,0 +1,2 @@
+{ "name": "veneer-editors-spike", "private": true, "type": "module",
+  "devDependencies": { "vscode-textmate": "^9.2.0", "vscode-oniguruma": "^2.0.1" } }

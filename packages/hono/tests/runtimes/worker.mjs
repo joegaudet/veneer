@@ -12,6 +12,9 @@ export default {
       runtime: globalThis.navigator.userAgent,
       url: env.VENEER_URL,
       downUrl: env.VENEER_DOWN_URL,
+      tokenUrl: env.VENEER_TOKEN_URL,
+      // In production, the token is a secret of the Worker: `wrangler secret put VENEER_TOKEN`.
+      token: env.VENEER_TOKEN,
     })
     return app.fetch(request, env, context)
   },

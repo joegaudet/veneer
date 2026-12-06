@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import {
   createSidecar,
   createSidecarClient,
+  createVeneerHost,
   DEFAULT_SIDECAR_URL,
   islandMarkup,
   IslandNotFoundError,
@@ -368,6 +369,137 @@ describe('createSidecarClient: an answer that is not a render', () => {
   })
 })
 
+const TOKEN = 'client-test-token-0123456789abcdef'
+const NO_TOKEN =
+  'the sidecar answered 401: the client has no token. Give the client the token of the sidecar.'
+const BAD_TOKEN =
+  'the sidecar answered 401: the token of the client is incorrect. Give the client the token of the sidecar.'
+
+describe('createSidecarClient: the token', () => {
+  it('sends the token in the Authorization header of each request', async () => {
+    const sidecar = await fakeSidecar(response => {
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(
+        JSON.stringify(sidecar.seen.at(-1)!.url === '/island' ? { status: 200, html: '' } : page),
+      )
+    })
+    const client = createSidecarClient({ url: sidecar.url, token: TOKEN })
+    await client.render({ url: '/a', headers: {}, props: {} })
+    await client.renderIsland({ name: 'Card', props: {}, headers: {} })
+    expect(await client.healthy()).toBe(true)
+    expect(sidecar.seen.map(request => [request.url, request.headers['authorization']])).toEqual([
+      ['/render', `Bearer ${TOKEN}`],
+      ['/island', `Bearer ${TOKEN}`],
+      ['/health', `Bearer ${TOKEN}`],
+    ])
+  })
+
+  it('sends no Authorization header with no token or an empty token', async () => {
+    const sidecar = await fakeSidecar(json(200, page))
+    await createSidecarClient({ url: sidecar.url }).render({ url: '/a', headers: {}, props: {} })
+    await createSidecarClient({ url: sidecar.url, token: '' }).render({
+      url: '/a',
+      headers: {},
+      props: {},
+    })
+    expect(sidecar.seen.map(request => request.headers['authorization'])).toEqual([
+      undefined,
+      undefined,
+    ])
+  })
+
+  it('renders a page and an island with a sidecar that needs the token', async () => {
+    const url = await listen(createSidecar({ render: echo, renderIsland: card, token: TOKEN }))
+    const client = createSidecarClient({ url, token: TOKEN })
+    expect((await client.render({ url: '/a', headers: {}, props: {} })).body).toBe('<p>/a </p>')
+    expect(
+      (await client.renderIsland({ name: 'Card', props: { title: 'Hi' }, headers: {} })).html,
+    ).toBe(islandMarkup({ name: 'Card', props: { title: 'Hi' }, body: '<p>Hi</p>' }))
+  })
+
+  it('gives a 401 as a RenderRefusedError that tells that the client has no token', async () => {
+    const url = await listen(createSidecar({ render: echo, renderIsland: card, token: TOKEN }))
+    const client = createSidecarClient({ url })
+    for (const call of [
+      client.render({ url: '/a', headers: {}, props: {} }),
+      client.renderIsland({ name: 'Card', props: {}, headers: {} }),
+    ]) {
+      const error = await rejection(call)
+      expect(error).toBeInstanceOf(RenderRefusedError)
+      expect(error.message).toBe(NO_TOKEN)
+      expect((error as RenderRefusedError).sidecarStatus).toBe(401)
+      expect(isRendererUnavailable(error)).toBe(false)
+    }
+  })
+
+  it('gives a 401 as a RenderRefusedError that tells that the token is incorrect, with no token in it', async () => {
+    const url = await listen(createSidecar({ render: echo, renderIsland: card, token: TOKEN }))
+    const wrong = 'a-wrong-client-token-0123456789abcdef'
+    const client = createSidecarClient({ url, token: wrong })
+    for (const call of [
+      client.render({ url: '/a', headers: {}, props: {} }),
+      client.renderIsland({ name: 'Card', props: {}, headers: {} }),
+    ]) {
+      const error = await rejection(call)
+      expect(error).toBeInstanceOf(RenderRefusedError)
+      expect(error.message).toBe(BAD_TOKEN)
+      expect((error as RenderRefusedError).sidecarStatus).toBe(401)
+      expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain(wrong)
+    }
+  })
+
+  it('does not put the token in the message of an error or of a warning of the fallback', async () => {
+    const down = createSidecarClient({ url: await closedUrl(), token: TOKEN })
+    const slow = await fakeSidecar(response => setTimeout(() => json(200, page)(response), 500))
+    const failed = await fakeSidecar(json(500, { error: 'the render failed' }))
+    const errors = [
+      await rejection(down.render({ url: '/', headers: {}, props: {} })),
+      await rejection(
+        createSidecarClient({ url: slow.url, timeout: 50, token: TOKEN }).render({
+          url: '/',
+          headers: {},
+          props: {},
+        }),
+      ),
+      await rejection(
+        createSidecarClient({ url: failed.url, token: TOKEN }).render({
+          url: '/',
+          headers: {},
+          props: {},
+        }),
+      ),
+    ]
+    for (const error of errors) {
+      expect(error).toBeInstanceOf(RendererUnavailableError)
+      expect(`${error.message} ${String(error.cause)} ${error.stack}`).not.toContain(TOKEN)
+    }
+    const warnings: string[] = []
+    const host = createVeneerHost({
+      ...down,
+      logger: { warn: message => void warnings.push(message) },
+    })
+    await host.page({ url: '/', headers: {} })
+    await host.island({ name: 'Card', headers: {} })
+    expect(warnings).toHaveLength(2)
+    for (const warning of warnings) expect(warning).not.toContain(TOKEN)
+  })
+
+  it('refuses a token with a character that is not visible ASCII, and does not show the token', () => {
+    for (const token of [`${TOKEN} x`, `${TOKEN}\n`, `${TOKEN}é`, 7 as unknown as string]) {
+      let error: unknown
+      try {
+        createSidecarClient({ token })
+      } catch (caught) {
+        error = caught
+      }
+      expect(error).toBeInstanceOf(TypeError)
+      expect((error as Error).message).toBe(
+        'the token must be a string of visible ASCII characters, with no space',
+      )
+    }
+  })
+})
+
 // The built CLI (`pnpm build` runs before the unit tests in `pnpm gate`), as in cli.test.ts.
 const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url))
 const blogApp = fileURLToPath(new URL('./fixtures/blog-app.mjs', import.meta.url))
@@ -377,9 +509,10 @@ afterEach(() => {
   child = undefined
 })
 
-function startCli(): Promise<string> {
+function startCli(env: Record<string, string> = {}): Promise<string> {
   if (!existsSync(cli)) throw new Error(`${cli} is missing: run pnpm build first`)
   child = spawn(process.execPath, [cli, blogApp, '--port', '0'], {
+    env: { ...process.env, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   return new Promise((resolve, reject) => {
@@ -425,5 +558,29 @@ describe('createSidecarClient with the veneer-sidecar CLI', () => {
     const broken = await rejection(client.render({ url: '/broken', headers: {}, props: {} }))
     expect(broken).toBeInstanceOf(RendererUnavailableError)
     expect(broken.message).toBe('the sidecar answered 500: the render failed')
+  }, 20_000)
+
+  it('renders with the token of a sidecar that needs it, and refuses no token and a bad token', async () => {
+    const url = await startCli({ VENEER_SIDECAR_TOKEN: TOKEN })
+    const props = { post: { title: 'From Node', tags: ['a'] } }
+    const client = createSidecarClient({ url, timeout: 10_000, token: TOKEN })
+    expect((await client.render({ url: '/posts/3', headers: {}, props })).status).toBe(200)
+    expect((await client.renderIsland({ name: 'PostCard', props, headers: {} })).html).toMatch(
+      /^<div data-veneer-island="PostCard">/,
+    )
+    for (const [token, message] of [
+      [undefined, NO_TOKEN],
+      ['a-wrong-client-token-0123456789abcdef', BAD_TOKEN],
+    ] as const) {
+      const other = createSidecarClient({ url, timeout: 10_000, ...(token ? { token } : {}) })
+      for (const call of [
+        other.render({ url: '/posts/3', headers: {}, props }),
+        other.renderIsland({ name: 'PostCard', props, headers: {} }),
+      ]) {
+        const error = await rejection(call)
+        expect(error).toBeInstanceOf(RenderRefusedError)
+        expect(error.message).toBe(message)
+      }
+    }
   }, 20_000)
 })

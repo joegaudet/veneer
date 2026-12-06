@@ -35,6 +35,8 @@ Start the render sidecar of `@veneer-ts/ssr` next to the Django server:
 npx veneer-sidecar dist/ssr/ssr.js --port 4300 --host 127.0.0.1
 ```
 
+To give the sidecar a token, see [The token](#the-token).
+
 ## Settings
 
 All the keys are optional. These are the defaults:
@@ -42,6 +44,7 @@ All the keys are optional. These are the defaults:
 ```python
 VENEER = {
     "SIDECAR_URL": "http://127.0.0.1:4300",
+    "TOKEN": None,
     "TIMEOUT": 2,
     "FORWARD_HEADERS": ["accept-language"],
     "FALLBACK": True,
@@ -51,6 +54,8 @@ VENEER = {
 
 - `SIDECAR_URL`: the URL of the render sidecar. When `VENEER` has no `SIDECAR_URL`, the env var
   `VENEER_URL` sets it.
+- `TOKEN`: the token of the sidecar. When `VENEER` has no `TOKEN`, the env var `VENEER_TOKEN`
+  sets it. `None` or `""` gives no token. See [The token](#the-token).
 - `TIMEOUT`: the time, in seconds, to wait for the sidecar.
 - `FORWARD_HEADERS`: the request headers that go to the sidecar. The app can read only these
   headers. The names go in lower case.
@@ -98,7 +103,8 @@ def post_detail(request, id):
   on this site. A different location raises `DisallowedRedirect`.
 - A request URL that is not a path on this site, such as `//host/x`, raises `Http404`.
 - When the sidecar refuses the request (4xx), `render()` raises `RenderError` with the message of
-  the sidecar. This is an error of the host, so there is no fallback.
+  the sidecar. This is an error of the host, so there is no fallback. A 401 also raises
+  `RenderError`: the message tells that the client has no token, or that its token is incorrect.
 
 ## The template
 
@@ -251,20 +257,52 @@ client.healthy()  # True when GET /health answers 200. It does not raise.
 
 - `Unavailable`: the connection failed, the time passed, the sidecar answered 5xx, or the answer
   is not a render result.
-- `RenderError`: the sidecar answered 4xx. The message is the message of the sidecar.
+- `RenderError`: the sidecar answered 4xx. The message is the message of the sidecar. For a 401,
+  the message tells that the client has no token, or that its token is incorrect.
 
 The two errors are subclasses of `VeneerError`. `error.status` is the HTTP status, or `None`.
 `island()` raises `ValueError` for a bad name and `TypeError` for props that are not a mapping.
 Then it sends no request.
 
 The errors and `Result` are the classes of the core package (`veneer.Unavailable`, and so on).
-`client.from_settings()` gives the client of the core package (`veneer.Client`) with the URL and
-the timeout of the setting `VENEER`, and `DjangoJSONEncoder`.
+`client.from_settings()` gives the client of the core package (`veneer.Client`) with the URL, the
+token and the timeout of the setting `VENEER`, and `DjangoJSONEncoder`.
+
+## The token
+
+Give the same token to the sidecar and to Django. Use a token of 32 or more visible ASCII
+characters, with no space, for example the output of `openssl rand -hex 32`.
+
+- The sidecar reads the token from the file of `--token-file <path>`, or else from the env var
+  `VENEER_SIDECAR_TOKEN`. There is no `--token` option: the process list shows each argument.
+
+  ```bash
+  npx veneer-sidecar dist/ssr/ssr.js --host 10.0.0.5 --token-file /run/secrets/veneer-token
+  ```
+
+- Django reads the env var `VENEER_TOKEN`, or the key `TOKEN` of the setting `VENEER`. Do not
+  write the token in `settings.py`: read it from the env or from a file of secrets.
+
+With a token, each request to the sidecar (also `healthy()`) has the header
+`Authorization: Bearer TOKEN`. The sidecar answers 401 to each request with no token or an
+incorrect token. Only `GET /health` does not need it. The 401 raises `RenderError`, with no
+fallback.
+
+Without a token, the sidecar renders for each computer that can connect to it. So it does not
+start with no token on a host that is not a loopback address (`127.0.0.0/8`, `::1` or
+`localhost`), for example `--host 0.0.0.0` in a container. To start it on such a host with no
+token, for example on a private network that you trust, add `--allow-no-token`.
+
+The package does not write the token to a log or into the message of an error. The debug page of
+Django shows `********************` in place of the value of a setting key with `TOKEN` in its
+name, so it does not show `VENEER["TOKEN"]`. With an http URL, the token goes on the network as
+clear text: on a network that you do not trust, put the sidecar behind HTTPS.
 
 ## Security
 
-- Run the sidecar on a private address only, such as `127.0.0.1`. The sidecar trusts the host: it
-  does not authenticate a request. The client does not use the proxy of `HTTP_PROXY`.
+- Run the sidecar on a private address, such as `127.0.0.1`, and give it a token. The sidecar
+  renders for each client that has its token. See [The token](#the-token). The client does not
+  use the proxy of `HTTP_PROXY`.
 - The props are public. They are in the page source, in the state script or in the props script
   of an island. Send only the data that the user of the request can see. Use a serializer with
   the public fields, not the full model.
@@ -284,7 +322,9 @@ python3 -m venv .venv
 .venv/bin/python -m pytest
 ```
 
-The e2e tests start the real sidecar with the blog app of the tests of `@veneer-ts/ssr`. They need
+The e2e tests start the real sidecar with the blog app of the tests of `@veneer-ts/ssr`. A second
+sidecar has a token: the tests render with the token, and get `RenderError` with no token and with
+an incorrect token. They need
 Node 24 on the `PATH` and `pnpm build` in the root of the monorepo. The default run does not
 select them. Run them with:
 

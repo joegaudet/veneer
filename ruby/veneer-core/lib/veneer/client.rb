@@ -15,6 +15,9 @@ module Veneer
   #
   # Each call opens a new connection. The client does not use an HTTP proxy, also when the
   # environment sets http_proxy: the sidecar is on a private address.
+  #
+  # With a token, each request has the header "Authorization: Bearer TOKEN". No error message
+  # and no log line has the token, and #inspect does not show it.
   class Client
     # The errors of a connection. Each one makes the sidecar unavailable.
     # Net::OpenTimeout, Net::ReadTimeout and Net::WriteTimeout are kinds of Timeout::Error.
@@ -29,7 +32,17 @@ module Veneer
     # The time limit in seconds for each step of a request: to connect, to send and to read.
     attr_reader :timeout
 
-    def initialize(sidecar_url: Veneer.config.sidecar_url, timeout: Veneer.config.timeout)
+    # The message of a 401 of the sidecar when the client has no token.
+    NO_TOKEN = "the sidecar answered 401: the client has no token. Give the client the token of the sidecar."
+
+    # The message of a 401 of the sidecar when the client has a token.
+    BAD_TOKEN = "the sidecar answered 401: the token of the client is incorrect. " \
+                "Give the client the token of the sidecar."
+
+    # token is the token of the sidecar. nil or "" gives no token. Raises ArgumentError for a
+    # token that is not a String of visible ASCII characters. The message does not show it.
+    def initialize(sidecar_url: Veneer.config.sidecar_url, timeout: Veneer.config.timeout,
+                   token: Veneer.config.token)
       @sidecar_url = sidecar_url.to_s.chomp("/")
       @base = URI(@sidecar_url)
       unless @base.is_a?(URI::HTTP) && @base.host
@@ -37,6 +50,12 @@ module Veneer
       end
 
       @timeout = timeout
+      @token = check_token(token)
+    end
+
+    # The client, with "[FILTERED]" in place of the token.
+    def inspect
+      Veneer.inspect_without_token(self)
     end
 
     # Renders one page. url is the path and the query of the page, for example
@@ -88,6 +107,9 @@ module Veneer
       status = response.code.to_i
       case status
       when 200 then parse(response.body)
+      # The answer of the sidecar to a missing or bad token has no detail: the client knows if
+      # it sent a token.
+      when 401 then raise RenderError.new(@token ? BAD_TOKEN : NO_TOKEN, status:)
       when 400..499
         raise RenderError.new(error_message(response) || "the sidecar answered #{status}", status:)
       else
@@ -100,6 +122,7 @@ module Veneer
       uri = URI("#{@sidecar_url}#{path}")
       request = type.new(uri)
       request["accept"] = "application/json"
+      request["authorization"] = "Bearer #{@token}" if @token
       if body
         request["content-type"] = "application/json"
         request.body = body
@@ -112,6 +135,15 @@ module Veneer
     end
 
     def unavailable = "the sidecar at #{@sidecar_url} is not available:"
+
+    # A token with a character that is not visible ASCII cannot go in a header as it is, and the
+    # error of Net::HTTP for such a header can show it.
+    def check_token(token)
+      return nil if token.nil? || token == ""
+      return token if token.is_a?(String) && token.match?(/\A[\x21-\x7e]+\z/)
+
+      raise ArgumentError, "the token must be a string of visible ASCII characters, with no space"
+    end
 
     def connection(uri)
       # The third argument (nil) turns off the proxy of the environment.
