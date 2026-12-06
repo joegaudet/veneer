@@ -16,6 +16,8 @@ export const STEPS = [
   ['lint', 'pnpm lint'],
   ['typecheck', 'pnpm typecheck'],
   ['unit', 'pnpm test'],
+  // Rehydration in Chromium (Playwright). It needs the build. CI installs Chromium first.
+  ['browser', 'pnpm test:browser'],
   // The host adapters: the Rails gem (Ruby and Bundler) and the Django package (Python 3).
   ['rails', 'pnpm test:rails'],
   ['django', 'pnpm test:django'],

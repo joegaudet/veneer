@@ -1,0 +1,102 @@
+[
+  {
+    "name": "PostCard",
+    "props": {
+      "post": {
+        "title": "Hello",
+        "tags": ["ember", "rails"]
+      }
+    },
+    "body": "<article class=\"post-card\"><h2>Hello</h2></article>",
+    "markup": "<div data-veneer-island=\"PostCard\"><script type=\"application/json\" data-veneer-props>{\"post\":{\"title\":\"Hello\",\"tags\":[\"ember\",\"rails\"]}}</script><div data-veneer-root><article class=\"post-card\"><h2>Hello</h2></article></div></div>"
+  },
+  {
+    "name": "PostCard",
+    "props": {
+      "post": {
+        "title": "Hello",
+        "tags": []
+      }
+    },
+    "body": "",
+    "markup": "<div data-veneer-island=\"PostCard\"><script type=\"application/json\" data-veneer-props>{\"post\":{\"title\":\"Hello\",\"tags\":[]}}</script><div data-veneer-root></div></div>"
+  },
+  {
+    "name": "Empty",
+    "props": {},
+    "body": "",
+    "markup": "<div data-veneer-island=\"Empty\"><script type=\"application/json\" data-veneer-props>{}</script><div data-veneer-root></div></div>"
+  },
+  {
+    "name": "a.b-c_9",
+    "props": {
+      "n": 1,
+      "x": 1.5,
+      "neg": -2,
+      "zero": 0,
+      "yes": true,
+      "no": false,
+      "none": null
+    },
+    "body": "<p>x</p>",
+    "markup": "<div data-veneer-island=\"a.b-c_9\"><script type=\"application/json\" data-veneer-props>{\"n\":1,\"x\":1.5,\"neg\":-2,\"zero\":0,\"yes\":true,\"no\":false,\"none\":null}</script><div data-veneer-root><p>x</p></div></div>"
+  },
+  {
+    "name": "Escapes",
+    "props": {
+      "html": "</script><script>alert(1)</script>",
+      "amp": "Tom & Jerry",
+      "gt": "a > b"
+    },
+    "body": "",
+    "markup": "<div data-veneer-island=\"Escapes\"><script type=\"application/json\" data-veneer-props>{\"html\":\"\\u003c/script\\u003e\\u003cscript\\u003ealert(1)\\u003c/script\\u003e\",\"amp\":\"Tom \\u0026 Jerry\",\"gt\":\"a \\u003e b\"}</script><div data-veneer-root></div></div>"
+  },
+  {
+    "name": "Separators",
+    "props": {
+      "text": "line para end"
+    },
+    "body": "",
+    "markup": "<div data-veneer-island=\"Separators\"><script type=\"application/json\" data-veneer-props>{\"text\":\"line\\u2028para\\u2029end\"}</script><div data-veneer-root></div></div>"
+  },
+  {
+    "name": "Unicode",
+    "props": {
+      "text": "café ☕ 日本 😀"
+    },
+    "body": "<p>café</p>",
+    "markup": "<div data-veneer-island=\"Unicode\"><script type=\"application/json\" data-veneer-props>{\"text\":\"café ☕ 日本 😀\"}</script><div data-veneer-root><p>café</p></div></div>"
+  },
+  {
+    "name": "Quotes",
+    "props": {
+      "text": "say \"hi\" \\ back\\slash",
+      "nl": "a\nb\tc\r",
+      "ctrl": "\u0001\u001f"
+    },
+    "body": "",
+    "markup": "<div data-veneer-island=\"Quotes\"><script type=\"application/json\" data-veneer-props>{\"text\":\"say \\\"hi\\\" \\\\ back\\\\slash\",\"nl\":\"a\\nb\\tc\\r\",\"ctrl\":\"\\u0001\\u001f\"}</script><div data-veneer-root></div></div>"
+  },
+  {
+    "name": "Nested",
+    "props": {
+      "list": [
+        {
+          "a": [
+            1,
+            [
+              2,
+              {
+                "b": "c"
+              }
+            ]
+          ]
+        }
+      ],
+      "key with space": "v",
+      "": "empty key"
+    },
+    "body": "",
+    "markup": "<div data-veneer-island=\"Nested\"><script type=\"application/json\" data-veneer-props>{\"list\":[{\"a\":[1,[2,{\"b\":\"c\"}]]}],\"key with space\":\"v\",\"\":\"empty key\"}</script><div data-veneer-root></div></div>"
+  }
+]

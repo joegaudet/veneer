@@ -43,3 +43,30 @@ export interface VeneerState {
 
 /** Renders one page. A renderer makes a new app instance for each request. */
 export type Render = (request: RenderRequest) => Promise<RenderResult>
+
+/**
+ * A request to render one island: one component of the app in a page that the host renders.
+ * The host sends it to `POST /island` of the sidecar.
+ */
+export interface IslandRequest {
+  /** The name of the island, for example `PostCard`. It matches `ISLAND_NAME`. */
+  name: string
+  /** The props of the island. The component gets them as its args. */
+  props: Record<string, unknown>
+  /** The request headers that the host forwards. Each name is in lower case. */
+  headers: Record<string, string>
+}
+
+/** The rendered island. */
+export interface IslandResult {
+  /** 200. */
+  status: number
+  /** The full markup of the island (`islandMarkup()`), with the server HTML in its root. */
+  html: string
+}
+
+/**
+ * Renders one island. It throws `IslandNotFoundError` for a name that it does not have: the
+ * sidecar then answers 404.
+ */
+export type RenderIsland = (request: IslandRequest) => Promise<IslandResult>

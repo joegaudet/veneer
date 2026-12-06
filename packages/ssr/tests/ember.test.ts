@@ -6,6 +6,7 @@ import type Transition from '@ember/routing/transition'
 import Component from '@glimmer/component'
 import { template } from '@ember/template-compiler/runtime'
 import { getOwner } from '@ember/owner'
+import { getOnerror, setOnerror } from '@ember/-internals/error-handling'
 import { createEmberRenderer } from '@veneer-ts/ssr/ember'
 import { renderRequest } from '@veneer-ts/test-support'
 
@@ -17,6 +18,7 @@ class Router extends EmberRouter {
 Router.map(function () {
   this.route('post', { path: '/posts/:id' })
   this.route('old-post', { path: '/p/:id' })
+  this.route('broken')
   this.route('missing', { path: '/*path' })
 })
 
@@ -58,6 +60,17 @@ class Byline extends Component<{ Args: { name: string } }> {
   }
 }
 
+// A component that throws in its render: Ember throws the error in the run loop, after
+// `instance.visit()` has its result.
+class Broken extends Component {
+  static {
+    template('<p>{{this.value}}</p>', { component: this })
+  }
+  get value(): string {
+    throw new Error('the render failed')
+  }
+}
+
 class Resolver {
   static create() {
     return new this()
@@ -76,6 +89,7 @@ function createApp() {
   app.register('template:application', template('<main>{{outlet}}</main>'))
   app.register('template:index', template('<h1>Home</h1>'))
   app.register('template:missing', template('<h1>Not found</h1>'))
+  app.register('template:broken', template('<Broken />', { scope: () => ({ Broken }) }))
   app.register(
     'template:post',
     template('<article><h1>{{@model.title}}</h1><Byline @name="ada" /></article>', {
@@ -160,6 +174,26 @@ describe('createEmberRenderer', () => {
     expect(result.head).toBe('<title>Home &amp; more</title>')
   })
 
+  it('writes the serialization markers of Glimmer with rehydrate: true', async () => {
+    const render = createEmberRenderer({ app: createApp, rehydrate: true })
+    const post = { id: '42', title: 'Ship the spike' }
+    const result = await render(renderRequest({ url: '/posts/42', props: { post } }))
+    // The first node is the marker that the rehydration builder looks for
+    // (SERIALIZATION_FIRST_NODE_STRING of @glimmer/runtime).
+    expect(result.body.startsWith('<!--%+b:0%-->')).toBe(true)
+    expect(result.body.endsWith('<!--%-b:0%-->')).toBe(true)
+    expect(result.body.replace(/<!--[^>]*-->/g, '')).toBe(
+      '<main><article><h1>Ship the spike</h1><p class="byline">By ADA</p></article></main>',
+    )
+    expect(result.status).toBe(200)
+    expect(result.state).toEqual({ url: '/posts/42', props: { post } })
+  })
+
+  it('writes no markers without rehydrate', async () => {
+    const result = await createEmberRenderer({ app: createApp })(renderRequest({ url: '/' }))
+    expect(result.body).not.toContain('<!--')
+  })
+
   it('boots the app one time for many requests', async () => {
     let made = 0
     const render = createEmberRenderer({
@@ -171,5 +205,40 @@ describe('createEmberRenderer', () => {
     await render(renderRequest({ url: '/' }))
     await render(renderRequest({ url: '/posts/1' }))
     expect(made).toBe(1)
+  })
+
+  it('rejects a request when its route template throws, and renders the next request', async () => {
+    const render = createEmberRenderer({ app: createApp })
+    await expect(render(renderRequest({ url: '/broken' }))).rejects.toThrow('the render failed')
+    const next = await render(renderRequest({ url: '/' }))
+    expect(next.body).toBe('<main><h1>Home</h1></main>')
+  })
+
+  it('gives a render error to the request that threw it, when requests run at the same time', async () => {
+    const render = createEmberRenderer({ app: createApp })
+    const urls = ['/', '/broken', '/posts/1', '/broken', '/']
+    const results = await Promise.allSettled(urls.map(url => render(renderRequest({ url }))))
+    expect(results.map(result => result.status)).toEqual([
+      'fulfilled',
+      'rejected',
+      'fulfilled',
+      'rejected',
+      'fulfilled',
+    ])
+  })
+
+  it('gives each other error to the onerror of the app', async () => {
+    const seen: unknown[] = []
+    setOnerror((error: unknown) => seen.push(error))
+    try {
+      const render = createEmberRenderer({ app: createApp })
+      await expect(render(renderRequest({ url: '/broken' }))).rejects.toThrow('the render failed')
+      expect(seen).toEqual([])
+      const other = new Error('not a render error')
+      getOnerror()?.(other)
+      expect(seen).toEqual([other])
+    } finally {
+      setOnerror(undefined)
+    }
   })
 })

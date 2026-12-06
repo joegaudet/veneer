@@ -1,7 +1,7 @@
 {
   "name": "@veneer-ts/ember",
   "version": "0.0.0",
-  "description": "The Veneer service for an Ember app: the props of the host, on the server and in the browser.",
+  "description": "The Veneer service, <Head>, islands and rehydration for an Ember app: the props of the host, on the server and in the browser.",
   "license": "MIT",
   "author": "Joe Gaudet <joe@joegaudet.com>",
   "repository": {
@@ -49,7 +49,8 @@
     "type": "addon",
     "main": "addon-main.cjs",
     "app-js": {
-      "./services/veneer.js": "./app/services/veneer.js"
+      "./services/veneer.js": "./app/services/veneer.js",
+      "./components/head.js": "./app/components/head.js"
     }
   },
   "dependencies": {

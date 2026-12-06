@@ -12,11 +12,18 @@ const UNSAFE: Record<string, string> = {
 }
 
 /**
+ * The JSON of `value` for a `<script type="application/json">` tag. It escapes `<`, `>`, `&`,
+ * U+2028 and U+2029, so a string with `</script>` cannot end the tag. The state tag and the
+ * props of an island use it.
+ */
+export const scriptJson = (value: unknown): string =>
+  JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, char => UNSAFE[char]!)
+
+/**
  * The state as a `<script type="application/json">` tag for the page. The JSON escapes `<`, `>`
  * and `&`, so a prop with `</script>` cannot end the tag. A Node host puts the tag at the end of
  * the body; the Rails and Django adapters write the same tag.
  */
 export function stateScript(state: VeneerState): string {
-  const json = JSON.stringify(state).replace(/[<>&\u2028\u2029]/g, char => UNSAFE[char]!)
-  return `<script type="application/json" id="${STATE_ID}">${json}</script>`
+  return `<script type="application/json" id="${STATE_ID}">${scriptJson(state)}</script>`
 }

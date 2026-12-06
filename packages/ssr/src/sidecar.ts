@@ -1,10 +1,15 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import type { Render } from './contract'
-import { parseRenderRequest, RenderRequestError } from './parse'
+import type { Render, RenderIsland } from './contract'
+import { parseIslandRequest, parseRenderRequest, RenderRequestError } from './parse'
 
 export interface SidecarOptions {
   /** The renderer, for example `createEmberRenderer({ app })`. */
   render: Render
+  /**
+   * The island renderer, for example `createIslandRenderer({ islands })`. Without it, the sidecar
+   * answers 404 at `/island`.
+   */
+  renderIsland?: RenderIsland
   /** The largest request body, in bytes. The default is 1 MB. */
   maxBodyBytes?: number
   /** Gets each error of a render. The default writes it to stderr. */
@@ -37,23 +42,35 @@ const send = (response: ServerResponse, status: number, body: unknown): void => 
   response.end(text)
 }
 
+/** True for the error of an island renderer that has no island with the name. */
+const isIslandNotFound = (error: unknown): error is Error =>
+  // By name: a Vite SSR bundle can have its own copy of the class.
+  error instanceof Error && error.name === 'IslandNotFoundError'
+
 /**
  * The render sidecar: a Node HTTP server next to the Rails or Django server. The host posts a
- * `RenderRequest` as JSON to `POST /render` and gets a `RenderResult`. `GET /health` answers `ok`.
- * Listen on a private address only: the sidecar trusts the host.
+ * `RenderRequest` as JSON to `POST /render` and gets a `RenderResult`. With `renderIsland`, the
+ * host posts an `IslandRequest` to `POST /island` and gets an `IslandResult`. `GET /health`
+ * answers `ok`. Listen on a private address only: the sidecar trusts the host.
  */
 export function createSidecar(options: SidecarOptions): Server {
   const limit = options.maxBodyBytes ?? 1_000_000
   const onError = options.onError ?? ((error: unknown) => console.error('veneer-sidecar:', error))
+  const { render, renderIsland } = options
+  const routes: Record<string, (json: unknown) => Promise<unknown>> = {
+    '/render': json => render(parseRenderRequest(json)),
+  }
+  if (renderIsland) routes['/island'] = json => renderIsland(parseIslandRequest(json))
 
   return createServer(async (request, response) => {
-    const path = (request.url ?? '/').split('?')[0]
+    const path = (request.url ?? '/').split('?')[0]!
     if (path === '/health') {
       response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
       response.end('ok')
       return
     }
-    if (path !== '/render') return send(response, 404, { error: 'not found' })
+    const route = Object.hasOwn(routes, path) ? routes[path] : undefined
+    if (!route) return send(response, 404, { error: 'not found' })
     if (request.method !== 'POST') return send(response, 405, { error: 'use POST' })
 
     let text: string
@@ -71,10 +88,11 @@ export function createSidecar(options: SidecarOptions): Server {
       return send(response, 400, { error: 'the body is not JSON' })
     }
     try {
-      const renderRequest = parseRenderRequest(json)
-      send(response, 200, await options.render(renderRequest))
+      send(response, 200, await route(json))
     } catch (error) {
       if (error instanceof RenderRequestError) return send(response, 400, { error: error.message })
+      if (path === '/island' && isIslandNotFound(error))
+        return send(response, 404, { error: error.message })
       onError(error)
       send(response, 500, { error: 'the render failed' })
     }

@@ -8,7 +8,7 @@ const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.u
 test('the gate runs each check of CI, format first and the site last', () => {
   assert.deepEqual(
     STEPS.map(([name]) => name),
-    ['format', 'build', 'lint', 'typecheck', 'unit', 'rails', 'django', 'docs', 'site'],
+    ['format', 'build', 'lint', 'typecheck', 'unit', 'browser', 'rails', 'django', 'docs', 'site'],
   )
 })
 
@@ -29,7 +29,8 @@ test('CI runs the gate and no other check', () => {
   const runs = [...ci.matchAll(/^\s+(?:- )?run: (.+)$/gm)].map(match => match[1])
   assert.equal(runs.filter(run => run.startsWith('pnpm ')).at(-1), 'pnpm gate')
   assert.deepEqual(
-    runs.filter(run => /^pnpm (?!install|gate)/.test(run)),
+    // Setup only: install the packages, and Chromium for the browser step.
+    runs.filter(run => /^pnpm (?!install |gate$|exec playwright install )/.test(run)),
     [],
     'CI runs a pnpm check that the gate does not run',
   )

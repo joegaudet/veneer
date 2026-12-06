@@ -1,8 +1,13 @@
 # @veneer-ts/ember
 
-The Veneer service for an Ember app. It gives a route the props that the host (Rails, Django
-or Node) loaded for the page, on the server and in the browser. With no Veneer host, the props
-are empty and the app fetches its data, as a stock Ember app does.
+The Veneer parts of an Ember app, on the server and in the browser:
+
+- The `veneer` service: the props that the host (Rails, Django or Node) loaded for the page.
+  With no Veneer host, the props are empty and the app fetches its data, as a stock Ember app
+  does.
+- [`<Head>`](#head): the title, the meta tags and the link tags of the document.
+- [`bootIslands()`](#islands): boots the islands of a Rails or Django page.
+- [`visitWithRehydration()`](#rehydration): boots the app and keeps the server DOM.
 
 > Veneer is not released. Do not use this package in production yet.
 
@@ -34,6 +39,133 @@ export default class PostRoute extends Route {
 - `headers`: the request headers of a server render. `{}` in the browser.
 - `setStatus(code)`: sets the status of a server render, such as 404. No effect in the browser.
 - `readState(document)`: reads the state script (`#veneer-state`) that the host put in the page.
+
+## Head
+
+```gjs
+import { Head } from '@veneer-ts/ember'
+
+<template>
+  <Head
+    @title={{@model.title}}
+    @meta={{array (hash name="description" content=@model.summary)
+                  (hash property="og:title" content=@model.title)}}
+    @link={{array (hash rel="alternate" href="/feed.xml")}}
+    @canonical={{@model.url}}
+  />
+</template>
+```
+
+- `@title`: the `<title>`.
+- `@meta`: the `<meta>` tags. Each has a `name` or a `property`, and a `content`.
+- `@link`: the `<link>` tags, with `rel` and `href`.
+- `@canonical`: the URL of `<link rel="canonical">`.
+
+Rules:
+
+- A later or deeper `<Head>` wins for the title, the canonical link and each meta `name` or
+  `property`. Thus the application template can set the defaults, and a route can replace them.
+  Each other link is a tag of its own.
+- When a `<Head>` is destroyed (for example, after a transition), its tags go, and the tags of
+  the other `<Head>`s come back.
+- On the server, `<Head>` writes into the SimpleDOM `document.head` of the render, so
+  `RenderResult.head` has the tags. In the browser, it writes into `document.head`.
+- Each tag has the `data-veneer-head` attribute. In the browser, `<Head>` takes over the tags of
+  the server render, so the page has no copy. Its `<title>` goes before a static `<title>` of
+  the page, because the browser shows the first one.
+- `<Head>` has no template: it renders an empty comment, and the app needs no template
+  compiler for it. It uses a component manager (`setComponentManager`, RFC 213).
+- In a development build, a meta with no `name` and no `property` stops the render with an
+  assertion. A production build skips the tag.
+- A classic app (loose mode) finds it at `component:head`.
+
+Without Veneer, an app sets `document.title` in the browser only, and the server HTML has no
+title and no meta tags. With Veneer, the same `<Head>` gives the tags to the server HTML and to
+the browser.
+
+## Islands
+
+An island is one Ember component in a page that Rails (`veneer_island`) or Django
+(`{% veneer_island %}`) renders, with the server HTML of the component and its props. The
+markup is in the README of `@veneer-ts/ssr`.
+
+```ts
+// The entry of the browser bundle.
+import { bootIslands } from '@veneer-ts/ember'
+import PostCard from './components/post-card'
+
+const islands = bootIslands({ islands: { PostCard } })
+// Later, to remove them: islands.destroy()
+```
+
+- For each `[data-veneer-island]` under `root` (the default is `document`), `bootIslands`
+  reads the props script, finds the component by the island name, and renders it into the
+  `[data-veneer-root]` element with `renderComponent`, with the props as args.
+- It reads each island before it renders one. An unknown name, or props that are not a JSON
+  object, stop the boot with an error that names the island. The page then keeps its server
+  HTML.
+- `owner`: give an app instance (or another owner) when a component uses services. Without it,
+  the islands share a new empty owner.
+- The client render replaces the server HTML of each island: no rehydration for islands.
+  `renderComponent` always uses the client builder of Glimmer.
+- `destroy()` destroys each component and removes what it rendered.
+
+Without Veneer, a Rails or Django page with Ember widgets has an empty element for each widget
+until the bundle loads. With Veneer, the page has the server HTML of each widget, and the
+browser makes it live.
+
+## Rehydration
+
+Render with `createEmberRenderer({ app, rehydrate: true })` on the server. Then boot the app in
+the browser with `visitWithRehydration`:
+
+```ts
+// The entry of the browser bundle. Make the app with `autoboot: false`.
+import { readState, visitWithRehydration } from '@veneer-ts/ember'
+import Application from './app'
+
+const app = Application.create({ autoboot: false })
+await visitWithRehydration(app, readState(document)?.url ?? location.pathname)
+```
+
+- `visitWithRehydration(app, url, options?)` calls `app.visit(url, { ...options,
+_renderMode: 'rehydrate' })`. Glimmer takes over each node of the server DOM, and does not
+  render it again.
+- `url` is the URL of the app, as `app.visit()` takes it. The state script of the page has the
+  URL that the server rendered.
+- `options.rootElement` is the element that has the server DOM. The default is
+  `document.body`, as the layouts of the Rails gem and the Django package give. The state script
+  after the app stays.
+- With no markers in the root (for example, the host fell back to an empty body), the app
+  renders as usual.
+- `canRehydrate(root)` tells if the root has the markers and the version of Ember is one that
+  the shim supports.
+
+Without Veneer, the browser app renders the page again and replaces the server HTML. With
+Veneer, each node of the server stays the same node, and the app is live on it.
+
+### The pin of the rehydration shim
+
+The shim uses private APIs of ember-source: the `_renderMode` boot option
+(`@ember/application/instance.js`, the `BootOptions` class), `service:-dom-builder`, which
+gives the `serializeBuilder` or the `rehydrationBuilder` of Glimmer, and the comment `%+b:0%`
+(`SERIALIZATION_FIRST_NODE_STRING` of `@glimmer/runtime`). FastBoot used the same machinery, but
+no RFC makes it public. A different version of Ember can change it with no notice.
+
+Thus the shim supports ember-source 7.4.x only (`REHYDRATION_EMBER_VERSIONS`):
+
+- `tests/rehydrate.test.ts` reads the version of ember-source and fails on a different version.
+  Test the shim again before you change the version, then change the pin.
+- On a different version, `visitWithRehydration` removes the server DOM, logs a warning, and
+  the app renders again. Thus the page does not show the app two times.
+- `tests/browser/rehydrate.test.mjs` proves it in Chromium: Node renders the app, Vite bundles
+  the same app, and the test checks that a node of the server is the same node after the boot,
+  and that a click updates tracked state. Run it after the build of `@veneer-ts/ssr` and
+  `@veneer-ts/ember`, with Playwright and Chromium on the machine:
+
+  ```bash
+  node --test packages/ember/tests/browser/rehydrate.test.mjs
+  ```
 
 ## License
 

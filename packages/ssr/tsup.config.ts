@@ -12,4 +12,7 @@ export default defineConfig({
   sourcemap: true,
   clean: false,
   treeshake: true,
+  // The Ember renderer imports Ember by its bare names (`@ember/renderer`): the app resolves
+  // them to its own ember-source, with the Node hooks or with a bundler.
+  external: [/^@ember\//],
 })

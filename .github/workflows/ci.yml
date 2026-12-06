@@ -1,7 +1,7 @@
 name: ci
 
 # CI runs `pnpm gate` and nothing else, so the local gate and CI are the same. The steps before
-# it only install Node and pnpm.
+# it only install Node, pnpm, the packages and Chromium (for the browser step of the gate).
 on:
   pull_request:
   push:
@@ -26,4 +26,5 @@ jobs:
           node-version: 24.11.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm gate
