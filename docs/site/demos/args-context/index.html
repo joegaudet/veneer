@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo: spread args and context providers · Veneer</title>
+    <meta
+      name="description"
+      content="A live demo of Veneer: withArgs gives an object as the named args of a component, and createContext of RFC 1200 gives a value to a part of the render tree."
+    />
+    <link rel="canonical" href="https://joegaudet.com/veneer/demos/args-context/" />
+    <meta name="theme-color" content="#0b0b14" />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+    />
+    <link rel="stylesheet" href="../../site.css" />
+    <script type="module" src="../explainer.js"></script>
+    <link rel="stylesheet" href="../../workbench-footer.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <nav class="site-nav" aria-label="Site">
+      <div class="container">
+        <a href="../../index.html" class="brand-link"
+          ><img src="../../logo.svg" alt="" width="28" height="28" />Veneer</a
+        >
+        <ul>
+          <li><a href="../../index.html">Home</a></li>
+          <li><a href="../index.html">Demos</a></li>
+          <li><a href="../../docs/index.html">Plan</a></li>
+          <li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <main id="main" class="section">
+      <div class="container demo">
+        <p class="eyebrow">Demo 4 of 4</p>
+        <h1>Spread args and context providers</h1>
+        <p class="lead">
+          <code>withArgs</code> gives an object as the named args of a component, on stock Ember.
+          <code>createContext</code> of RFC 1200 gives a value to a part of the render tree, with no
+          argument at each level. No ember-source release has it yet, so a second sidecar renders
+          those steps with the patched <code>@veneer-ts/ember-source</code>. Click each step: the
+          demo on the right moves to that step.
+        </p>
+
+        <div class="demo-grid">
+          <ol class="demo-steps" aria-label="Steps">
+            <li>
+              <button type="button" data-step="1">
+                <b>1. Spread an object</b><small>withArgs</small>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-step="2">
+                <b>2. Change an option</b><small>The args stay reactive</small>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-step="3">
+                <b>3. Provide a theme</b><small>createContext</small>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-step="4">
+                <b>4. Nest a provider</b><small>The nearest one wins</small>
+              </button>
+            </li>
+          </ol>
+
+          <div class="demo-stage">
+            <div class="demo-live">
+              <div class="demo-window">
+                <p class="demo-status" role="status">Starting the demo server…</p>
+                <iframe
+                  class="demo-frame"
+                  title="The live demo"
+                  data-demo="args-context"
+                  data-steps="4"
+                  data-path="/context/"
+                  data-demo-origin="https://veneer-demos.vercel.app"
+                ></iframe>
+              </div>
+              <section class="demo-log" aria-labelledby="demo-log-title">
+                <h2 id="demo-log-title">Requests</h2>
+                <p class="demo-log-note">
+                  Each request of the step: from the browser to the Hono host, and from the host to
+                  the render sidecar. Open a request to see its body and the answer.
+                </p>
+                <ol class="demo-log-list" aria-live="polite"></ol>
+              </section>
+            </div>
+
+            <div class="demo-explain" data-step="1">
+              <h2>Spread an object</h2>
+              <p>
+                Stock Ember cannot give an object of args to a component:
+                <code>(component)</code> takes each named arg by name. <code>withArgs</code> of
+                <code>@veneer-ts/shims</code> gives a curried component with a named arg for each
+                key of the object. An arg of the invocation wins over a key of the object.
+              </p>
+              <pre
+                data-lang="glimmer-js"
+              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { withArgs } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/shims'</span><span style="color:#F0F3F6">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#91CBFF">  {{#</span><span style="color:#FF9492">let</span><span style="color:#FF9492"> (withArgs</span><span style="color:#91CBFF"> Card @model</span><span style="color:#FF9492">) as</span><span style="color:#91CBFF"> |C|}}</span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#FFB757">C</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">extra</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"x"</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+            </div>
+
+            <div class="demo-explain" data-step="2" hidden>
+              <h2>Change an option</h2>
+              <p>
+                The card is an island, and it boots on stock ember-source in the browser: the shim
+                supports ember-source 7.4 to 7.6. Click <b>Toggle the size</b> in the demo: a change
+                to a tracked key renders the card again, with the same instance.
+              </p>
+              <pre
+                data-lang="js"
+              ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> OptionsCard</span><span style="color:#FF9492"> extends</span><span style="color:#91CBFF"> Component</span><span style="color:#F0F3F6"> {</span></span>
+<span class="line"><span style="color:#FFB757">  options</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> trackedObject</span><span style="color:#F0F3F6">({ size: </span><span style="color:#ADDCFF">'small'</span><span style="color:#F0F3F6">, tone: </span><span style="color:#ADDCFF">'info'</span><span style="color:#F0F3F6"> });</span></span>
+<span class="line"><span style="color:#DBB7FF">  toggle</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> () </span><span style="color:#FF9492">=></span><span style="color:#F0F3F6"> {</span></span>
+<span class="line"><span style="color:#91CBFF">    this</span><span style="color:#F0F3F6">.options.size </span><span style="color:#FF9492">=</span><span style="color:#91CBFF"> this</span><span style="color:#F0F3F6">.options.size </span><span style="color:#FF9492">===</span><span style="color:#ADDCFF"> 'small'</span><span style="color:#FF9492"> ?</span><span style="color:#ADDCFF"> 'large'</span><span style="color:#FF9492"> :</span><span style="color:#ADDCFF"> 'small'</span><span style="color:#F0F3F6">;</span></span>
+<span class="line"><span style="color:#F0F3F6">  };</span></span>
+<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+            </div>
+
+            <div class="demo-explain" data-step="3" hidden>
+              <h2>Provide a theme</h2>
+              <p>
+                <code>Provide</code> makes its <code>@value</code> available to everything in its
+                block, and <code>value</code> reads the value of the nearest enclosing
+                <code>Provide</code>. The toolbar gets the theme with no arg. This is
+                <a href="https://github.com/emberjs/rfcs/pull/1200">RFC 1200</a> and
+                <a href="https://github.com/emberjs/ember.js/pull/21450">ember.js #21450</a>, which
+                is not merged yet: the context sidecar renders it with the patched
+                <code>@veneer-ts/ember-source</code>, which the build of the demos makes.
+              </p>
+              <pre
+                data-lang="glimmer-js"
+              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createContext } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span><span style="color:#F0F3F6">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> theme</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> createContext</span><span style="color:#F0F3F6">();</span></span>
+<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> Toolbar</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> &#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">>&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">>Toolbar: </span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">theme.value</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">>&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">>;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">theme.Provide</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">value</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"dark"</span><span style="color:#F0F3F6">>&#x3C;</span><span style="color:#FFB757">Toolbar</span><span style="color:#F0F3F6"> />&#x3C;/</span><span style="color:#FFB757">theme.Provide</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+            </div>
+
+            <div class="demo-explain" data-step="4" hidden>
+              <h2>Nest a provider</h2>
+              <p>
+                A component reads the value of its nearest <code>Provide</code>. The toolbar is in
+                the outer provider, and the menu is in the inner one.
+              </p>
+              <pre
+                data-lang="glimmer-js"
+              ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">theme.Provide</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">value</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"dark"</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#FFB757">Toolbar</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#FFB757">theme.Provide</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">value</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"light"</span><span style="color:#F0F3F6">>&#x3C;</span><span style="color:#FFB757">Menu</span><span style="color:#F0F3F6"> />&#x3C;/</span><span style="color:#FFB757">theme.Provide</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;/</span><span style="color:#FFB757">theme.Provide</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+            </div>
+          </div>
+        </div>
+
+        <p class="demo-source">
+          The code of this demo:
+          <a href="https://github.com/joegaudet/veneer/tree/main/demos/args-context"
+            >demos/args-context</a
+          >
+          and the host,
+          <a href="https://github.com/joegaudet/veneer/tree/main/demos/host">demos/host</a>.
+        </p>
+      </div>
+    </main>
+    <!-- workbench-footer: written by scripts/workbench-footer/footer.mjs; do not edit -->
+    <!-- prettier-ignore -->
+    <footer class="wb-footer">
+<div class="wb-inner">
+<div class="wb-row">
+<p class="wb-brand"><a class="wb-name" href="../../index.html"><img src="../../logo.svg" alt="" width="24" height="24">Veneer</a> <span>MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://joegaudet.com/ember-workbench/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></span></p>
+<ul class="wb-links">
+<li><a href="../../index.html">Home</a></li>
+<li><a href="../../demos/index.html">Demo</a></li>
+<li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
+<li><a href="../../docs/index.html">Plan</a></li>
+</ul>
+</div>
+<div class="wb-family">
+<a href="https://joegaudet.com/ember-workbench/"><img src="https://joegaudet.com/ember-workbench/images/logo.svg" alt="" width="16" height="16"> More from Ember Workbench</a>
+<ul class="wb-tools">
+<li><a href="https://joegaudet.com/ember-joinery/"><img src="https://joegaudet.com/ember-workbench/images/logos/ember-joinery.svg" alt="" width="16" height="16">Joinery</a></li>
+<li><a href="https://joegaudet.com/ember-formwright/"><img src="https://joegaudet.com/ember-workbench/images/logos/ember-formwright.svg" alt="" width="16" height="16">Formwright</a></li>
+<li><a href="https://joegaudet.com/ember-lattice/"><img src="https://joegaudet.com/ember-workbench/images/logos/ember-lattice.svg" alt="" width="16" height="16">Lattice</a></li>
+<li><a href="https://joegaudet.com/switchyard/"><img src="https://joegaudet.com/ember-workbench/images/logos/switchyard.svg" alt="" width="16" height="16">Switchyard</a></li>
+<li><a href="https://joegaudet.com/real-enums/"><img src="https://joegaudet.com/ember-workbench/images/logos/real-enums.svg" alt="" width="16" height="16">Real Enums</a></li>
+<li><a href="https://joegaudet.com/millwork/"><img src="https://joegaudet.com/ember-workbench/images/logos/millwork.svg" alt="" width="16" height="16">Millwork</a></li>
+<li><a href="https://joegaudet.com/dovetail/"><img src="https://joegaudet.com/ember-workbench/images/logos/dovetail.svg" alt="" width="16" height="16">Dovetail</a></li>
+<li><a href="https://joegaudet.com/ember-marquetry/"><img src="https://joegaudet.com/ember-workbench/images/logos/ember-marquetry.svg" alt="" width="16" height="16">Marquetry</a></li>
+<li><a href="https://joegaudet.com/meridian/"><img src="https://joegaudet.com/ember-workbench/images/logos/meridian.svg" alt="" width="16" height="16">Meridian</a></li>
+<li><a href="https://joegaudet.com/scribe/"><img src="https://joegaudet.com/ember-workbench/images/logos/scribe.svg" alt="" width="16" height="16">Scribe</a></li>
+<li><a href="https://joegaudet.com/harnessed/"><img src="https://joegaudet.com/ember-workbench/images/logos/harnessed.svg" alt="" width="16" height="16">Harnessed</a></li>
+<li><a href="https://joegaudet.com/jig/"><img src="https://joegaudet.com/ember-workbench/images/logos/jig.svg" alt="" width="16" height="16">Jig</a></li>
+<li><a href="https://joegaudet.com/benchdog/"><img src="https://joegaudet.com/ember-workbench/images/logos/benchdog.svg" alt="" width="16" height="16">Benchdog</a></li>
+<li><a href="https://joegaudet.com/skillsaw/"><img src="https://joegaudet.com/ember-workbench/images/logos/skillsaw.svg" alt="" width="16" height="16">Skillsaw</a></li>
+</ul>
+</div>
+</div>
+</footer>
+    <!-- /workbench-footer -->
+  </body>
+</html>

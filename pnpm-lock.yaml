@@ -86,6 +86,15 @@ importers:
       '@veneer-ts/hono':
         specifier: workspace:*
         version: link:../packages/hono
+      '@veneer-ts/query-params':
+        specifier: workspace:*
+        version: link:../packages/query-params
+      '@veneer-ts/router':
+        specifier: workspace:*
+        version: link:../packages/router
+      '@veneer-ts/shims':
+        specifier: workspace:*
+        version: link:../packages/shims
       '@veneer-ts/ssr':
         specifier: workspace:*
         version: link:../packages/ssr

@@ -17,6 +17,7 @@ export async function serveDemos({ parentOrigin, port = 0 }) {
     (await import(pathToFileURL(join(out, 'functions', path)).href)).default
   const host = await load('host.func/index.mjs')
   const sidecar = await load('api/sidecar.func/index.mjs')
+  const context = await load('api/context.func/index.mjs')
   const statics = resolve(out, 'static')
 
   const server = createServer((request, response) => {
@@ -26,6 +27,7 @@ export async function serveDemos({ parentOrigin, port = 0 }) {
       response.setHeader('content-type', TYPES[extname(file)] ?? 'application/octet-stream')
       return response.end(readFileSync(file))
     }
+    if (/^\/api\/context\/(render|island|health)$/.test(path)) return context(request, response)
     if (/^\/api\/(render|island|health)$/.test(path)) return sidecar(request, response)
     return host(request, response)
   })

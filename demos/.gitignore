@@ -3,3 +3,9 @@
 
 # Written by build.mjs from source.mjs.
 template-syntax/generated.json
+
+# Written by build.mjs: the route types and the tsc output of step 4.
+typed-routing/generated.json
+
+# Written by build.mjs: the name and version of the patched ember-source of the context sidecar.
+args-context/generated.json
