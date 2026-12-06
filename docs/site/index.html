@@ -158,7 +158,7 @@
       <section class="section" id="adds" aria-labelledby="adds-title">
         <div class="container">
           <p class="eyebrow">What it adds</p>
-          <h2 id="adds-title">Four changes to Ember</h2>
+          <h2 id="adds-title">Eight changes to Ember</h2>
           <p class="lead">
             Each change ships in its own release step, and you can use each one alone. Server
             rendering comes first.
@@ -177,18 +177,28 @@ render({ url, headers, props })
 // =&gt; { status, head, body, state }</pre>
             </li>
             <li class="card">
-              <h3>Array and object literals in templates <span class="tag">Built</span></h3>
+              <h3>Islands, Head and rehydration <span class="tag">Built</span></h3>
               <p>
-                A Vite plugin changes each literal to the <code>(array)</code> and
-                <code>(hash)</code> helpers before Ember sees the template, with the same line
-                numbers and a source map. A codemod writes the helpers back. Glint, Prettier and the
-                template linter do not know the syntax yet, and it follows upstream when upstream
-                decides.
+                A Rails view or a Django template renders one Ember component on the server, and
+                <code>bootIslands</code> makes it live in the browser. <code>&lt;Head&gt;</code>
+                writes the title and the meta tags. Rehydration keeps the server DOM in the browser,
+                on ember-source 7.4.x only, and a Chromium test proves it.
+              </p>
+              <pre>&lt;%= veneer_island "PostCard", post: @post %&gt;</pre>
+            </li>
+            <li class="card">
+              <h3>Literals and template strings <span class="tag">Built</span></h3>
+              <p>
+                A Vite plugin changes each literal to the <code>(array)</code>,
+                <code>(hash)</code> and <code>(concat)</code> helpers before Ember sees the
+                template, with the same line numbers and a source map. A codemod writes the helpers
+                back. Glint, Prettier and the template linter do not know the syntax yet, and it
+                follows upstream when upstream decides.
               </p>
               <pre>
-&lt;TagList @tags={{["ember", "ssr"]}} /&gt;
+&lt;TagList @tags={{["ember", "ssr"]}} @label={{`${@count} tags`}} /&gt;
 {{! Ember gets: }}
-&lt;TagList @tags={{array "ember" "ssr"}} /&gt;</pre>
+&lt;TagList @tags={{array "ember" "ssr"}} @label={{concat @count " tags"}} /&gt;</pre>
             </li>
             <li class="card">
               <h3>Typed query params <span class="tag">Built</span></h3>
@@ -196,6 +206,28 @@ render({ url, headers, props })
                 Codecs give each query param a type, and a default stays out of the URL. They work
                 on the public router service of stock Ember. The first list of quirks has seven
                 items, each with a test.
+              </p>
+            </li>
+            <li class="card">
+              <h3>A typed router <span class="tag">Built</span></h3>
+              <p>
+                <code>veneer-routes</code> reads <code>Router.map</code> and writes the type of each
+                route and its params. <code>typedRouter</code> makes a missing or extra param a type
+                error in <code>transitionTo</code> and <code>urlFor</code>.
+              </p>
+            </li>
+            <li class="card">
+              <h3>Spread args <span class="tag">Built</span></h3>
+              <p>
+                <code>withArgs</code> gives an object to a component as its named args, and keeps
+                them reactive. It is a shim on private APIs, pinned to ember-source 7.4 to 7.6.
+              </p>
+            </li>
+            <li class="card">
+              <h3>A codemod in and out <span class="tag">Built</span></h3>
+              <p>
+                <code>veneer adopt</code> moves an app to Veneer and writes a test for each file
+                that it changes. <code>veneer eject</code> moves the app back to stock Ember.
               </p>
             </li>
             <li class="card">
@@ -287,6 +319,16 @@ render({ url, headers, props })
                   <td><code>@veneer-ts/query-params</code></td>
                   <td>Not known yet: the list of quirks comes first</td>
                 </tr>
+                <tr>
+                  <td>Spread args</td>
+                  <td><code>@veneer-ts/shims</code></td>
+                  <td>Not known yet</td>
+                </tr>
+                <tr>
+                  <td>Rehydration</td>
+                  <td><code>@veneer-ts/ember</code></td>
+                  <td>The Vite SSR plan of the Ember tooling team</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -298,9 +340,10 @@ render({ url, headers, props })
           <p class="eyebrow">Status</p>
           <h2 id="status-title">The release steps</h2>
           <p class="lead">
-            Veneer is on the bench. Each package is built and tested: the renderer and the sidecar,
-            the Ember service, the Rails gem, the Django package, the literals, the query params and
-            the patched <code>ember-source</code>. No package is released yet.
+            Veneer is on the bench. Each package is built and tested: the renderers and the sidecar,
+            the Ember addon, the Rails gem, the Django package, the literals, the query params, the
+            typed router, the shims, the codemod and the patched <code>ember-source</code>. No
+            package is released yet.
           </p>
           <ol class="steps">
             <li>
@@ -316,6 +359,9 @@ render({ url, headers, props })
               Template literals. Built. Glint, Prettier and the linter get the same change next.
             </li>
             <li>Typed query params. Built, with a first list of quirks.</li>
+            <li>Islands, Head and rehydration. Built.</li>
+            <li>Template strings, the typed router and spread args. Built.</li>
+            <li>The codemod: <code>veneer adopt</code> and <code>veneer eject</code>. Built.</li>
           </ol>
           <p>
             <a href="docs/one-pagers/2026-12-05-veneer/index.html">Read the one-pager</a> for the

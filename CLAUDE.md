@@ -1,7 +1,8 @@
 # Veneer
 
-Veneer is a downstream distribution of Ember. It adds server rendering, array and object literals
-in templates, typed query params and context providers to stock Ember, without a fork. The plan
+Veneer is a downstream distribution of Ember. It adds server rendering, islands, rehydration,
+array and object literals and template strings in templates, typed query params, a typed router
+and context providers to stock Ember, without a fork. The plan
 and each decision are in the one-pager `docs/one-pagers/2026-12-05-veneer/index.html`. Work
 proceeds one release step at a time, test first. Do not reopen a decision that the one-pager
 records without a question to Joe. If a spike shows that a decision is wrong, say so, and record
@@ -17,25 +18,35 @@ volta run --node 24.11.1 pnpm gate
 ```
 
 `pnpm gate` runs each check that CI runs, in the same order: format, build, lint, typecheck,
-unit tests, the tests of the Rails gem and the Django package (Ruby with Bundler, and Python 3,
-must be on the machine), the docs check (skillsaw) and the site (`pnpm site:gate`, as `pages.yml`
-builds it).
+unit tests, the browser test (rehydration in Chromium, with Playwright), the tests of the Rails gem
+and the Django package (Ruby with Bundler, and Python 3, must be on the machine), the docs check
+(skillsaw) and the site (`pnpm site:gate`, as `pages.yml` builds it). Playwright is a pinned dev
+dependency: CI installs its Chromium before the gate. Do not install another Playwright version.
 CI runs `pnpm gate` and nothing else. `pnpm gate --from <step>` starts at a later step.
 
 ## The packages
 
-- `@veneer-ts/ssr`: the render contract (`RenderRequest`, `RenderResult`, `Render`),
-  `parseRenderRequest` (the trust boundary for each request that a host sends), the Ember
-  renderer for Node (`@veneer-ts/ssr/ember`), the render sidecar and its CLI
-  (`veneer-sidecar`), and the Node hooks that resolve the bare Ember names
+- `@veneer-ts/ssr`: the render contract (`RenderRequest`, `RenderResult`, `Render`), the island
+  contract (`islandMarkup`, `IslandRequest`), `parseRenderRequest` and `parseIslandRequest` (the
+  trust boundaries for each request that a host sends), the Ember renderers for Node
+  (`createEmberRenderer` and `createIslandRenderer` in `@veneer-ts/ssr/ember`), the render
+  sidecar and its CLI (`veneer-sidecar`), and the Node hooks that resolve the bare Ember names
   (`@veneer-ts/ssr/register`).
 - `@veneer-ts/ember`: a v2 addon. `VeneerService` gives a route the props of the host, on the
-  server and in the browser.
-- `@veneer-ts/compiler`: array and object literals in templates. `rewriteLiterals`,
-  `transformModule`, the Vite plugin (`@veneer-ts/compiler/vite`) and the `veneer-literals` CLI.
+  server and in the browser. `bootIslands`, `<Head>` and `visitWithRehydration`.
+- `@veneer-ts/compiler`: array and object literals and template strings in templates.
+  `rewriteLiterals`, `transformModule`, the Vite plugin (`@veneer-ts/compiler/vite`) and the
+  `veneer-literals` CLI.
 - `@veneer-ts/query-params`: codecs, `defineQueryParams`, `routeQueryParams` and
   `queryParamsFor`. Its README has the list of Ember query param quirks, each with a test.
-- `@veneer-ts/test-support`: builders for tests, such as `renderRequest()`.
+- `@veneer-ts/router`: the typed router. `parseRouter` reads `Router.map`, the `veneer-routes`
+  CLI writes the route types, and `typedRouter` checks each call against them.
+- `@veneer-ts/shims`: a v2 addon of shims on private Ember APIs, each pinned to the Ember
+  versions in its peer range. `withArgs` passes an object as the named args of a component.
+- `@veneer-ts/codemod`: the `veneer` CLI. `veneer adopt` moves an app to Veneer and writes a
+  test for each file that it changes. `veneer eject` moves the app back.
+- `@veneer-ts/test-support`: builders for tests, such as `renderRequest()`, and
+  `renderToString` and `ssrTestApp` in `@veneer-ts/test-support/ember`.
 
 Each package is plain TypeScript. `tsc --build` writes the declarations and `tsup` writes the
 JavaScript. Each package is a reference of the root `tsconfig.json`. The unit tests are
@@ -60,6 +71,8 @@ The other parts are not in `packages/`:
   patch to `ember-source`.
 - Do not write an Ember API from memory. Read the Ember source or the API docs, and put the URL
   next to the code.
+- A shim or a renderer that uses a private Ember API names the file in ember-source and the
+  versions that it supports, and a test fails on another version.
 - The root entry of `@veneer-ts/ssr` imports only Node built-ins. The contract is JSON, so a Ruby
   or Python host can send it. Only the Ember renderer (`@veneer-ts/ssr/ember`) needs SimpleDOM.
 - The tests render real Ember apps in Node. `vitest.config.ts` and the Node hooks resolve the

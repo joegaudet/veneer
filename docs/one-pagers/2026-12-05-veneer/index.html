@@ -247,16 +247,20 @@ img{max-width:100%;height:auto}
 
 <section id="codebase">
   <h2>Parts of the codebase</h2>
-  <p>The skeleton has the first two packages. Each later package comes with its work item.</p>
+  <p>Each package is built and tested. None is released.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Area</th><th>Paths</th><th>What changes</th></tr></thead>
     <tbody>
-      <tr><td>Render contract</td><td><code>packages/ssr/</code></td><td><code>@veneer-ts/ssr</code>: the render contract and the request parser. Later, the Vite SSR runner and the render sidecar.</td></tr>
-      <tr><td>Test support</td><td><code>packages/test-support/</code></td><td><code>@veneer-ts/test-support</code>: request builders, and the Harnessed harnesses when components arrive.</td></tr>
-      <tr><td>Template literals</td><td><code>packages/compiler/</code> (planned)</td><td>The compile-time rewrite to <code>(array)</code> and <code>(hash)</code>, with hooks for Glint and Prettier.</td></tr>
-      <tr><td>Query params</td><td><code>packages/query-params/</code> (planned)</td><td>Typed query params for each route, owned by a service.</td></tr>
-      <tr><td>Patched ember-source</td><td><code>packages/ember-source/</code> (planned)</td><td>The patch set, and the release bot that applies it to each Ember tag.</td></tr>
-      <tr><td>Host adapters</td><td><code>ruby/veneer-rails/</code>, <code>python/veneer-django/</code> (planned)</td><td>The Rails gem and the Django package that call the render sidecar.</td></tr>
+      <tr><td>Render contract and renderers</td><td><code>packages/ssr/</code></td><td><code>@veneer-ts/ssr</code>: the render and island contracts, the request parsers, the Ember renderers for Node (routes and islands) and the render sidecar.</td></tr>
+      <tr><td>Browser side</td><td><code>packages/ember/</code></td><td><code>@veneer-ts/ember</code>: <code>VeneerService</code>, <code>bootIslands</code>, <code>&lt;Head&gt;</code> and <code>visitWithRehydration</code>.</td></tr>
+      <tr><td>Template syntax</td><td><code>packages/compiler/</code></td><td><code>@veneer-ts/compiler</code>: array and object literals and template strings, rewritten to <code>(array)</code>, <code>(hash)</code> and <code>(concat)</code>, with source maps.</td></tr>
+      <tr><td>Query params</td><td><code>packages/query-params/</code></td><td>Typed query params for each route.</td></tr>
+      <tr><td>Typed router</td><td><code>packages/router/</code></td><td><code>@veneer-ts/router</code>: route types from <code>Router.map</code>, and <code>typedRouter</code>.</td></tr>
+      <tr><td>Shims</td><td><code>packages/shims/</code></td><td><code>@veneer-ts/shims</code>: <code>withArgs</code>, pinned to ember-source 7.4 to 7.6.</td></tr>
+      <tr><td>Codemod</td><td><code>packages/codemod/</code></td><td><code>@veneer-ts/codemod</code>: <code>veneer adopt</code> and <code>veneer eject</code>, with a test for each changed file.</td></tr>
+      <tr><td>Test support</td><td><code>packages/test-support/</code></td><td>Request builders, and <code>renderToString</code> for component tests in Node.</td></tr>
+      <tr><td>Patched ember-source</td><td><code>ember-source/</code></td><td>The patch set, and the release bot that applies it to each Ember tag.</td></tr>
+      <tr><td>Host adapters</td><td><code>ruby/veneer-rails/</code>, <code>python/veneer-django/</code></td><td>The Rails gem and the Django package that call the render sidecar, for pages and islands.</td></tr>
       <tr><td>Site and plan</td><td><code>docs/site/</code>, <code>docs/</code></td><td>The marketing page, this one-pager and the knowledge base.</td></tr>
     </tbody>
   </table></div>
@@ -301,6 +305,27 @@ img{max-width:100%;height:auto}
         <dt>Rollback</dt><dd data-part="rollback">Remove the service. The routes use the stock <code>queryParams</code> again.</dd>
       </dl>
     </li>
+    <li>
+      <h3>Islands, Head and rehydration</h3>
+      <dl class="parts">
+        <dt>Ships</dt><dd data-part="ships">Islands: a Rails or Django page renders one Ember component on the server (<code>veneer_island</code>, <code>{% veneer_island %}</code>), and <code>bootIslands</code> makes it live in the browser. <code>&lt;Head&gt;</code> writes the title, meta and link tags on the server and in the browser. Rehydration keeps the server DOM in the browser. It is a shim on private APIs, for ember-source 7.4.x only.</dd>
+        <dt>Rollback</dt><dd data-part="rollback">Remove the helpers and <code>bootIslands</code>: the page renders the component in the browser. Without <code>visitWithRehydration</code>, the client replaces the server HTML.</dd>
+      </dl>
+    </li>
+    <li>
+      <h3>Template strings, typed router and spread args</h3>
+      <dl class="parts">
+        <dt>Ships</dt><dd data-part="ships">Template strings in <code>@veneer-ts/compiler</code> (a backtick string becomes <code>(concat ...)</code>). <code>@veneer-ts/router</code>: route types from <code>Router.map</code>, and <code>typedRouter</code>. <code>withArgs</code> in <code>@veneer-ts/shims</code>. <code>renderToString</code> in <code>@veneer-ts/test-support</code>.</dd>
+        <dt>Rollback</dt><dd data-part="rollback"><code>veneer-literals rollback</code> writes <code>(concat ...)</code> in place of each template string. The typed router and <code>withArgs</code> are plain imports: remove them.</dd>
+      </dl>
+    </li>
+    <li>
+      <h3>The codemod</h3>
+      <dl class="parts">
+        <dt>Ships</dt><dd data-part="ships"><code>@veneer-ts/codemod</code>: <code>veneer adopt</code> moves an app to Veneer and writes a test for each file that it changes. <code>veneer eject</code> moves the app back.</dd>
+        <dt>Rollback</dt><dd data-part="rollback">Run <code>veneer eject</code>.</dd>
+      </dl>
+    </li>
   </ol>
   <div class="callout warn" data-part="no-return"><p><strong>No rollback after:</strong> each step has a rollback. A version on npm cannot be removed, so deprecate a bad version.</p></div>
 </section>
@@ -314,7 +339,12 @@ img{max-width:100%;height:auto}
     <li><code>"ember-source": "npm:@veneer-ts/ember-source@&lt;version&gt;"</code>: the package alias that opts an app in.</li>
     <li><code>render_veneer(props:)</code> in a Rails controller (<code>Veneer::Rendering</code>), and <code>veneer_django.render(request, props)</code> in a Django view. Each calls the render sidecar, and falls back to the client render when the sidecar is down.</li>
     <li><code>VeneerService</code> (<code>service:veneer</code>): <code>props</code>, <code>take(key)</code>, <code>isServer</code>, <code>headers</code> and <code>setStatus(code)</code>.</li>
-    <li>Array and object literals in templates. The syntax follows upstream when upstream decides.</li>
+    <li>Array and object literals and template strings in templates. The syntax follows upstream when upstream decides.</li>
+    <li>Islands: <code>veneer_island(name, props)</code> in a Rails view, <code>{% veneer_island name props %}</code> in a Django template, <code>POST /island</code> on the sidecar, and <code>bootIslands({ islands })</code> in the browser.</li>
+    <li><code>&lt;Head @title @meta @link @canonical /&gt;</code>, <code>visitWithRehydration(app, url)</code> and <code>createEmberRenderer({ app, rehydrate: true })</code>.</li>
+    <li><code>veneer-routes generate</code> and <code>check</code>, and <code>typedRouter(routerService)</code>.</li>
+    <li><code>(withArgs Component argsObject)</code>.</li>
+    <li><code>veneer adopt</code> and <code>veneer eject</code>.</li>
   </ul>
 </section>
 
@@ -327,7 +357,8 @@ img{max-width:100%;height:auto}
       <tr><td>The tools do not know the literal syntax.</td><td>Glint, Prettier, the template linter and the editors show errors.</td><td>Give each tool the same rewrite, with source maps. Ship the literals after the hooks.</td></tr>
       <tr><td>Curly-brace objects clash with the mustache delimiters.</td><td><code>{{foo {a: 1}}}</code> ends in <code>}}}</code>.</td><td>Use the syntax that upstream chooses. The sketch of Yehuda Katz uses <code>(key=value)</code>.</td></tr>
       <tr><td>SSR is too slow or uses too much memory.</td><td>The adapters are not useful.</td><td>The spike measures this first. Stop if the numbers are bad.</td></tr>
-      <tr><td>Rehydration in Glimmer is fragile.</td><td>The first render flashes or breaks.</td><td>No rehydration in v1. The client replaces the server HTML.</td></tr>
+      <tr><td>Rehydration in Glimmer is fragile.</td><td>The first render flashes or breaks.</td><td>Rehydration is opt-in and supports ember-source 7.4.x only. A Chromium test proves that the server nodes stay. On another version, <code>visitWithRehydration</code> removes the server DOM and renders again.</td></tr>
+      <tr><td>An error in a route template stops the sidecar.</td><td>Ember throws the error in the run loop, after <code>visit()</code>. Each request on the sidecar fails.</td><td>The renderer catches the error in the renderer of each app instance. The request gets a 500 and the sidecar keeps running. This uses private APIs of ember-source 7.4.2.</td></tr>
       <tr><td>Module-level state leaks between requests.</td><td>One user sees the data of a different user.</td><td>A new app instance for each request, and a lint rule against module-level state.</td></tr>
       <tr><td>The Ember community sees Veneer as a hostile fork.</td><td>Less help upstream, and fewer contributors.</td><td>Send each change upstream with production data. Keep the codemod back to stock Ember.</td></tr>
     </tbody>
@@ -337,6 +368,26 @@ img{max-width:100%;height:auto}
 <section id="migrations">
   <h2>Migrations</h2>
   <p>Veneer has no data migration. An app opts in with a package alias, and opts out with a codemod.</p>
+  <p>Veneer is optional for each Workbench repo. The README of each repo shows the same task without Veneer and with Veneer. No repo depends on Veneer.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Repo</th><th>Veneer features in the example</th><th>Commit</th><th>Pushed</th></tr></thead>
+    <tbody>
+      <tr><td>ember-joinery</td><td>Literals for <code>@defaultValue</code> and <code>@items</code>.</td><td><code>b153421</code></td><td>Yes</td></tr>
+      <tr><td>ember-formwright</td><td>Literals for <code>@options</code>. Host props with <code>take('post')</code>.</td><td><code>b434069</code></td><td>Yes</td></tr>
+      <tr><td>jig</td><td>A literal in a story. <code>veneerLiterals()</code> after <code>jig()</code> in the Vite config. Tested with a build and Chromium.</td><td><code>93a326d</code></td><td>Yes</td></tr>
+      <tr><td>harnessed</td><td>A literal in a rendering test. A jsdom test that reads the body from the sidecar.</td><td><code>eb3652c</code></td><td>Yes</td></tr>
+      <tr><td>ember-lattice</td><td>Literals in <code>@initialState</code>. The first page from Rails as host props.</td><td><code>c98a402</code></td><td>Yes</td></tr>
+      <tr><td>meridian</td><td>Literals for the view state and the paint. Typed query params for the map position. WebGL has no server render.</td><td><code>6f4f05d</code></td><td>Yes</td></tr>
+      <tr><td>ember-marquetry</td><td>Literals for <code>@actions</code>. A saved spec as host props.</td><td><code>d7d7056</code></td><td>Yes</td></tr>
+      <tr><td>switchyard</td><td>A literal in <code>(send this.cart "add" ...)</code>. No query params: <code>bindField</code> does that work.</td><td><code>b4bd816</code></td><td>Yes</td></tr>
+      <tr><td>real-enums</td><td>A query param codec from <code>createCodec</code>. A literal list in <code>#each</code>.</td><td><code>7c6702b</code></td><td>Yes</td></tr>
+      <tr><td>millwork</td><td>Money data as host props. A query param codec for <code>Temporal.PlainDate</code>.</td><td><code>f420d6f</code></td><td>Yes</td></tr>
+      <tr><td>benchdog</td><td>The client payload from Rails and Django as host props.</td><td><code>f3079c9</code></td><td>Yes</td></tr>
+      <tr><td>skillsaw</td><td>A note only: skillsaw has no Ember code.</td><td><code>3ac934e</code></td><td>Yes</td></tr>
+      <tr><td>dovetail</td><td>Host props from Rails into the ledger.</td><td><code>a4860ac</code></td><td>No: its CLAUDE.md says "Do not push".</td></tr>
+      <tr><td>scribe</td><td>Typed query params in place of <code>searchQueryParams()</code>.</td><td><code>9dce3f3</code></td><td>No: its CLAUDE.md says "Do not push".</td></tr>
+    </tbody>
+  </table></div>
 </section>
 
 <section id="infrastructure">
@@ -359,7 +410,9 @@ img{max-width:100%;height:auto}
       <tr><td>Does stock Ember render in Node with no FastBoot and no bundle?</td><td>Yes. ember-source 7.4.2 is plain ESM. Node module hooks map the bare <code>@ember/*</code> names to its files. The app boots one time, and each request gets its own instance and SimpleDOM document. A small routed app renders at a mean of 1.87 ms (p95 4.13 ms) for each request, with a 16 MB heap.</td><td>The SSR spike, <code>packages/ssr/bench/render.mjs</code></td></tr>
       <tr><td>Are <code>array</code> and <code>hash</code> keywords in strict mode?</td><td>Yes, in ember-source 7.4.2. A rewritten .gjs or .gts file needs no import.</td><td><code>@ember/template-compiler/lib/plugins/auto-import-builtins.js</code> in ember-source 7.4.2</td></tr>
       <tr><td>Which apps come first: client-routed Ember apps, or new apps with Rails or Django routes?</td><td>Not known yet. The answer decides if the <code>visit()</code> renderer or an Inertia adapter comes first.</td><td>Open question</td></tr>
-      <tr><td>Are SEO and the first paint enough for v1?</td><td>Yes: v1 has no rehydration.</td><td>Assumption</td></tr>
+      <tr><td>Are SEO and the first paint enough for v1?</td><td>Yes: v1 has no rehydration. Changed on 2026-12-06: rehydration works on ember-source 7.4.2 with the FastBoot-era <code>_renderMode</code>, so it ships as an opt-in shim.</td><td>Assumption; then <code>packages/ember/tests/browser/rehydrate.test.mjs</code></td></tr>
+      <tr><td>Is <code>concat</code> a keyword in strict mode?</td><td>No, in ember-source 7.4.2. A .gjs or .gts file with a template string needs <code>import { concat } from '@ember/helper'</code>, and the compiler adds it.</td><td><code>@ember/template-compiler/lib/plugins/auto-import-builtins.js</code> in ember-source 7.4.2</td></tr>
+      <tr><td>Can a shim add error boundaries?</td><td>No. The Glimmer VM has no catch for a block, and the renderer stops a root after an error. It needs upstream work (RFC 1235 is open).</td><td><code>packages/shims/README.md</code>, "Not built: error boundaries"</td></tr>
       <tr><td>Can Ember render one component with no app?</td><td>Yes: <code>renderComponent</code> from <code>@ember/renderer</code>, since Ember 6.8.</td><td><a href="https://blog.emberjs.com/ember-released-6-8">Ember 6.8 release post</a></td></tr>
       <tr><td>Is a context API on its way upstream?</td><td>Yes. RFC 1200 is accepted. It adds <code>createContext()</code> to <code>@ember/helper</code>, which returns <code>{ Provide, value }</code>. Its implementation PR is open, and no ember-source release has it (7.4.2, 7.5.0-beta.4 and 7.6.0-alpha.5 do not). The patch of the PR applies with no change to the three tags; on 7.4.2 the type tests do not apply.</td><td><a href="https://github.com/emberjs/rfcs/pull/1200">RFC 1200</a>, <a href="https://github.com/emberjs/ember.js/pull/21450">ember.js #21450</a></td></tr>
       <tr><td>What replaces FastBoot?</td><td>The core tooling team plans Vite SSR. <code>vite-ember-ssr</code> is an alpha.</td><td><a href="https://mainmatter.com/blog/2025/04/25/ember-addons-audit/">Mainmatter addon audit</a></td></tr>
@@ -375,6 +428,7 @@ img{max-width:100%;height:auto}
     <thead><tr><th>Date</th><th>Author</th><th>Change</th></tr></thead>
     <tbody>
       <tr><td>2026-12-05</td><td>Joe Gaudet</td><td>Draft, from the one-pager "Ember, Downstream".</td></tr>
+      <tr><td>2026-12-06</td><td>Joe Gaudet</td><td>Added islands, Head, rehydration, template strings, the typed router, <code>withArgs</code>, the codemod and the Workbench adoption table.</td></tr>
     </tbody>
   </table></div>
 </section>
