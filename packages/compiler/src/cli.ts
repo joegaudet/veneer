@@ -2,7 +2,8 @@
 // veneer-literals <rollback|check> <file or folder...> [--import-helpers]
 //
 // The way back to stock Ember. `rollback` writes `(array)`, `(hash)` and `(concat)` in place of
-// each literal and each template string. `check` lists each file that has one.
+// each literal and each template string, and an accessor function for each private name
+// (`this.#name`). `check` lists each file that has one.
 import { readdirSync, readFileSync, statSync, writeFileSync, type Stats } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -12,10 +13,12 @@ import { LiteralError } from './scan.js'
 const usage = `usage: veneer-literals <rollback|check> <file or folder...> [--import-helpers]
 
   rollback          Write (array), (hash) and (concat) in place of each literal and each
-                    template string. The files change in place. A .gjs or .gts file with a
-                    template string gets "import { concat } from '@ember/helper'".
-  check             List each file that has a literal or a template string. Exit 1 if a file
-                    has one.
+                    template string, and an accessor function for each private name
+                    (this.#name). The files change in place. A .gjs or .gts file with a
+                    template string gets "import { concat } from '@ember/helper'", and a file
+                    with a path below a private name gets the import of "get".
+  check             List each file that has a literal, a template string or a private name.
+                    Exit 1 if a file has one.
   --import-helpers  Also add the import of "array" and "hash" from '@ember/helper' to a .gjs or
                     .gts file that needs it, for an Ember that does not have these keywords.
 

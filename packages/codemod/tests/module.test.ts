@@ -177,7 +177,53 @@ describe('rewriteModule', () => {
 
   it('leaves a file that has literals already', () => {
     const source = '{{foo [1]}}\n{{bar (array 2)}}\n'
-    expect(rewriteModule(source, 'a.hbs')).toEqual({ status: 'has-literals', line: 1, column: 7 })
+    expect(rewriteModule(source, 'a.hbs')).toEqual({
+      status: 'has-literals',
+      kind: 'array',
+      line: 1,
+      column: 7,
+    })
+  })
+
+  it('leaves a file with a hash literal: the Veneer build changes it', () => {
+    expect(rewriteModule('{{bar (array 2)}}\n{{foo (a=1)}}\n', 'a.hbs')).toEqual({
+      status: 'has-literals',
+      kind: 'hash',
+      line: 2,
+      column: 7,
+    })
+    expect(rewriteModule('<p>{{a=1}}</p>\n', 'a.hbs')).toEqual({
+      status: 'has-literals',
+      kind: 'hash',
+      line: 1,
+      column: 4,
+    })
+  })
+
+  it('leaves a module with a private name in a class template: the Veneer build changes it', () => {
+    const source = [
+      "import Component from '@glimmer/component';",
+      'export default class A extends Component {',
+      '  #items = [];',
+      '  <template>{{foo (array 1)}}{{#each this.#items as |i|}}{{i}}{{/each}}</template>',
+      '}',
+      '',
+    ].join('\n')
+    expect(rewriteModule(source, 'a.gjs')).toEqual({
+      status: 'has-literals',
+      kind: 'private',
+      line: 4,
+      column: 38,
+    })
+  })
+
+  it('gives an error for a private name that is not in a class template', () => {
+    const result = rewriteModule('<template>{{this.#items}}</template>\n', 'a.gjs')
+    expect(result).toEqual({
+      status: 'error',
+      message:
+        'the Veneer compiler stops at this file: A private name is only in the <template> of a class body. (a.gjs, line 1, column 18)',
+    })
   })
 
   it('gives "unchanged" with the skipped calls when no call changes', () => {

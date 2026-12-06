@@ -268,3 +268,110 @@ describe('veneer eject', () => {
     )
   })
 })
+
+// Veneer syntax that veneer adopt does not write: a hash literal, `(key=value)`, and a private
+// name in the template of a class, `this.#name`. veneer eject writes the Veneer build.
+describe('veneer eject: hash literals and private names', () => {
+  const card = [
+    "import Component from '@glimmer/component';",
+    'export default class Card extends Component {',
+    "  #title = 'Card';",
+    '  <template>',
+    '    <Child @options={{(size="large" tags=["a"])}} />',
+    '    {{#let (title=this.#title) as |o|}}{{o.title}} {{this.#title.length}}{{/let}}',
+    '  </template>',
+    '}',
+    '',
+  ].join('\n')
+  const ejected = (header: string) =>
+    [
+      `${header}import Component from '@glimmer/component';`,
+      'export default class Card extends Component {',
+      "  #title = 'Card';",
+      '  static { __veneer_private_title = (o) => o.#title; } <template>',
+      '    <Child @options={{(hash size="large" tags=(array "a"))}} />',
+      '    {{#let (hash title=(__veneer_private_title this)) as |o|}}{{o.title}} {{(get (__veneer_private_title this) "length")}}{{/let}}',
+      '  </template>',
+      '}',
+      '',
+    ].join('\n')
+
+  function eject(range: string, file: string) {
+    const root = join(temp, 'app')
+    write(
+      root,
+      'package.json',
+      `{\n  "name": "a",\n  "devDependencies": {\n    "ember-source": "${range}"\n  }\n}\n`,
+    )
+    write(root, file, card)
+    const result = run('eject', root)
+    return { ...result, text: tree(root)[file] }
+  }
+
+  it('writes (hash) and an accessor for each private name, with no import of array and hash', () => {
+    const file = 'app/components/card.gjs'
+    const result = eject('^7.4.2', file)
+    expect(result.status).toBe(0)
+    expect(result.text).toBe(
+      ejected("import { get } from '@ember/helper';let __veneer_private_title;"),
+    )
+    expect(result.stdout).toContain(
+      `${file}: wrote a helper call ((array), (hash) or (concat)) in place of each literal.`,
+    )
+    expect(result.stdout).toContain(
+      `${file}: wrote an accessor function for each private name in a template (this.#name), and set it in a static block of the class.`,
+    )
+    expect(result.stderr).toBe('')
+  })
+
+  it('imports array and hash for an ember-source before 7.1: they are not keywords there', () => {
+    const result = eject('~6.8.0', 'app/components/card.gjs')
+    expect(result.status).toBe(0)
+    expect(result.text).toBe(
+      ejected("import { array, get, hash } from '@ember/helper';let __veneer_private_title;"),
+    )
+  })
+
+  it('gives the accessor the type any in a .gts module, with a warning', () => {
+    const file = 'app/components/card.gts'
+    const result = eject('^7.4.2', file)
+    expect(result.status).toBe(0)
+    expect(result.text).toBe(
+      ejected("import { get } from '@ember/helper';let __veneer_private_title: (o: any) => any;"),
+    )
+    expect(result.stderr).toContain(
+      `warning: ${file}: the accessor of a private name has the type any. Glint does not check the value that the template reads.`,
+    )
+  })
+
+  it('veneer adopt does not change the file', () => {
+    const root = join(temp, 'app')
+    write(root, 'package.json', '{\n  "name": "a",\n  "devDependencies": {}\n}\n')
+    write(root, 'vite.config.mjs', 'export default { plugins: [] }\n')
+    const secret = [
+      "import Component from '@glimmer/component';",
+      'export default class Secret extends Component {',
+      '  #value = 1;',
+      '  <template>{{this.#value}} {{concat "a" "b"}}</template>',
+      '}',
+      '',
+    ].join('\n')
+    write(root, 'app/components/card.gjs', card)
+    write(root, 'app/components/secret.gjs', secret)
+    write(root, 'app/templates/a.hbs', '{{foo (a=1)}} {{bar (array 1)}}\n')
+    const result = run('adopt', root, '--features', 'vite,literals,strings', '--no-tests')
+    expect(result.status).toBe(0)
+    expect(tree(root)['app/components/card.gjs']).toBe(card)
+    expect(tree(root)['app/components/secret.gjs']).toBe(secret)
+    expect(tree(root)['app/templates/a.hbs']).toBe('{{foo (a=1)}} {{bar (array 1)}}\n')
+    expect(result.stdout).toContain(
+      'app/components/card.gjs: not changed. It has a Veneer hash literal at line 5, column 23 already.',
+    )
+    expect(result.stdout).toContain(
+      'app/components/secret.gjs: not changed. It has a Veneer private name (this.#name) at line 4, column 15 already.',
+    )
+    expect(result.stdout).toContain(
+      'app/templates/a.hbs: not changed. It has a Veneer hash literal at line 1, column 7 already.',
+    )
+  })
+})

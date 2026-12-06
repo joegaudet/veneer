@@ -1,6 +1,7 @@
-// The scanner finds the array literals, the object literals and the template strings in Ember
-// template text, and gives the edits that change them to `(array)`, `(hash)` and `(concat)`. The
-// token rules follow the Handlebars lexer that ember-source 7.4.2 uses, in
+// The scanner finds the array literals, the object literals, the template strings and the private
+// names (`this.#name`) in Ember template text, and gives the edits that change them to `(array)`,
+// `(hash)`, `(concat)` and a call of an accessor function. The token rules follow the Handlebars
+// lexer that ember-source 7.4.2 uses, in
 // node_modules/ember-source/dist/dev/packages/shared-chunks/compiler-BHFFl-fv.js ("rules:" and
 // "performAction" of the lexer):
 // https://github.com/handlebars-lang/handlebars-parser/blob/master/src/handlebars.l
@@ -9,13 +10,22 @@
 // of the result is the same line of the source.
 
 /**
- * The kind of a literal: an array (it becomes `(array)`), an object (it becomes `(hash)`) or a
- * template string (it becomes `(concat)`, or a string when it has no `${}`).
+ * The kind of a literal: an array (it becomes `(array)`), an object (it becomes `(hash)`), a
+ * template string (it becomes `(concat)`, or a string when it has no `${}`) or a path with a
+ * private name (`this.#name` becomes a call of the accessor function of the name).
  */
-export type LiteralKind = 'array' | 'hash' | 'template'
+export type LiteralKind = 'array' | 'hash' | 'template' | 'private'
 
 /** A helper that the rewrite calls. */
-export type HelperName = 'array' | 'hash' | 'concat'
+export type HelperName = 'array' | 'hash' | 'concat' | 'get'
+
+/** The private names that a template in a class body can read. */
+export interface PrivateScope {
+  /** True when the class, or a class around it, declares the private name (with no "#"). */
+  has(name: string): boolean
+  /** The name of the accessor function of a private name, `(o) => o.#name`, in the module. */
+  accessor(name: string): string
+}
 
 /** A change to the source: the text at [start, end) becomes `text`. */
 export interface Edit {
@@ -30,10 +40,20 @@ export interface Position {
   column: number
 }
 
-/** A literal that is not in a different literal, at the offset of its "[" or "{". */
+/**
+ * A literal that is not in a different literal, at the offset of its "[", "{", "`" or "(". A hash
+ * literal that is the full mustache (`{{key=value}}`) is at the offset of its "{{".
+ */
 export interface FoundLiteral {
   kind: LiteralKind
   offset: number
+}
+
+/** The text of a literal in the source: [start, end). A literal in a literal has a span too. */
+export interface Span {
+  kind: LiteralKind
+  start: number
+  end: number
 }
 
 /** A literal that the rewrite cannot change to a helper call. */
@@ -75,11 +95,25 @@ const isSpace = (char: string | undefined) => char !== undefined && /\s/.test(ch
 // A character of a hash key: a character of a Handlebars ID, but not ":". The ID rule of the
 // lexer is /[^\s!"#%-,\.\/;->@\[-\^`\{-~]+/.
 const KEY_CHAR = /[^\s!"#%&'()*+,./:;<=>@[\\\]^`{|}~]/
+// A character of a Handlebars ID: the ID rule of the lexer, with ":".
+const ID_CHAR = /[^\s!"#%&'()*+,./;<=>@[\\\]^`{|}~]/
 // A character that ends a path, a number or a keyword in a literal. A backtick is not a character
 // of a Handlebars ID, so it starts a template string.
 const VALUE_END = /[\s,[\]{}()"'=|~:`]/
+// A character that ends a path, a number or a keyword in a mustache or a sub-expression.
+const WORD_END = /[\s()[\]{}"'=|~`]/
 // After ".", "/" or "@", a "[" starts an escaped path segment (`this.[foo bar]`), not an array.
 const isSegmentPrefix = (char: string | undefined) => char === '.' || char === '/' || char === '@'
+// The first character of a block (`#`, `^`, `/`), a partial (`>`), an unescaped mustache (`&`) or
+// a decorator (`*`). The lexer reads it as a token of its own.
+const SIGIL = /^[#^/>&*]/
+
+// The start of a tag with a private name: `<this.#Child` or `</this.#Child`.
+const TAG_PATH = /<\/?[\w$@.:-]*\.#/y
+
+const OUTSIDE_CLASS = 'A private name is only in the <template> of a class body.'
+const CALLEE =
+  'A private name cannot be the name of a helper, a component, a modifier or a block. Give the value a local name first: {{#let this.#name as |name|}}.'
 
 /** The edits of the "(" and the ")" of a helper call. */
 interface Call {
@@ -97,6 +131,8 @@ export class Scanner {
   readonly edits: Edit[] = []
   /** The literals that are not in a different literal. */
   readonly literals: FoundLiteral[] = []
+  /** Each literal, in the order of its end. */
+  readonly spans: Span[] = []
   /** The helpers that the literals of all the templates need. */
   readonly used = new Set<HelperName>()
   private inTemplate = new Set<HelperName>()
@@ -107,6 +143,7 @@ export class Scanner {
    * quotes, so it cannot come after such a string.
    */
   private quote: { offset: number; reason: string } | undefined
+  private scope: PrivateScope | null = null
   private position: ((offset: number) => Position) | undefined
   private readonly source: string
   private readonly filename: string | undefined
@@ -121,11 +158,17 @@ export class Scanner {
     throw new LiteralError(reason, this.position(offset), this.filename)
   }
 
-  /** Finds the literals in the template text at [start, end) of the source. */
-  template(start: number, end: number): void {
+  /**
+   * Finds the literals in the template text at [start, end) of the source. `scope` gives the
+   * private names of the class body of the template, or null for a template that is not in a
+   * class body.
+   */
+  template(start: number, end: number, scope: PrivateScope | null = null): void {
     const s = this.source
     this.inTemplate = new Set()
     this.quote = undefined
+    this.scope = scope
+    const text: [number, number][] = []
     let at = start
     for (;;) {
       const open = s.indexOf('{{', at)
@@ -135,9 +178,43 @@ export class Scanner {
         at = open + 2
         continue
       }
+      text.push([at, open])
       at = this.mustache(open, end)
     }
+    text.push([at, end])
+    this.checkTags(text)
     this.checkBlockParams(start, end)
+  }
+
+  /**
+   * A private name cannot be the tag of a component (`<this.#Child />`): the tag is not in a
+   * mustache, and Glimmer reads it as a path. The check skips the HTML comments.
+   */
+  private checkTags(text: readonly [number, number][]): void {
+    const s = this.source
+    let comment = false
+    for (const [start, end] of text) {
+      let at = start
+      while (at < end) {
+        if (comment) {
+          const close = s.indexOf('-->', at)
+          if (close === -1 || close >= end) break
+          comment = false
+          at = close + 3
+          continue
+        }
+        const open = s.indexOf('<', at)
+        if (open === -1 || open >= end) break
+        if (s.startsWith('<!--', open)) {
+          comment = true
+          at = open + 4
+          continue
+        }
+        TAG_PATH.lastIndex = open
+        if (TAG_PATH.test(s) && TAG_PATH.lastIndex <= end) this.fail(TAG_PATH.lastIndex - 1, CALLEE)
+        at = open + 1
+      }
+    }
   }
 
   private edit(start: number, end: number, text: string): Edit {
@@ -162,7 +239,7 @@ export class Scanner {
     if (s[at] === '!') return this.after(/\}\}/g, at + 1, end)
     // "{{{" (and "{{~{") opens one triple-stash mustache, not a mustache and an object.
     const triple = s[at] === '{'
-    return this.body(triple ? at + 1 : at, triple, end)
+    return this.body(open, triple ? at + 1 : at, triple, end)
   }
 
   private after(pattern: RegExp, from: number, end: number): number {
@@ -183,11 +260,17 @@ export class Scanner {
   }
 
   /** Reads the body of a mustache and gives the offset after the mustache. */
-  private body(start: number, triple: boolean, end: number): number {
+  private body(open: number, start: number, triple: boolean, end: number): number {
     const s = this.source
     let at = start
     let parts = 0
     let sole: Call | undefined
+    // The "#" of a private name that is the first part of the mustache, or -1.
+    let head = -1
+    // A mustache that is a hash literal: `{{key=value}}` (rule 22 of the Handlebars grammar).
+    // The grammar has no hash literal in a triple-stash.
+    const key = triple ? -1 : this.hashLiteralKey(start, end, true)
+    if (key !== -1) this.hashLiteral(open, key)
     while (at < end) {
       const close = this.closeAt(at, triple)
       if (close > 0) {
@@ -196,6 +279,7 @@ export class Scanner {
           sole.open.text = sole.open.text.slice(1)
           sole.close.text = sole.close.text.slice(0, -1)
         }
+        if (key !== -1) this.leave('hash', open, at + close)
         return at + close
       }
       const char = s[at]
@@ -204,6 +288,8 @@ export class Scanner {
         continue
       }
       parts += 1
+      // A private name with arguments after it is the name of a helper or a component.
+      if (head !== -1) this.fail(head, CALLEE)
       sole = undefined
       if (char === '"' || char === "'") {
         // A string with no end is an error for Glimmer, not for the rewrite.
@@ -224,11 +310,151 @@ export class Scanner {
               : this.templateString(at, end)
         sole = literal.call
         at = literal.end
+      } else if (char === '(') {
+        at = this.subExpression(at, end)
+      } else {
+        const after = this.word(at, end)
+        const name = this.privatePath(at, after)
+        if (parts === 1) head = name
+        at = after
+      }
+    }
+    if (key !== -1) this.depth -= 1
+    return end
+  }
+
+  /**
+   * Reads a path, a number or a keyword at `start` in a mustache or a sub-expression, and gives
+   * the offset after it. It reads one character when no word starts at `start`.
+   */
+  private word(start: number, end: number): number {
+    const s = this.source
+    let at = start
+    while (at < end) {
+      if (s[at] === '[' && at > start && isSegmentPrefix(s[at - 1])) {
+        const after = this.segmentEnd(at, end)
+        if (after === -1) break
+        at = after
+      } else if (WORD_END.test(s[at]!)) {
+        break
       } else {
         at += 1
       }
     }
-    return end
+    return at === start ? start + 1 : at
+  }
+
+  /**
+   * Rewrites the path at [start, end) when it has a private name (`this.#name`), and gives the
+   * offset of the "#" of the first private name, or -1. Each private name becomes a call of its
+   * accessor function, and the path segments after a private name become a `get`:
+   * `this.#user.name` becomes `(get (accessor this) "name")`. The parser of ember-source 7.4.2
+   * reads ".#" as a separator of its own (PRIVATE_SEP, rule 29 of the lexer).
+   */
+  private privatePath(start: number, end: number): number {
+    const s = this.source
+    let first = -1
+    for (let at = start; at < end;) {
+      if (s[at] === '[' && at > start && isSegmentPrefix(s[at - 1])) {
+        at = this.segmentEnd(at, end)
+        if (at === -1) return -1
+      } else if (s[at] === '.' && s[at + 1] === '#') {
+        first = at
+        break
+      } else {
+        at += 1
+      }
+    }
+    if (first === -1) return -1
+    if (first === start) this.fail(first, 'Expected a path before ".#".')
+    // The steps after the first part of the path: a private name, or path segments.
+    const steps: { start: number; end: number; name?: string; path?: string }[] = []
+    let at = first
+    while (at < end) {
+      if (s[at] !== '.') this.fail(at, `Unexpected "${s[at]!}" in a path with a private name.`)
+      if (s[at + 1] === '#') {
+        const name = this.idEnd(at + 2, end)
+        if (name === at + 2) this.fail(at + 1, 'Expected a name after ".#".')
+        steps.push({ start: at, end: name, name: s.slice(at + 2, name) })
+        at = name
+        continue
+      }
+      const segments = at
+      while (at < end && s[at] === '.' && s[at + 1] !== '#') {
+        if (s[at + 1] === '[') {
+          this.fail(
+            at + 1,
+            'A segment in brackets cannot come after a private name. Use get: (get this.#name "a b").',
+          )
+        }
+        const segment = this.idEnd(at + 1, end)
+        if (segment === at + 1) this.fail(at, 'Expected a name after ".".')
+        at = segment
+      }
+      steps.push({ start: segments, end: at, path: s.slice(segments + 1, at) })
+    }
+    const scope = this.scope
+    if (!scope) this.fail(first + 1, OUTSIDE_CLASS)
+    if (SIGIL.test(s.slice(start, first))) this.fail(first + 1, CALLEE)
+    let prefix = ''
+    const calls: string[] = []
+    for (const step of steps) {
+      if (step.name !== undefined) {
+        if (!scope.has(step.name)) {
+          this.fail(step.start + 1, `The class has no private name "#${step.name}".`)
+        }
+        calls.push(`(${scope.accessor(step.name)} `)
+      } else {
+        this.need('get')
+        calls.push('(get ')
+      }
+    }
+    for (let i = calls.length - 1; i >= 0; i -= 1) prefix += calls[i]
+    this.enter('private', start)
+    this.edit(start, start, prefix)
+    for (const step of steps) {
+      this.edit(step.start, step.end, step.name !== undefined ? ')' : ` "${step.path!}")`)
+    }
+    this.leave('private', start, end)
+    return first + 1
+  }
+
+  /** The end of the Handlebars ID at `at`, or `at` when no ID is there. */
+  private idEnd(at: number, end: number): number {
+    while (at < end && ID_CHAR.test(this.source[at]!)) at += 1
+    return at
+  }
+
+  /**
+   * The offset of the key when a hash literal starts at `at`, else -1. `at` is after the "(" of a
+   * sub-expression, or after the "{{" of a mustache. A hash literal starts with an ID and "="
+   * (the rules `hash` and `hashSegment` of the grammar), with optional spaces between them.
+   */
+  private hashLiteralKey(at: number, end: number, mustache: boolean): number {
+    const s = this.source
+    const key = this.skipSpace(at, end)
+    const after = this.idEnd(key, end)
+    if (after === key || s[this.skipSpace(after, end)] !== '=') return -1
+    const text = s.slice(key, after)
+    // The lexer reads "{{else" as one token (the rules /\{\{(~)?\s*else\b/), not as an ID.
+    if (mustache && /^else\b/.test(text)) return -1
+    // The lexer tries the rules in order. Before a space, the rules of `true`, `false`,
+    // `undefined`, `null` and the numbers come before the ID rule: `true = 1` is not a key.
+    if (s[after] !== '=' && /^(?:true|false|undefined|null|-?[0-9]+)$/.test(text)) return -1
+    return key
+  }
+
+  /** Starts the hash literal at `start` ("(" or "{{"): "hash " goes before its first key. */
+  private hashLiteral(start: number, key: number): void {
+    this.need('hash')
+    this.enter('hash', start)
+    this.edit(key, key, 'hash ')
+  }
+
+  /** Ends the literal at [start, end). */
+  private leave(kind: LiteralKind, start: number, end: number): void {
+    this.depth -= 1
+    this.spans.push({ kind, start, end })
   }
 
   /**
@@ -293,10 +519,10 @@ export class Scanner {
   }
 
   /** Changes the closing "]" or "}" at `at` to ")". The spaces before it go, with no newline. */
-  private close(open: Edit, last: number, at: number): Literal {
+  private close(kind: LiteralKind, open: Edit, last: number, at: number): Literal {
     const start = this.source.slice(last, at).includes('\n') ? at : last
     const close = this.edit(start, at + 1, ')')
-    this.depth -= 1
+    this.leave(kind, open.start, at + 1)
     return { end: at + 1, call: { open, close } }
   }
 
@@ -316,7 +542,7 @@ export class Scanner {
       at = this.skipSpace(at, end)
       const char = s[at]
       if (at >= end || char === '}' || char === ')') this.fail(start, 'This array has no "]".')
-      if (char === ']') return this.close(open, last, at)
+      if (char === ']') return this.close('array', open, last, at)
       if (char === ',') {
         comma = this.comma(at, items, comma)
         at += 1
@@ -360,7 +586,7 @@ export class Scanner {
       at = this.skipSpace(at, end)
       const char = s[at]
       if (at >= end || char === ']' || char === ')') this.fail(start, 'This object has no "}".')
-      if (char === '}') return this.close(open, last, at)
+      if (char === '}') return this.close('hash', open, last, at)
       if (char === ',') {
         comma = this.comma(at, pairs, comma)
         at += 1
@@ -443,18 +669,35 @@ export class Scanner {
       }
     }
     if (at === start) this.fail(start, `Unexpected "${char ?? ''}". Expected a value.`)
+    this.privatePath(start, at)
     return at
   }
 
-  /** Reads a sub-expression, `(helper ...)`, with the literals in it. */
+  /**
+   * Reads a sub-expression, `(helper ...)`, with the literals in it. A sub-expression that is a
+   * hash literal, `(key=value)` (rule 32 of the grammar), becomes `(hash key=value)`.
+   */
   private subExpression(start: number, end: number): number {
     const s = this.source
+    const key = this.hashLiteralKey(start + 1, end, false)
+    if (key !== -1) this.hashLiteral(start, key)
     let at = start + 1
+    // True before the first part: the helper of the sub-expression.
+    let first = true
     for (;;) {
       const char = s[at]
       if (at >= end || char === ']' || char === '}')
         this.fail(start, 'This sub-expression has no ")".')
-      if (char === ')') return at + 1
+      if (char === ')') {
+        if (key !== -1) this.leave('hash', start, at + 1)
+        return at + 1
+      }
+      if (isSpace(char)) {
+        at += 1
+        continue
+      }
+      const helper = first
+      first = false
       if (char === '"' || char === "'") {
         const after = this.stringEnd(at, end)
         if (after === -1) this.fail(at, 'This string has no closing quote.')
@@ -472,7 +715,10 @@ export class Scanner {
       } else if (char === '`') {
         at = this.templateString(at, end).end
       } else {
-        at += 1
+        const after = this.word(at, end)
+        const name = this.privatePath(at, after)
+        if (helper && name !== -1) this.fail(name, CALLEE)
+        at = after
       }
     }
   }
@@ -546,7 +792,7 @@ export class Scanner {
       backslash = -1
       at += 1
     }
-    this.depth -= 1
+    this.leave('template', start, at + 1)
     const close = after[after.length - 1]!
     const values = before.length
     if (values === 0) {
@@ -585,8 +831,8 @@ export class Scanner {
   }
 
   /**
-   * A block param named "array", "hash" or "concat" hides the helper. In ember-source 7.4.2 the
-   * auto-import-builtins plugin uses a local name before the keyword (`hasLocal`):
+   * A block param named "array", "hash", "concat" or "get" hides the helper. In ember-source
+   * 7.4.2 the auto-import-builtins plugin uses a local name before the keyword (`hasLocal`):
    * node_modules/ember-source/dist/dev/packages/@ember/template-compiler/lib/plugins/
    * auto-import-builtins.js. In loose mode a block param also comes before a global helper. The
    * check does not know the scope of a block, so it stops for each block param of the template
@@ -603,10 +849,9 @@ export class Scanner {
       for (let name = names.exec(match[1]!); name; name = names.exec(match[1]!)) {
         const helper = name[0]
         if (isHelperName(helper) && this.inTemplate.has(helper)) {
-          const literal = helper === 'concat' ? 'template string' : 'literal'
           this.fail(
             namesStart + name.index,
-            `The block param "${helper}" hides the ${helper} helper that a ${literal} needs. Rename the block param.`,
+            `The block param "${helper}" hides the ${helper} helper that ${needs(helper)} needs. Rename the block param.`,
           )
         }
       }
@@ -616,7 +861,11 @@ export class Scanner {
 
 /** True when `name` is the name of a helper that the rewrite calls. */
 export const isHelperName = (name: string): name is HelperName =>
-  name === 'array' || name === 'hash' || name === 'concat'
+  name === 'array' || name === 'hash' || name === 'concat' || name === 'get'
+
+/** What needs the helper: "a literal", "a template string" or "a private name". */
+export const needs = (helper: HelperName): string =>
+  helper === 'concat' ? 'a template string' : helper === 'get' ? 'a private name' : 'a literal'
 
 /** Applies the edits, in the order of their start, to the source. */
 export function applyEdits(source: string, edits: readonly Edit[]): string {

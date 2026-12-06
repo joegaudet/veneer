@@ -66,7 +66,13 @@ do not change:
   (`{{array 1 2}}`), and a call in a triple-stash.
 - A `concat` call with whitespace between its arguments that the build of a template string
   cannot give back.
-- All calls in a file that has a Veneer literal already. Thus a second `adopt` changes nothing.
+- All calls in a file that has Veneer syntax already: a literal, a template string, a hash
+  literal (`(k=v)` or `{{k=v}}`) or a private name in a class template (`this.#name`). Thus a
+  second `adopt` changes nothing. `adopt` tells you the kind of syntax and its place, for example
+  `not changed. It has a Veneer hash literal at line 1, column 7 already.`
+
+`adopt` never writes a hash literal (`(k=v)`) or a private name: it writes `{ k: v }` for a
+`hash` call. A file that has these forms does not change.
 
 For an object that is a full mustache, `adopt` writes `{{ { k: v } }}`. The Veneer build of this
 text is `{{ hash k=v }}`, with a space after `{{` and before `}}`. Glimmer ignores these spaces.
@@ -129,9 +135,13 @@ or remove the test.
 
 `eject` does these steps:
 
-- For each template with a Veneer literal, it writes the text from before `adopt`, when the test
-  of the file has this text and the Veneer build of the file is still the same. Else it writes
-  the Veneer build: `(array)`, `(hash)` and `(concat)` in place of each literal.
+- For each template with Veneer syntax, it writes the text from before `adopt`, when the test of
+  the file has this text and the Veneer build of the file is still the same. Else it writes the
+  Veneer build: `(array)`, `(hash)` and `(concat)` in place of each literal, and an accessor
+  function for each private name (see below).
+- Before ember-source 7.1, `array` and `hash` are not keywords in strict mode. When the range of
+  `ember-source` after `eject` (or the version in `node_modules`) is before 7.1, the Veneer build
+  imports `array` and `hash` from `@ember/helper` in each `.gjs` and `.gts` file that needs them.
 - It removes `veneerLiterals()` and its import from the Vite config.
 - It removes `@veneer-ts/compiler`, `@veneer-ts/ember` and the `test:veneer` script from
   `package.json`.
@@ -141,6 +151,34 @@ or remove the test.
 
 `adopt` and then `eject` give back each file byte for byte, when no file changed between the two
 commands.
+
+### Hash literals and private names
+
+`eject` writes stock Glimmer for the syntax of the post "Polaris: What I'm Working On":
+
+| Veneer                      | After `eject`                                   |
+| --------------------------- | ----------------------------------------------- |
+| `(size="large")`            | `(hash size="large")`                           |
+| `@options={{size="large"}}` | `@options={{hash size="large"}}`                |
+| `["Tom" "Katie" @person]`   | `(array "Tom" "Katie" @person)`                 |
+| `{{this.#count}}`           | `{{(__veneer_private_count this)}}`             |
+| `{{this.#user.name}}`       | `{{(get (__veneer_private_user this) "name")}}` |
+
+Stock Ember cannot read a private name in a template. Thus, for a private name, `eject` writes
+the accessor function of the Veneer build into the file. Stock Ember runs it:
+
+```gjs
+import { get } from '@ember/helper';let __veneer_private_user;import Component from '@glimmer/component';
+export default class Card extends Component {
+  #user = { name: 'Ada' };
+  static { __veneer_private_user = (o) => o.#user; } <template>{{(get (__veneer_private_user this) "name")}}</template>
+}
+```
+
+`eject` tells you about each file with an accessor. In a `.gts` file, the accessor has the type
+`(o: any) => any`, and `eject` gives a warning: Glint does not check the value that the template
+reads. To remove the accessor, make the field public, or give the value to the template with a
+public getter.
 
 ## Use as a library
 
@@ -157,8 +195,10 @@ if (plan.ok) writePlan(plan)
 
 ## Limits
 
-- `adopt` does not change a file that has a Veneer literal already. Thus it cannot finish a file
+- `adopt` does not change a file that has Veneer syntax already. Thus it cannot finish a file
   that a person moved to Veneer partly.
+- The accessor functions that `eject` writes for the private names are not idiomatic Ember. They
+  are on one line with the imports and before the `<template>`, so the line numbers stay.
 - The edit of the Vite config uses text, not a parser. A config that it cannot read stops the
   command.
 - When a template changed after `adopt`, `eject` writes the Veneer build. Then the spaces of

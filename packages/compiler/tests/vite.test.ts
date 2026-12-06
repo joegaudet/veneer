@@ -57,6 +57,41 @@ describe('veneerLiterals', () => {
     })
   })
 
+  it('rewrites a hash literal of the post "Polaris: What I\'m Working On"', () => {
+    const code = 'export default <template><Foo @options={{(size="large")}} /></template>;'
+    expect(transform(veneerLiterals(), code, '/app/a.gjs')).toMatchObject({
+      code: 'export default <template><Foo @options={{(hash size="large")}} /></template>;',
+    })
+  })
+
+  it('rewrites a private name in the template of a class, with a source map', () => {
+    const code = [
+      "import Component from '@glimmer/component';",
+      'export default class Counter extends Component {',
+      '  #count = 1;',
+      '  <template>{{this.#count}}</template>',
+      '}',
+    ].join('\n')
+    const result = transform(veneerLiterals(), code, '/app/counter.gts')
+    expect(result).toMatchObject({
+      code: [
+        "let __veneer_private_count: (o: any) => any;import Component from '@glimmer/component';",
+        'export default class Counter extends Component {',
+        '  #count = 1;',
+        '  static { __veneer_private_count = (o) => o.#count; } <template>{{(__veneer_private_count this)}}</template>',
+        '}',
+      ].join('\n'),
+      map: { version: 3, sources: ['/app/counter.gts'] },
+    })
+  })
+
+  it('throws a LiteralError with the line of a private name that is not in a class', () => {
+    const run = () => transform(veneerLiterals(), '<p>\n  {{@user.#name}}</p>', '/app/a.hbs')
+    expect(run).toThrow(
+      'A private name is only in the <template> of a class body. (/app/a.hbs, line 2, column 11)',
+    )
+  })
+
   it('throws a LiteralError with the file, line and column', () => {
     const run = () => transform(veneerLiterals(), '<p>\n{{foo { "a": 1 }}}</p>', '/app/a.hbs')
     expect(run).toThrow(LiteralError)

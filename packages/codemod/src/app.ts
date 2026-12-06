@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
-import { LiteralError, transformModule } from '@veneer-ts/compiler'
+import { LiteralError, transformModule, type LiteralKind } from '@veneer-ts/compiler'
 import { applyChanges, type Change } from './changes.js'
 import { unifiedDiff } from './diff.js'
 import { keysAt, removeProperty, setProperty } from './json.js'
@@ -423,7 +423,7 @@ function rewriteTemplates(plan: PlanBuilder, root: string, options: TemplateOpti
     }
     if (result.status === 'has-literals') {
       plan.info(
-        `${file}: not changed. It has a Veneer literal at line ${result.line}, column ${result.column} already.`,
+        `${file}: not changed. It has a Veneer ${SYNTAX[result.kind]} at line ${result.line}, column ${result.column} already.`,
       )
       continue
     }
@@ -444,6 +444,17 @@ function rewriteTemplates(plan: PlanBuilder, root: string, options: TemplateOpti
   }
 }
 
+/** The name of each kind of Veneer syntax in a template. */
+const SYNTAX: Readonly<Record<LiteralKind, string>> = {
+  array: 'array literal',
+  hash: 'hash literal',
+  template: 'template string',
+  private: 'private name (this.#name)',
+}
+
+/** What eject writes in place of a literal. */
+const HELPER_CALLS = 'a helper call ((array), (hash) or (concat))'
+
 export interface EjectOptions {
   root: string
 }
@@ -460,13 +471,32 @@ export function planEject(options: EjectOptions): Plan {
     if (record?.file !== undefined) records.set(record.file, record)
   }
 
+  // ember-source after eject: the range from before veneer adopt, in place of the Veneer build.
+  // ember-source 7.1 and later has array and hash as keywords in strict mode (CHANGELOG of
+  // v7.1.0: https://github.com/emberjs/ember.js/blob/v7.4.2/CHANGELOG.md). An older version
+  // needs the import of the helpers that eject writes.
+  const ember = emberSource(pkgText)
+  const aliasVersion = ember ? veneerAliasVersion(ember.range) : null
+  const rangeAfter = aliasVersion
+    ? (records.get('package.json')?.emberSourceBefore ?? aliasVersion)
+    : (ember?.range ?? null)
+  const bound = rangeAfter === null ? null : lowerBound(rangeAfter)
+  const installed = aliasVersion ? null : installedEmberVersion(root)
+  const installedVersion = installed === null ? null : parseVersion(installed)
+  const keywords =
+    bound !== null &&
+    atLeast(bound, 7, 1) &&
+    (installedVersion === null || atLeast(installedVersion, 7, 1))
+
   for (const file of templateFiles(root)) {
     const source = readFileSync(join(root, file), 'utf8')
     let build: string
+    const kinds = new Set<LiteralKind>()
     try {
-      const result = transformModule(source, file)
+      const result = transformModule(source, file, { importHelpers: !keywords })
       if (!result.changed) continue
       build = result.code
+      for (const literal of result.literals) kinds.add(literal.kind)
     } catch (error) {
       const message = error instanceof LiteralError ? error.message : String(error)
       plan.error(`${file}: the Veneer compiler stops at this file: ${message}`)
@@ -475,17 +505,28 @@ export function planEject(options: EjectOptions): Plan {
     const record = records.get(file)
     const after = restore(build, record)
     plan.change(file, source, after)
+    const literals = [...kinds].some(kind => kind !== 'private')
     if (record?.original === undefined) {
-      plan.info(`${file}: wrote (array) and (hash) in place of each literal.`)
+      if (literals) plan.info(`${file}: wrote ${HELPER_CALLS} in place of each literal.`)
     } else if (after === record.original) {
       plan.info(`${file}: gave back the text from before veneer adopt.`)
     } else {
       plan.info(
-        `${file}: changed after veneer adopt. Eject wrote (array) and (hash) in place of each literal.`,
+        `${file}: changed after veneer adopt. Eject wrote ${HELPER_CALLS} in place of each literal.`,
       )
       if (record.changes?.some(change => change.remove !== '')) {
         plan.info(
           `${file}: the import of array or hash from '@ember/helper' does not come back. ember-source 7.1 and later does not need it.`,
+        )
+      }
+    }
+    if (kinds.has('private')) {
+      plan.info(
+        `${file}: wrote an accessor function for each private name in a template (this.#name), and set it in a static block of the class.`,
+      )
+      if (file.endsWith('.gts')) {
+        plan.warn(
+          `${file}: the accessor of a private name has the type any. Glint does not check the value that the template reads.`,
         )
       }
     }
@@ -518,15 +559,16 @@ export function planEject(options: EjectOptions): Plan {
     plan.warn(
       'package.json: the test:veneer script is not the one that veneer adopt wrote. It stays.',
     )
-  const ember = emberSource(pkgAfter)
-  const aliasVersion = ember ? veneerAliasVersion(ember.range) : null
-  if (ember && aliasVersion) {
+  const emberNow = emberSource(pkgAfter)
+  const aliasNow = emberNow ? veneerAliasVersion(emberNow.range) : null
+  if (emberNow && aliasNow) {
     const before = records.get('package.json')?.emberSourceBefore
-    pkgAfter = setProperty(pkgAfter, [ember.field], 'ember-source', before ?? aliasVersion)
-    if (before !== undefined) plan.info(`ember-source: "${ember.range}" became "${before}" again.`)
-    else {
+    pkgAfter = setProperty(pkgAfter, [emberNow.field], 'ember-source', before ?? aliasNow)
+    if (before !== undefined) {
+      plan.info(`ember-source: "${emberNow.range}" became "${before}" again.`)
+    } else {
       plan.warn(
-        `ember-source: the range from before veneer adopt is not known (${testPath('package.json')} is not there). ember-source is ${aliasVersion} now: change the range if necessary.`,
+        `ember-source: the range from before veneer adopt is not known (${testPath('package.json')} is not there). ember-source is ${aliasNow} now: change the range if necessary.`,
       )
     }
   }

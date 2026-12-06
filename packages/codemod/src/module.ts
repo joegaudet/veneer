@@ -1,6 +1,6 @@
 // The rewrite of one file: a .hbs template, or a .gjs or .gts module with <template> tags.
 import { Preprocessor } from 'content-tag'
-import { LiteralError, transformModule } from '@veneer-ts/compiler'
+import { LiteralError, transformModule, type LiteralKind } from '@veneer-ts/compiler'
 import { applyChanges, applyEdits, type Change, type Edit } from './changes.js'
 import { codeOnly, namedImports, occurrences, removeSpecifiers } from './script.js'
 import {
@@ -43,8 +43,11 @@ export type ModuleResult =
       removedImports: Helper[]
     }
   | { status: 'unchanged'; skipped: Skipped[] }
-  /** The Veneer build changes the file already: it has a literal at this place. */
-  | { status: 'has-literals'; line: number; column: number }
+  /**
+   * The Veneer build changes the file already: it has Veneer syntax at this place (a literal, a
+   * template string or a private name).
+   */
+  | { status: 'has-literals'; kind: LiteralKind; line: number; column: number }
   | { status: 'error'; message: string }
 
 let preprocessor: Preprocessor | undefined
@@ -60,8 +63,8 @@ export function rewriteModule(
   try {
     const before = transformModule(source, filename)
     if (before.changed) {
-      const first = before.literals[0] ?? { line: 1, column: 1 }
-      return { status: 'has-literals', line: first.line, column: first.column }
+      const first = before.literals[0] ?? { kind: 'array', line: 1, column: 1 }
+      return { status: 'has-literals', kind: first.kind, line: first.line, column: first.column }
     }
   } catch (error) {
     // A LiteralError, or a module that content-tag cannot parse.

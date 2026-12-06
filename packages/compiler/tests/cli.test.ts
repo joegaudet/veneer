@@ -137,6 +137,47 @@ describe('veneer-literals', () => {
     ])
   })
 
+  it('rollback writes (hash) for a hash literal and an accessor for a private name', () => {
+    write(
+      'app/counter.gjs',
+      [
+        'export default class Counter {',
+        '  #count = 1;',
+        '  <template>{{foo (a=this.#count)}}</template>',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    const result = run('rollback', 'app')
+    expect(result).toMatchObject({ status: 0, stderr: '' })
+    expect(read('app/counter.gjs')).toBe(
+      [
+        'let __veneer_private_count;export default class Counter {',
+        '  #count = 1;',
+        '  static { __veneer_private_count = (o) => o.#count; } <template>{{foo (hash a=(__veneer_private_count this))}}</template>',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    expect(run('check', 'app').status).toBe(0)
+  })
+
+  it('check lists a file that has only a private name', () => {
+    write('a.gjs', 'export default class A {\n  #b = 1;\n  <template>{{this.#b}}</template>\n}\n')
+    const result = run('check', '.')
+    expect(result.status).toBe(1)
+    expect(result.stdout.trim()).toBe('a.gjs:3:15: 1 literal')
+  })
+
+  it('rollback reports a private name that is not in a class with its place', () => {
+    write('bad.hbs', '<p>\n  {{this.#count}}</p>\n')
+    const result = run('rollback', 'bad.hbs')
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain(
+      'bad.hbs:2:10: A private name is only in the <template> of a class body.',
+    )
+  })
+
   it('rollback reports a bad template string with its place', () => {
     write('bad.hbs', '<p>\n  {{`a ${}`}}\n</p>\n')
     const result = run('rollback', 'bad.hbs')
@@ -147,6 +188,7 @@ describe('veneer-literals', () => {
   it('shows the usage and exits 2 for a bad command line', () => {
     expect(run('--help')).toMatchObject({ status: 0 })
     expect(run('--help').stdout).toContain('usage: veneer-literals')
+    expect(run('--help').stdout).toContain('an accessor function for each private name')
     expect(run()).toMatchObject({ status: 2 })
     expect(run('rollback')).toMatchObject({ status: 2 })
     expect(run('move', 'a.gjs')).toMatchObject({ status: 2 })
