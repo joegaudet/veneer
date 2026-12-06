@@ -29,6 +29,11 @@ module VeneerTestApp
       get "/form", to: "posts#form"
       get "/custom", to: "posts#custom"
       get "/bare", to: "posts#bare"
+      get "/islands/show", to: "islands#show"
+      get "/islands/presented", to: "islands#presented"
+      get "/islands/unknown", to: "islands#unknown"
+      get "/islands/bad_name", to: "islands#bad_name"
+      get "/islands/bad_props", to: "islands#bad_props"
     end
   end
 end
@@ -67,5 +72,28 @@ class PostsController < ActionController::Base
 
   def bare
     render_veneer(layout: false)
+  end
+end
+
+# A controller with no Veneer::Rendering: veneer_island is a helper of each view.
+class IslandsController < ActionController::Base
+  def show
+    @post = { title: "From Rails", tags: ["a", "b"] }
+  end
+
+  def presented
+    render inline: '<%= veneer_island "PostCard", post: PostPresenter.new("Shown") %>'
+  end
+
+  def unknown
+    render inline: '<%= veneer_island "Nope" %>'
+  end
+
+  def bad_name
+    render inline: '<%= veneer_island "Post Card" %>'
+  end
+
+  def bad_props
+    render inline: '<%= veneer_island "PostCard", [1, 2] %>'
   end
 end

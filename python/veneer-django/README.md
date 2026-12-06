@@ -151,6 +151,81 @@ when it answers 5xx, or when its answer is not a render result. Then, with `FALL
 The Ember app then renders in the browser from the props in the state script. With `FALLBACK`
 false, `render()` raises `Unavailable`.
 
+## Islands
+
+An island is one Ember component in a page that Django renders. The sidecar renders the
+component on the server, and the Ember app boots the component in the browser. An island does not
+use the Ember router. Thus a page can have Django templates and one or more islands.
+
+The module of the sidecar must export `renderIsland` next to `render`.
+`createIslandRenderer({ islands: { PostCard } })` of `@veneer-ts/ssr/ember` makes it.
+
+Write an island in a template with the tag `veneer_island` of the library `veneer`:
+
+```django
+{% load veneer %}
+<h1>{{ post.title }}</h1>
+{% veneer_island "PostCard" props %}
+```
+
+The view gives the props in the context, and renders the template with the request:
+
+```python
+from django.shortcuts import get_object_or_404, render
+
+
+def post_detail(request, id):
+    post = get_object_or_404(Post, id=id)
+    props = {"post": PostSerializer(post).data}
+    return render(request, "blog/post.html", {"post": post, "props": props})
+```
+
+`{% veneer_island name props %}`:
+
+- `name` is the name of the island in `renderIsland`, for example `"PostCard"`. The name must
+  match `^[A-Za-z][A-Za-z0-9_.-]*$`. A different name raises `ValueError`, and no request goes to
+  the sidecar.
+- `props` is a dict: the args of the component. `DjangoJSONEncoder` encodes it. With no `props`,
+  the component gets an empty object.
+- The tag takes the request from the context. A template with no request raises `ValueError`.
+
+In Python code, use `veneer_django.island(request, name, props=None)`. It returns the markup as
+safe HTML. The sidecar gets the `FORWARD_HEADERS` of the request, the name and the props:
+`POST /island` with `{"name": "PostCard", "props": {...}, "headers": {...}}`.
+
+The markup is on one line. It has the props and the server HTML of the component:
+
+```text
+<div data-veneer-island="PostCard"><script type="application/json" data-veneer-props>{"post":{"title":"Hello"}}</script><div data-veneer-root><article>...</article></div></div>
+```
+
+The props script has the same escapes as the state script. In the browser,
+`bootIslands({ islands: { PostCard }, owner })` of `@veneer-ts/ember` finds each island, reads its
+props and renders the component into the `data-veneer-root` element. The component replaces the
+server HTML.
+
+`veneer_django.island_markup(name, props, body)` gives the markup with no sidecar. It is
+byte-identical to the markup of `islandMarkup()` in `@veneer-ts/ssr`.
+
+### The fallback of an island
+
+When the sidecar is not available (for the causes in [The fallback](#the-fallback)), with
+`FALLBACK` true, the tag and `island()`:
+
+1. Give the markup with the props and an empty `data-veneer-root` element.
+2. Log a warning on the logger `veneer_django`.
+
+```text
+<div data-veneer-island="PostCard"><script type="application/json" data-veneer-props>{"post":{"title":"Hello"}}</script><div data-veneer-root></div></div>
+```
+
+The Ember app then renders the island in the browser from the props. The status of the page does
+not change. With `FALLBACK` false, the tag and `island()` raise `Unavailable`.
+
+When the sidecar refuses the request (4xx), the tag and `island()` raise `RenderError`. For
+example, the sidecar answers 404 when `renderIsland` has no island with the name. There is no
+fallback: this is an error of the host.
+
 ## The client
 
 `veneer_django.client` calls the sidecar directly:
@@ -161,6 +236,9 @@ from veneer_django import client
 result = client.render("/posts/1", {"accept-language": "fr"}, {"post": {"id": 1}})
 result.status, result.head, result.body, result.headers, result.state
 
+html = client.island("PostCard", {"post": {"id": 1}}, {"accept-language": "fr"})
+# '<div data-veneer-island="PostCard">...</div>', a str
+
 client.healthy()  # True when GET /health answers 200. It does not raise.
 ```
 
@@ -169,16 +247,21 @@ client.healthy()  # True when GET /health answers 200. It does not raise.
 - `RenderError`: the sidecar answered 4xx. The message is the message of the sidecar.
 
 The two errors are subclasses of `VeneerError`. `error.status` is the HTTP status, or `None`.
+`island()` raises `ValueError` for a bad name and `TypeError` for props that are not a mapping.
+Then it sends no request.
 
 ## Security
 
 - Run the sidecar on a private address only, such as `127.0.0.1`. The sidecar trusts the host: it
   does not authenticate a request. The client does not use the proxy of `HTTP_PROXY`.
-- The props are public. They are in the page source, in the state script. Send only the data that
-  the user of the request can see. Use a serializer with the public fields, not the full model.
+- The props are public. They are in the page source, in the state script or in the props script
+  of an island. Send only the data that the user of the request can see. Use a serializer with
+  the public fields, not the full model.
 - Only the `FORWARD_HEADERS` go to the sidecar. Do not forward `cookie` or `authorization`:
   authentication stays in Django.
-- The state script escapes `<`, `>`, `&`, U+2028 and U+2029, so a prop cannot end the script tag.
+- The state script and the props script of an island escape `<`, `>`, `&`, U+2028 and U+2029, so
+  a prop cannot end the script tag. The name of an island must match `^[A-Za-z][A-Za-z0-9_.-]*$`,
+  so it cannot end the attribute.
 - A redirect to a location that is not a path on this site is refused.
 
 ## Tests

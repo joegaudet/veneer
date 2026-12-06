@@ -20,8 +20,19 @@ module Veneer
   #
   # With Active Support, the tag is html_safe.
   def self.state_tag(state)
-    json = JSON.generate(state).gsub(STATE_UNSAFE) { |char| format("\\u%04x", char.ord) }
-    tag = %(<script type="application/json" id="#{STATE_ID}">#{json}</script>)
-    tag.respond_to?(:html_safe) ? tag.html_safe : tag
+    html_safe(%(<script type="application/json" id="#{STATE_ID}">#{script_json(state)}</script>))
   end
+
+  # The JSON of a value for a <script type="application/json"> tag: the JSON of JSON.generate,
+  # with the characters of STATE_UNSAFE escaped. The state tag and the props of an island
+  # (Veneer.island_markup) use it.
+  def self.script_json(value)
+    JSON.generate(value).gsub(STATE_UNSAFE) { |char| format("\\u%04x", char.ord) }
+  end
+
+  # The string, html_safe when Active Support is loaded.
+  def self.html_safe(html)
+    html.respond_to?(:html_safe) ? html.html_safe : html
+  end
+  private_class_method :html_safe
 end

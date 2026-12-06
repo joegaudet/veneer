@@ -35,8 +35,16 @@ def state_json(state: Mapping[str, Any]) -> str:
     escaped. `DjangoJSONEncoder` writes dates, decimals and UUIDs as strings. A float that is
     not finite (NaN, Infinity) is not JSON: this function raises a ValueError for it.
     """
+    return script_json(state)
+
+
+def script_json(value: Any) -> str:
+    """The JSON text of a value for a `<script type="application/json">` tag, as
+    `JSON.stringify` writes it, with the unsafe characters escaped. The state script and the
+    props of an island (`island_markup()`) use it. See `state_json()`.
+    """
     text = json.dumps(
-        state,
+        value,
         cls=DjangoJSONEncoder,
         ensure_ascii=False,
         separators=(",", ":"),

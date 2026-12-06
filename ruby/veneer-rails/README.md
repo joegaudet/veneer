@@ -31,8 +31,8 @@ gem "veneer-rails", git: "https://github.com/joegaudet/veneer.git", glob: "ruby/
 
 Then run `bundle install`.
 
-The gem needs Ruby 3.2 or later and Rails 7.1 or later. The client (`Veneer::Client` and
-`Veneer.state_tag`) uses the Ruby standard library only.
+The gem needs Ruby 3.2 or later and Rails 7.1 or later. The client (`Veneer::Client`,
+`Veneer.state_tag` and `Veneer.island_markup`) uses the Ruby standard library only.
 
 Start the render sidecar next to the Rails server. It is the `veneer-sidecar` command of
 `@veneer-ts/ssr`:
@@ -173,6 +173,65 @@ the contract. Fix the code of the host.
 To turn off the fallback, set `config.fallback = false`. `render_veneer` then raises
 `Veneer::Unavailable`.
 
+## Islands
+
+An island is one Ember component in a page that Rails renders. The sidecar renders the component
+on the server, and the Ember app boots the component in the browser. An island does not use the
+Ember router. Thus a page can have Rails views and one or more islands.
+
+The module of the sidecar must export `renderIsland` next to `render`.
+`createIslandRenderer({ islands: { PostCard } })` of `@veneer-ts/ssr/ember` makes it.
+
+Write an island in a view with `veneer_island(name, props = {})`:
+
+```erb
+<h1><%= @post.title %></h1>
+<%= veneer_island "PostCard", post: PostSerializer.new(@post) %>
+```
+
+- `name`: the name of the island in `renderIsland`, for example `"PostCard"`. The name must match
+  `/^[A-Za-z][A-Za-z0-9_.-]*$/`. For a different name, the helper raises `ArgumentError` and
+  sends no request.
+- `props`: the args of the component. Rails converts them with `as_json`, so they can hold models
+  and serializers. The result must be a Hash.
+
+The helper is in each view of the app. The controller does not need `Veneer::Rendering`. The
+sidecar gets the request headers of `forward_headers`, the name and the props:
+`POST /island` with `{ "name": "PostCard", "props": { ... }, "headers": { ... } }`.
+
+The helper writes this markup on one line. It has the props and the server HTML of the component:
+
+```text
+<div data-veneer-island="PostCard"><script type="application/json" data-veneer-props>{"post":{"title":"Hello"}}</script><div data-veneer-root><article>...</article></div></div>
+```
+
+The props script has the same escapes as the state tag. In the browser,
+`bootIslands({ islands: { PostCard }, owner })` of `@veneer-ts/ember` finds each island, reads its
+props and renders the component into the `data-veneer-root` element. The component replaces the
+server HTML.
+
+`Veneer.island_markup(name, props, body)` gives the markup with no sidecar. It has the same bytes
+as `islandMarkup()` of `@veneer-ts/ssr`.
+
+### The fallback of an island
+
+When the sidecar is not available (for the causes in [The fallback](#the-fallback)),
+`veneer_island` writes the markup with the props and an empty `data-veneer-root` element:
+
+```text
+<div data-veneer-island="PostCard"><script type="application/json" data-veneer-props>{"post":{"title":"Hello"}}</script><div data-veneer-root></div></div>
+```
+
+The gem writes a warning to the Rails log. The Ember app then renders the island in the browser
+from the props. The status of the page does not change.
+
+When the sidecar refuses the request (a 4xx status), `veneer_island` raises
+`Veneer::RenderError`. For example, the sidecar sends 404 when `renderIsland` has no island with
+the name. Rails shows the error as an `ActionView::Template::Error`.
+
+To turn off the fallback, set `config.fallback = false`. `veneer_island` then raises
+`Veneer::Unavailable`.
+
 ## The client
 
 The client works without Rails:
@@ -187,23 +246,28 @@ result.head      # => "<title>Hello</title>"
 result.body      # => "<main>...</main>"
 result.redirect? # => false
 Veneer.state_tag(result.state) # => "<script type=\"application/json\" id=\"veneer-state\">...</script>"
+client.island(name: "PostCard", props: { post: { title: "Hello" } }, headers: { "accept-language" => "en" })
+# => "<div data-veneer-island=\"PostCard\">...</div>"
 client.healthy?  # => true when GET /health answers 200
 ```
 
-`render` raises `Veneer::RenderError` for a 4xx status and `Veneer::Unavailable` for the other
-failures. Both are kinds of `Veneer::Error`. The client opens a new connection for each request.
-It does not use the HTTP proxy of the environment.
+`render` and `island` raise `Veneer::RenderError` for a 4xx status and `Veneer::Unavailable` for
+the other failures. Both are kinds of `Veneer::Error`. `island` raises `ArgumentError` for a bad
+name or props that are not a Hash, and then sends no request. The client opens a new connection
+for each request. It does not use the HTTP proxy of the environment.
 
 ## Security
 
 - Run the sidecar on a private address only, for example `127.0.0.1`. The sidecar trusts the
   host. The gem writes the HTML of the sidecar into the page as it is.
-- The props are in the source of the page, in the state tag. Each user who can see the page can
-  read them. Send only the data that the user may see. Do not send a secret, a token or the data
-  of a different user.
+- The props are in the source of the page, in the state tag or in the props script of an
+  island. Each user who can see the page can read them. Send only the data that the user may
+  see. Do not send a secret, a token or the data of a different user.
 - Only the headers of `forward_headers` go to the sidecar. Do not add `cookie` or
   `authorization`: load the data in Rails and send it as props.
-- The state tag escapes `<`, `>`, `&`, U+2028 and U+2029, so a prop cannot close the tag.
+- The state tag and the props script of an island escape `<`, `>`, `&`, U+2028 and U+2029, so a
+  prop cannot close the tag. The name of an island must match `/^[A-Za-z][A-Za-z0-9_.-]*$/`, so
+  it cannot close the attribute.
 
 ## Tests
 
@@ -224,6 +288,9 @@ start the sidecar.
 
 The expected state tags of the tests come from `stateScript()` in Node. To make them again, run
 `bundle exec rake state_tag_fixtures` and copy the output into `test/support/state_tag_cases.rb`.
+The expected island markup comes from `islandMarkup()` in Node. To make it again, run
+`bundle exec rake island_markup_fixtures` and copy the output into
+`test/support/island_markup_cases.rb`.
 
 ## License
 

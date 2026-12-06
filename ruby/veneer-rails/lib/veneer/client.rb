@@ -46,16 +46,30 @@ module Veneer
     # Returns a Veneer::Result. Raises Veneer::RenderError when the sidecar refuses the request
     # (4xx), and Veneer::Unavailable when the sidecar cannot render it.
     def render(url:, headers: {}, props: {})
-      response = send_request(Net::HTTP::Post, "/render", JSON.generate({ url:, headers:, props: }))
-      status = response.code.to_i
-      case status
-      when 200 then Result.from_json(parse(response.body))
-      when 400..499
-        raise RenderError.new(error_message(response) || "the sidecar answered #{status}", status:)
-      else
-        message = error_message(response)
-        raise Unavailable, ["the sidecar answered #{status}", message].compact.join(": ")
+      Result.from_json(post_json("/render", { url:, headers:, props: }))
+    end
+
+    # Renders one island: one Ember component of the islands of the sidecar module
+    # (renderIsland). name is the name of the island, for example "PostCard". props is a Hash of
+    # JSON values: the args of the component. headers are the request headers for the app, with
+    # names in lower case.
+    #
+    # Returns the markup of the island (Veneer.island_markup with the HTML of the component) as
+    # a String. Raises ArgumentError for a bad name or props that are not a Hash, before it
+    # sends a request. Raises Veneer::RenderError when the sidecar refuses the request (4xx), for
+    # example 404 for an unknown island, and Veneer::Unavailable when the sidecar cannot render it.
+    def island(name:, props: {}, headers: {})
+      name = Veneer.island_name(name)
+      props = Veneer.island_props(props)
+      value = post_json("/island", { name:, props:, headers: })
+      invalid = lambda do |field|
+        raise Unavailable, "the sidecar sent an island that does not keep the contract: #{field}"
       end
+      invalid.call("result") unless value.is_a?(Hash)
+      invalid.call("status") unless value["status"].is_a?(Integer) && value["status"] == 200
+      invalid.call("html") unless value["html"].is_a?(String)
+
+      value["html"]
     end
 
     # True when GET /health of the sidecar answers 200.
@@ -66,6 +80,21 @@ module Veneer
     end
 
     private
+
+    # Posts the payload as JSON. Returns the parsed JSON of a 200 answer. Raises RenderError for
+    # a 4xx status and Unavailable for each other status.
+    def post_json(path, payload)
+      response = send_request(Net::HTTP::Post, path, JSON.generate(payload))
+      status = response.code.to_i
+      case status
+      when 200 then parse(response.body)
+      when 400..499
+        raise RenderError.new(error_message(response) || "the sidecar answered #{status}", status:)
+      else
+        message = error_message(response)
+        raise Unavailable, ["the sidecar answered #{status}", message].compact.join(": ")
+      end
+    end
 
     def send_request(type, path, body = nil)
       uri = URI("#{@sidecar_url}#{path}")

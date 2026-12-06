@@ -1,4 +1,6 @@
-"""`render()`: the view helper that renders a page of the Ember app with the sidecar."""
+"""`render()`: the view helper that renders a page of the Ember app with the sidecar.
+`island()`: the helper that renders one island (one Ember component) for a Django page.
+"""
 
 from __future__ import annotations
 
@@ -9,10 +11,11 @@ from typing import Any
 from django import shortcuts
 from django.core.exceptions import DisallowedRedirect
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
-from django.utils.safestring import mark_safe
+from django.utils.safestring import SafeString, mark_safe
 
 from . import client
 from .conf import veneer_settings
+from .islands import island_markup, island_name, island_props
 from .state import state_script
 
 logger = logging.getLogger("veneer_django")
@@ -75,6 +78,36 @@ def render(
         if name != "location":
             response[name] = value
     return response
+
+
+def island(
+    request: HttpRequest,
+    name: str,
+    props: Mapping[str, Any] | None = None,
+) -> SafeString:
+    """Renders one island with the sidecar, and returns its markup as safe HTML for a template.
+
+    - `name` is the name of the island in the sidecar module, for example `"PostCard"`. It must
+      match `ISLAND_NAME`.
+    - `props` is a mapping: the args of the component. `DjangoJSONEncoder` encodes it. The props
+      are public in the page source.
+
+    The sidecar gets the `FORWARD_HEADERS` of the request. When the sidecar is not available and
+    `FALLBACK` is true, the markup has an empty body and a warning goes to the logger
+    `veneer_django`: the island then renders in the browser only. When the sidecar refuses the
+    request (4xx), for example for an unknown island, `RenderError` goes up.
+    """
+    config = veneer_settings()
+    name = island_name(name)
+    props = island_props({} if props is None else props)
+    try:
+        html = client.island(name, props, _forward(request, config["FORWARD_HEADERS"]))
+    except client.Unavailable as error:
+        if not config["FALLBACK"]:
+            raise
+        logger.warning("%s. The island %s renders in the browser (FALLBACK).", error, name)
+        return island_markup(name, props, "")
+    return mark_safe(html)
 
 
 def _is_path(url: str) -> bool:

@@ -26,7 +26,7 @@ Gem::Specification.new do |spec|
   spec.files = Dir["lib/**/*.rb", "app/views/**/*.erb", "README.md", "LICENSE"]
   spec.require_paths = ["lib"]
 
-  # The client (Veneer::Client, Veneer.state_tag) uses the Ruby standard library only.
-  # The controller concern and the layout helpers use Action Pack.
+  # The client (Veneer::Client, Veneer.state_tag, Veneer.island_markup) uses the Ruby standard
+  # library only. The controller concern, the layout helpers and veneer_island use Action Pack.
   spec.add_dependency "actionpack", ">= 7.1"
 end

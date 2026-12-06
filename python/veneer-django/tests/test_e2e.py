@@ -16,9 +16,10 @@ import threading
 from pathlib import Path
 
 import pytest
+from django.template import engines
 
 import veneer_django
-from veneer_django import RenderError, client, state_script
+from veneer_django import RenderError, client, island_markup, state_script
 
 pytestmark = pytest.mark.e2e
 
@@ -27,6 +28,17 @@ LISTENING = re.compile(r"listening on (http://127\.0\.0\.1:\d+)")
 PROPS = {"post": {"title": "From Django", "tags": ["a", "b"]}}
 BODY = (
     '<main><article><h1>From Django</h1><ul class="tags"><li>a</li><li>b</li></ul></article></main>'
+)
+#: The server HTML of the PostCard island of the blog app for PROPS.
+CARD = (
+    '<article class="post-card"><h2>From Django</h2><ul class="tags"><li>a</li><li>b</li></ul>'
+    "</article>"
+)
+#: The markup of the PostCard island for PROPS.
+ISLAND = (
+    '<div data-veneer-island="PostCard"><script type="application/json" data-veneer-props>'
+    '{"post":{"title":"From Django","tags":["a","b"]}}</script>'
+    f"<div data-veneer-root>{CARD}</div></div>"
 )
 
 
@@ -100,3 +112,28 @@ def test_the_sidecar_refuses_a_url_that_is_not_a_path(veneer):
     with pytest.raises(RenderError, match="url must be a path on this site") as raised:
         client.render("//evil.example/x", {}, {})
     assert raised.value.status == 400
+
+
+def test_the_client_renders_the_post_card_island(veneer):
+    assert client.island("PostCard", PROPS, {"accept-language": "en"}) == ISLAND
+
+
+def test_the_island_has_the_bytes_of_island_markup(veneer):
+    assert client.island("PostCard", PROPS) == island_markup("PostCard", PROPS, CARD)
+
+
+def test_island_gives_the_markup_of_the_post_card(veneer, rf):
+    assert veneer_django.island(rf.get("/posts/3"), "PostCard", PROPS) == ISLAND
+
+
+def test_the_tag_writes_the_post_card(veneer, rf):
+    template = engines["django"].from_string(
+        '{% load veneer %}<main>{% veneer_island "PostCard" props %}</main>'
+    )
+    assert template.render({"props": PROPS}, rf.get("/posts/3")) == f"<main>{ISLAND}</main>"
+
+
+def test_an_unknown_island_is_a_render_error(veneer, rf):
+    with pytest.raises(RenderError, match="no island Nope") as raised:
+        veneer_django.island(rf.get("/"), "Nope")
+    assert raised.value.status == 404

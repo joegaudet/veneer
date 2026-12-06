@@ -161,3 +161,129 @@ def test_healthy_is_false_when_the_sidecar_is_not_available(settings, refused_ur
 def test_healthy_is_false_on_a_500(veneer, sidecar):
     sidecar.answer_json(500, {"error": "the render failed"})
     assert client.healthy() is False
+
+
+ISLAND_HTML = (
+    '<div data-veneer-island="PostCard"><script type="application/json" data-veneer-props>'
+    '{"post":{"title":"Post 1"}}</script>'
+    "<div data-veneer-root><article>Post 1</article></div></div>"
+)
+
+
+def test_island_posts_the_island_request_as_json(veneer, sidecar):
+    sidecar.answer_json(200, {"status": 200, "html": ISLAND_HTML})
+    client.island("PostCard", {"post": {"title": "Post 1"}}, {"accept-language": "fr"})
+    [received] = sidecar.requests
+    assert received.method == "POST"
+    assert received.path == "/island"
+    assert received.headers["content-type"] == "application/json"
+    assert received.json() == {
+        "name": "PostCard",
+        "props": {"post": {"title": "Post 1"}},
+        "headers": {"accept-language": "fr"},
+    }
+
+
+def test_island_props_and_headers_are_empty_by_default(veneer, sidecar):
+    sidecar.answer_json(200, {"status": 200, "html": ISLAND_HTML})
+    client.island("PostCard")
+    assert sidecar.requests[0].json() == {"name": "PostCard", "props": {}, "headers": {}}
+
+
+def test_island_returns_the_markup_of_the_sidecar(veneer, sidecar):
+    sidecar.answer_json(200, {"status": 200, "html": ISLAND_HTML})
+    assert client.island("PostCard", {"post": {"title": "Post 1"}}) == ISLAND_HTML
+
+
+def test_island_props_use_the_django_json_encoder(veneer, sidecar):
+    sidecar.answer_json(200, {"status": 200, "html": ISLAND_HTML})
+    client.island("PostCard", {"price": decimal.Decimal("9.50")})
+    assert sidecar.requests[0].json()["props"] == {"price": "9.50"}
+
+
+def test_island_400_raises_a_render_error(veneer, sidecar):
+    sidecar.answer_json(400, {"error": "props must be an object"})
+    with pytest.raises(RenderError) as raised:
+        client.island("PostCard")
+    assert str(raised.value) == "props must be an object"
+    assert raised.value.status == 400
+
+
+def test_island_404_for_an_unknown_island_raises_a_render_error(veneer, sidecar):
+    sidecar.answer_json(404, {"error": "no island Nope"})
+    with pytest.raises(RenderError) as raised:
+        client.island("Nope")
+    assert str(raised.value) == "no island Nope"
+    assert raised.value.status == 404
+
+
+def test_island_500_raises_unavailable(veneer, sidecar):
+    sidecar.answer_json(500, {"error": "the render failed"})
+    with pytest.raises(Unavailable, match="the render failed") as raised:
+        client.island("PostCard")
+    assert raised.value.status == 500
+
+
+def test_island_a_refused_connection_raises_unavailable(settings, refused_url):
+    settings.VENEER = {"SIDECAR_URL": refused_url}
+    with pytest.raises(Unavailable, match="not available"):
+        client.island("PostCard")
+
+
+def test_island_a_timeout_raises_unavailable(settings, sidecar):
+    settings.VENEER = {"SIDECAR_URL": sidecar.url, "TIMEOUT": 0.2}
+    sidecar.hold = True
+    sidecar.answer_json(200, {"status": 200, "html": ISLAND_HTML})
+    with pytest.raises(Unavailable, match="time"):
+        client.island("PostCard")
+
+
+def test_island_an_answer_that_stops_before_its_end_raises_unavailable(veneer, sidecar):
+    sidecar.answer_json(200, {"status": 200, "html": ISLAND_HTML})
+    sidecar.missing_bytes = 10
+    with pytest.raises(Unavailable):
+        client.island("PostCard")
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"status": 200},
+        {"status": 200, "html": 1},
+        {"html": ISLAND_HTML},
+        {"status": "200", "html": ISLAND_HTML},
+        {"status": True, "html": ISLAND_HTML},
+        [ISLAND_HTML],
+    ],
+)
+def test_island_an_answer_that_is_not_an_island_result_raises_unavailable(veneer, sidecar, answer):
+    sidecar.answer_json(200, answer)
+    with pytest.raises(Unavailable, match="island result"):
+        client.island("PostCard")
+
+
+def test_island_an_answer_that_is_not_json_raises_unavailable(veneer, sidecar):
+    sidecar.reply = (200, "text/html", b"<div></div>")
+    with pytest.raises(Unavailable, match="island result"):
+        client.island("PostCard")
+
+
+def test_island_an_invalid_name_is_an_error_and_sends_no_request(veneer, sidecar):
+    with pytest.raises(ValueError, match="'Post Card'"):
+        client.island("Post Card")
+    assert sidecar.requests == []
+
+
+def test_island_props_that_are_not_a_mapping_are_an_error_and_send_no_request(veneer, sidecar):
+    with pytest.raises(TypeError):
+        client.island("PostCard", [1, 2])
+    assert sidecar.requests == []
+
+
+def test_island_does_not_use_an_http_proxy(veneer, sidecar, refused_url, monkeypatch):
+    for name in ("no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("http_proxy", refused_url)
+    monkeypatch.setenv("HTTP_PROXY", refused_url)
+    sidecar.answer_json(200, {"status": 200, "html": ISLAND_HTML})
+    assert client.island("PostCard") == ISLAND_HTML

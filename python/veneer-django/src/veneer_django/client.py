@@ -1,6 +1,7 @@
 """The client of the render sidecar of `@veneer-ts/ssr`.
 
 `render()` posts a render request as JSON to `POST /render` and returns the render result.
+`island()` posts an island request to `POST /island` and returns the markup of the island.
 `healthy()` calls `GET /health`. The URL and the timeout come from the setting `VENEER`.
 """
 
@@ -17,6 +18,7 @@ from typing import Any
 from django.core.serializers.json import DjangoJSONEncoder
 
 from .conf import veneer_settings
+from .islands import island_name, island_props
 
 
 class VeneerError(Exception):
@@ -70,26 +72,45 @@ def render(
     Raises `Unavailable` when the sidecar cannot render now, and `RenderError` when the sidecar
     refuses the request.
     """
-    config = veneer_settings()
     payload = {
         "url": url,
         "headers": dict(headers or {}),
         "props": dict(props) if props is not None else {},
     }
-    data = json.dumps(payload, cls=DjangoJSONEncoder, separators=(",", ":"), allow_nan=False)
-    request = urllib.request.Request(
-        _endpoint(config, "/render"),
-        data=data.encode("utf-8"),
-        headers={"content-type": "application/json", "accept": "application/json"},
-        method="POST",
-    )
-    status, text = _send(request, config["TIMEOUT"])
-    if 200 <= status < 300:
-        return _result(text)
-    message = _message(text) or f"the sidecar answered {status}"
-    if 400 <= status < 500:
-        raise RenderError(message, status)
-    raise Unavailable(f"the sidecar answered {status}: {message}", status)
+    return _result(_post("/render", payload))
+
+
+def island(
+    name: str,
+    props: Mapping[str, Any] | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> str:
+    """Renders one island with the sidecar: one Ember component of the islands of the sidecar
+    module (`renderIsland`). Returns the markup of the island (`island_markup()` with the HTML
+    of the component).
+
+    `name` is the name of the island, for example `"PostCard"`. `props` is a mapping: the args
+    of the component. `DjangoJSONEncoder` encodes it. `headers` are the request headers that the
+    app can read.
+
+    Raises `ValueError` for a bad name and `TypeError` for props that are not a mapping, before
+    it sends a request. Raises `RenderError` when the sidecar refuses the request (4xx), for
+    example 404 for an unknown island, and `Unavailable` when the sidecar cannot render now.
+    """
+    payload = {
+        "name": island_name(name),
+        "props": island_props({} if props is None else props),
+        "headers": dict(headers or {}),
+    }
+    value = _json(_post("/island", payload))
+    if not (
+        isinstance(value, dict)
+        and type(value.get("status")) is int
+        and value["status"] == 200
+        and isinstance(value.get("html"), str)
+    ):
+        raise Unavailable("the answer of the sidecar is not an island result")
+    return value["html"]
 
 
 def healthy() -> bool:
@@ -105,6 +126,27 @@ def healthy() -> bool:
 
 def _endpoint(config: Mapping[str, Any], path: str) -> str:
     return str(config["SIDECAR_URL"]).rstrip("/") + path
+
+
+def _post(path: str, payload: Mapping[str, Any]) -> str:
+    """Posts the payload as JSON to `path` of the sidecar. Returns the body of a 2xx answer.
+    Raises `RenderError` for a 4xx answer and `Unavailable` for each other failure.
+    """
+    config = veneer_settings()
+    data = json.dumps(payload, cls=DjangoJSONEncoder, separators=(",", ":"), allow_nan=False)
+    request = urllib.request.Request(
+        _endpoint(config, path),
+        data=data.encode("utf-8"),
+        headers={"content-type": "application/json", "accept": "application/json"},
+        method="POST",
+    )
+    status, text = _send(request, config["TIMEOUT"])
+    if 200 <= status < 300:
+        return text
+    message = _message(text) or f"the sidecar answered {status}"
+    if 400 <= status < 500:
+        raise RenderError(message, status)
+    raise Unavailable(f"the sidecar answered {status}: {message}", status)
 
 
 def _send(request: urllib.request.Request, timeout: float) -> tuple[int, str]:
@@ -153,12 +195,17 @@ def _is_text_map(value: Any) -> bool:
     return isinstance(value, dict) and all(isinstance(item, str) for item in value.values())
 
 
+def _json(text: str) -> Any:
+    """The parsed JSON of an answer, or None when the answer is not JSON."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        return None
+
+
 def _result(text: str) -> Result:
     """Reads a render result. Raises `Unavailable` when the answer is not a render result."""
-    try:
-        value = json.loads(text)
-    except ValueError:
-        value = None
+    value = _json(text)
     if not (
         isinstance(value, dict)
         and isinstance(value.get("status"), int)
