@@ -6,6 +6,8 @@ import { createSidecarClient } from '@veneer-ts/ssr/fetch'
 import { navFor } from '../nav.mjs'
 import { currentLog, logged, logScript, pageEntry, withLog } from './log.mjs'
 import syntax from '../template-syntax/generated.json'
+import routing from '../typed-routing/generated.json'
+import patched from '../args-context/generated.json'
 
 const POST = { id: 42, title: 'Ship the spike', date: '2026-12-05', comments: 2 }
 
@@ -154,6 +156,96 @@ export function createHost({ sidecarUrl, parentOrigin, token, timeout = 15_000 }
           `<h2>After veneer adopt</h2><pre id="adopted">${escape(syntax.adopted)}</pre>` +
           '<p class="label">veneer eject writes the stock module back.</p>',
       }),
+    ),
+  )
+  // The typed routing demo: each step page has the HTML that the sidecar renders for one URL of
+  // the Ember app, so the request window shows the real URL and the real answer.
+  app.get('/routing', c => c.redirect('/routing/1'))
+  const ember = async url => {
+    const result = await sidecar.render({ url, headers: {}, props: {} })
+    if (result.status !== 200) throw new Error(`${url}: the sidecar answered ${result.status}`)
+    return result.body
+  }
+  const routingPage = (c, title, body) =>
+    c.html(shell({ title, nav: navFor('routing'), script: '/routing/assets/framed.js', body }))
+  app.get('/routing/1', async c =>
+    routingPage(
+      c,
+      'The URL as typed values',
+      '<h2>The URL</h2><p class="label" id="url">GET /routing/catalog?page=2&amp;tags=ember</p>' +
+        `<h2>The values that the route gets</h2><div id="values">${await ember('/routing/catalog?page=2&tags=ember')}</div>`,
+    ),
+  )
+  app.get('/routing/2', async c =>
+    routingPage(
+      c,
+      'A bad value',
+      '<h2>The URL</h2><p class="label">GET ?page=abc</p>' +
+        `<h2>Stock Ember</h2><div id="stock">${await ember('/routing/stock?page=abc')}</div>` +
+        `<h2>With @veneer-ts/query-params</h2><div id="veneer">${await ember('/routing/catalog?page=abc')}</div>`,
+    ),
+  )
+  app.get('/routing/3', async c =>
+    routingPage(
+      c,
+      'Typed links',
+      `<h2>The URLs of the typed router</h2><div id="links">${await ember('/routing/links')}</div>`,
+    ),
+  )
+  app.get('/routing/4', c =>
+    routingPage(
+      c,
+      'A wrong route name',
+      `<h2>The route types from veneer-routes</h2><pre id="types">${escape(routing.types)}</pre>` +
+        `<h2>The code</h2><pre>${escape(routing.code)}</pre>` +
+        `<h2>What tsc says</h2><pre id="tsc">${escape(routing.tsc)}</pre>`,
+    ),
+  )
+  // The args and context demo. The context sidecar renders with the patched ember-source, which
+  // has createContext. It has the same token as the other sidecar.
+  const contextClient = createSidecarClient({ url: `${sidecarUrl}/context`, timeout, token })
+  const context = {
+    render: logged(`${base}/context/render`, contextClient.render),
+    renderIsland: logged(`${base}/context/island`, contextClient.renderIsland),
+  }
+  const contextIslands = createVeneer({ ...context, lang: 'en' })
+  const contextEmber = async url => {
+    const result = await context.render({ url, headers: {}, props: {} })
+    if (result.status !== 200)
+      throw new Error(`${url}: the context sidecar answered ${result.status}`)
+    return result.body
+  }
+  const contextPage = (c, title, body, script = '/context/assets/framed.js') =>
+    c.html(shell({ title, nav: navFor('context'), script, body }))
+  app.get('/context', c => c.redirect('/context/1'))
+  app.get('/context/1', async c =>
+    contextPage(
+      c,
+      'Spread an object',
+      `<h2>The card, with the args of an object</h2>${await contextEmber('/context/spread')}`,
+    ),
+  )
+  app.get('/context/2', async c =>
+    contextPage(
+      c,
+      'Change an option',
+      `<h2>An island: the args stay reactive</h2>${await contextIslands.island(c, 'OptionsCard', {})}`,
+      '/context/assets/islands.js',
+    ),
+  )
+  app.get('/context/3', async c =>
+    contextPage(
+      c,
+      'Provide a theme',
+      `<h2>The toolbar reads the theme, with no arg</h2>${await contextEmber('/context/theme')}` +
+        `<p class="label" id="ember">Rendered with ${escape(patched.name)} ${escape(patched.version)}</p>`,
+    ),
+  )
+  app.get('/context/4', async c =>
+    contextPage(
+      c,
+      'Nest a provider',
+      `<h2>The nearest Provide wins</h2>${await contextEmber('/context/nested')}`,
     ),
   )
   app.get('/health', c => c.text('ok'))

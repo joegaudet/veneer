@@ -15,7 +15,9 @@
         "index.html",
         "demos/index.html",
         "demos/ssr-islands/index.html",
-        "demos/template-syntax/index.html"
+        "demos/template-syntax/index.html",
+        "demos/typed-routing/index.html",
+        "demos/args-context/index.html"
       ]
     }
   ]
