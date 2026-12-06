@@ -1,7 +1,8 @@
 """The settings of Veneer: the Django setting `VENEER`, merged with the defaults.
 
 The default URL of the render sidecar (`DEFAULT_SIDECAR_URL`) and the default forwarded headers
-come from the core package (`veneer`). The env var `VENEER_URL` replaces the URL.
+come from the core package (`veneer`). The env var `VENEER_URL` replaces the URL, and the env var
+`VENEER_TOKEN` gives the default token.
 """
 
 from __future__ import annotations
@@ -14,8 +15,12 @@ from django.core.exceptions import ImproperlyConfigured
 from veneer import DEFAULT_FORWARD_HEADERS, DEFAULT_SIDECAR_URL
 
 DEFAULTS: dict[str, Any] = {
-    # The URL of the render sidecar. Use a private address only: the sidecar trusts the host.
+    # The URL of the render sidecar. Use a private address, and give the sidecar a token.
     "SIDECAR_URL": DEFAULT_SIDECAR_URL,
+    # The token of the sidecar: the same value as VENEER_SIDECAR_TOKEN or --token-file of
+    # veneer-sidecar. Each request then has the header "Authorization: Bearer TOKEN". None gives
+    # no token. The debug page of Django hides a key with "TOKEN" in its name.
+    "TOKEN": None,
     # The time, in seconds, to wait for the sidecar.
     "TIMEOUT": 2,
     # The request headers that go to the sidecar. The app can read only these headers.
@@ -29,11 +34,16 @@ DEFAULTS: dict[str, Any] = {
 
 
 def veneer_settings() -> dict[str, Any]:
-    """Returns the settings of Veneer: the defaults, then `VENEER_URL`, then `settings.VENEER`.
+    """Returns the settings of Veneer: the defaults, then `VENEER_URL` and `VENEER_TOKEN`, then
+    `settings.VENEER`.
 
     Each call reads the settings again, so `override_settings` has an effect in a test.
     """
-    values = {**DEFAULTS, "SIDECAR_URL": os.environ.get("VENEER_URL") or DEFAULT_SIDECAR_URL}
+    values = {
+        **DEFAULTS,
+        "SIDECAR_URL": os.environ.get("VENEER_URL") or DEFAULT_SIDECAR_URL,
+        "TOKEN": os.environ.get("VENEER_TOKEN") or None,
+    }
     configured = getattr(settings, "VENEER", None) or {}
     unknown = sorted(set(configured) - set(DEFAULTS))
     if unknown:

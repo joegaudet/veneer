@@ -24,17 +24,22 @@ Start the render sidecar of `@veneer-ts/ssr` next to the FastAPI server:
 npx veneer-sidecar dist/ssr/ssr.js --port 4300 --host 127.0.0.1
 ```
 
+To give the sidecar a token, see [The token](#the-token).
+
 ## The config
 
 Put a `veneer.Config` in the state of the app. All the fields are optional:
 
 ```python
+import os
+
 import veneer
 from fastapi import FastAPI
 
 app = FastAPI()
 app.state.veneer = veneer.Config(
     sidecar_url="http://127.0.0.1:4300",
+    token=os.environ.get("VENEER_TOKEN"),
     timeout=2,
     forward_headers=["accept-language"],
     fallback=True,
@@ -46,6 +51,8 @@ app.state.veneer = veneer.Config(
 
 - `sidecar_url`: the URL of the render sidecar. When you do not give it, the env var `VENEER_URL`
   sets it. The default is `http://127.0.0.1:4300`.
+- `token`: the token of the sidecar. When you do not give it, the env var `VENEER_TOKEN` sets it.
+  `None` or `""` gives no token. See [The token](#the-token).
 - `timeout`: the time, in seconds, to wait for the sidecar. The default is 2.
 - `forward_headers`: the request headers that go to the sidecar. The app can read only these
   headers. The default is `["accept-language"]`.
@@ -58,7 +65,8 @@ app.state.veneer = veneer.Config(
 - `root_id`: the id of a `<div>` around the body HTML. The default is `None`: the body HTML goes
   directly in `<body>`, and the root element of the app is `<body>`.
 
-With no `app.state.veneer`, the adapter uses `veneer.Config()`: the defaults and `VENEER_URL`. A
+With no `app.state.veneer`, the adapter uses `veneer.Config()`: the defaults, `VENEER_URL` and
+`VENEER_TOKEN`. A
 `config` argument of `render()` or `island()` replaces the config of the app.
 `veneer_fastapi.Config` is the same class as `veneer.Config`.
 
@@ -108,7 +116,8 @@ async def post_detail(request: Request, id: int):
 - A request URL that is not a path on this site, such as `//host/x`, raises
   `HTTPException(404)`. No request goes to the sidecar.
 - When the sidecar refuses the request (4xx), `render()` raises `RenderError` with the message of
-  the sidecar. This is an error of the host, so there is no fallback.
+  the sidecar. This is an error of the host, so there is no fallback. A 401 also raises
+  `RenderError`: the message tells that the client has no token, or that its token is incorrect.
 
 ## The document
 
@@ -218,10 +227,39 @@ veneer_fastapi.install(templates)
 - In a `jinja2.Environment` with `enable_async=True`, the global uses the async client, and
   `await template.render_async(request=request, ...)` awaits it.
 
+## The token
+
+Give the same token to the sidecar and to FastAPI. Use a token of 32 or more visible ASCII
+characters, with no space, for example the output of `openssl rand -hex 32`.
+
+- The sidecar reads the token from the file of `--token-file <path>`, or else from the env var
+  `VENEER_SIDECAR_TOKEN`. There is no `--token` option: the process list shows each argument.
+
+  ```bash
+  npx veneer-sidecar dist/ssr/ssr.js --host 10.0.0.5 --token-file /run/secrets/veneer-token
+  ```
+
+- `veneer.Config()` reads the env var `VENEER_TOKEN`, or you give it `token=...`. `repr()` of the
+  config does not show it.
+
+With a token, each request to the sidecar has the header `Authorization: Bearer TOKEN`. The
+sidecar answers 401 to each request with no token or an incorrect token. Only `GET /health` does
+not need it. The 401 raises `RenderError`, with no fallback.
+
+Without a token, the sidecar renders for each computer that can connect to it. So it does not
+start with no token on a host that is not a loopback address (`127.0.0.0/8`, `::1` or
+`localhost`), for example `--host 0.0.0.0` in a container. To start it on such a host with no
+token, for example on a private network that you trust, add `--allow-no-token`.
+
+The package does not write the token to a log or into the message of an error. With an http URL,
+the token goes on the network as clear text: on a network that you do not trust, put the sidecar
+behind HTTPS.
+
 ## Security
 
-- Run the sidecar on a private address only, such as `127.0.0.1`. The sidecar trusts the host: it
-  does not authenticate a request. The clients do not use the proxy of `HTTP_PROXY`.
+- Run the sidecar on a private address, such as `127.0.0.1`, and give it a token. The sidecar
+  renders for each client that has its token. See [The token](#the-token). The clients do not use
+  the proxy of `HTTP_PROXY`.
 - The props are public. They are in the page source, in the state script or in the props script of
   an island. Send only the data that the user of the request can see. Use a model with the public
   fields, not the full database row.
@@ -241,7 +279,9 @@ python3 -m venv .venv
 ```
 
 The tests use the `TestClient` of FastAPI and a fake sidecar: a real HTTP server on `127.0.0.1`.
-The e2e tests start the real sidecar with the blog app of the tests of `@veneer-ts/ssr`. They need
+The e2e tests start the real sidecar with the blog app of the tests of `@veneer-ts/ssr`. A second
+sidecar has a token: the tests render with the token, and get `RenderError` with no token and with
+an incorrect token. They need
 Node 24 on the `PATH` and `pnpm build` in the root of the monorepo. The default run does not select
 them. Run them with:
 

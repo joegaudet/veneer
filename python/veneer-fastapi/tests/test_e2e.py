@@ -10,10 +10,12 @@ The default run does not select them (`addopts` in pyproject.toml). Run them wit
 from __future__ import annotations
 
 import logging
+import os
 import queue
 import re
 import subprocess
 import threading
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -50,9 +52,15 @@ ISLAND = (
 )
 
 
-@pytest.fixture(scope="module")
-def sidecar_url():
-    """Starts the sidecar on a free port, and stops it after the tests of this module."""
+#: The token of the sidecar of `token_sidecar_url`.
+TOKEN = "e2e-python-token-0123456789abcdef0123"
+
+
+def _sidecar(token: str | None) -> Iterator[str]:
+    """Starts the sidecar on a free port, gives its URL, and stops it at the end. With a token,
+    the sidecar needs it (`VENEER_SIDECAR_TOKEN`). With no token, the sidecar gets no
+    `VENEER_SIDECAR_TOKEN`, also when the env of the tests has one.
+    """
     command = [
         "node",
         str(SSR / "dist" / "cli.js"),
@@ -60,7 +68,12 @@ def sidecar_url():
         "--port",
         "0",
     ]
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    env = {name: value for name, value in os.environ.items() if name != "VENEER_SIDECAR_TOKEN"}
+    if token is not None:
+        env["VENEER_SIDECAR_TOKEN"] = token
+    process = subprocess.Popen(
+        command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env
+    )
     lines: queue.Queue[str | None] = queue.Queue()
 
     def read() -> None:
@@ -90,11 +103,24 @@ def sidecar_url():
         process.stdout.close()
 
 
-@pytest.fixture
-def client(sidecar_url):
-    """The TestClient of an app with a page route, an island route and a template route."""
+@pytest.fixture(scope="module")
+def sidecar_url():
+    """The sidecar with no token, for the tests of this module."""
+    yield from _sidecar(None)
+
+
+@pytest.fixture(scope="module")
+def token_sidecar_url():
+    """The sidecar that needs TOKEN, for the tests of this module."""
+    yield from _sidecar(TOKEN)
+
+
+def _test_client(config: Config) -> Iterator[TestClient]:
+    """The TestClient of an app with the config, a page route, an island route and a template
+    route.
+    """
     app = FastAPI()
-    app.state.veneer = Config(sidecar_url=sidecar_url, timeout=10)
+    app.state.veneer = config
     templates = Jinja2Templates(directory=TEMPLATES)
     veneer_fastapi.install(templates)
 
@@ -113,6 +139,11 @@ def client(sidecar_url):
 
     with TestClient(app) as client:
         yield client
+
+
+@pytest.fixture
+def client(sidecar_url):
+    yield from _test_client(Config(sidecar_url=sidecar_url, timeout=10))
 
 
 def test_render_gives_the_page_of_a_post(client):
@@ -148,3 +179,28 @@ def test_an_unknown_island_is_a_render_error(client):
     with pytest.raises(RenderError, match="no island Nope") as raised:
         client.get("/island/Nope")
     assert raised.value.status == 404
+
+
+def test_the_token_of_the_config_renders_with_a_sidecar_that_needs_it(token_sidecar_url):
+    for client in _test_client(Config(sidecar_url=token_sidecar_url, timeout=10, token=TOKEN)):
+        page = client.get("/posts/3")
+        assert page.status_code == 200
+        assert page.text == document(Page(200, "", BODY, {"url": "/posts/3", "props": PROPS}))
+        assert client.get("/island/PostCard").text == ISLAND
+
+
+@pytest.mark.parametrize(
+    ("token", "cause"),
+    [
+        (None, "the client has no token"),
+        ("a-wrong-fastapi-token-0123456789abcdef", "the token of the client is incorrect"),
+    ],
+    ids=["no token", "bad token"],
+)
+def test_no_token_or_a_bad_token_is_a_render_error_401(token_sidecar_url, token, cause):
+    message = f"the sidecar answered 401: {cause}. Give the client the token of the sidecar."
+    for client in _test_client(Config(sidecar_url=token_sidecar_url, timeout=10, token=token)):
+        for path in ["/posts/3", "/island/PostCard"]:
+            with pytest.raises(RenderError) as raised:
+                client.get(path)
+            assert (str(raised.value), raised.value.status) == (message, 401)

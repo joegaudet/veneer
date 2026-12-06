@@ -156,9 +156,50 @@ curl -X POST http://127.0.0.1:4300/island \
 # {"status":200,"html":"<div data-veneer-island=\"PostCard\">...</div>"}
 ```
 
-Listen on a private address only: the sidecar trusts the host. `VENEER_PORT` and `VENEER_HOST`
-set the defaults. `createSidecar({ render, renderIsland? })` gives the same server, for a Node
-host.
+`VENEER_PORT` and `VENEER_HOST` set the defaults of `--port` and `--host`.
+`createSidecar({ render, renderIsland?, token? })` gives the same server, for a Node host.
+
+### The token
+
+With a token, each request to the sidecar but `GET /health` must have the header
+`Authorization: Bearer TOKEN`. Use a token of 32 or more visible ASCII characters, with no space.
+For example:
+
+```bash
+openssl rand -hex 32 > /run/secrets/veneer-token
+npx veneer-sidecar dist/ssr/ssr.js --host 10.0.0.5 --token-file /run/secrets/veneer-token
+
+# Or with the env var:
+VENEER_SIDECAR_TOKEN="$(cat /run/secrets/veneer-token)" npx veneer-sidecar dist/ssr/ssr.js
+```
+
+- The sidecar reads the token from the file of `--token-file`, or else from the env var
+  `VENEER_SIDECAR_TOKEN`. The CLI removes the spaces and line breaks at the start and at the end
+  of the file. An empty env var gives no token.
+- There is no `--token` option: the process list (`ps`) shows the arguments of each process to
+  each user of the computer. The CLI stops (code 2) when it gets `--token`.
+- A missing or incorrect token gives 401, with the header `WWW-Authenticate: Bearer` and the body
+  `{ "error": "unauthorized" }`. The answer does not tell if the token is missing or incorrect.
+  The sidecar checks the token before the path, the method and the body.
+- The sidecar compares the SHA-256 digests of the two tokens with `crypto.timingSafeEqual`. So
+  the time of the compare does not tell how many characters of a token are correct.
+- `GET /health` does not need the token: a load balancer or an orchestrator can check the sidecar.
+- The CLI removes `VENEER_SIDECAR_TOKEN` from `process.env` before it loads the module of the app.
+  So the app and its child processes do not get the token from the env. The renderer never gets
+  the `Authorization` header. The sidecar does not log the token.
+- A token that is too short, or that has a character that is not visible ASCII, stops the CLI
+  with code 2. The message does not show the token. `createSidecar` throws a `TypeError`.
+
+### The loopback rule
+
+Without a token, the sidecar renders for each computer that can connect to it. So the CLI does
+not start with no token on a host that is not a loopback address (`127.0.0.0/8`, `::1` or
+`localhost`). For example, `--host 0.0.0.0` in a container needs a token. The CLI then stops with
+code 2 and tells you what to do.
+
+To start with no token on such a host, for example on a private network that you trust, add
+`--allow-no-token`. The CLI then writes a warning to stderr. The rule is in the CLI only:
+`createSidecar` does not know the address that you give to `listen()`.
 
 ### An error in a route template
 
@@ -211,7 +252,8 @@ const { render, renderIsland } = createSidecarClient({ url: 'http://127.0.0.1:43
 
 ### The sidecar client
 
-`createSidecarClient({ url?, timeout?, fetch? })` gives `{ render, renderIsland, healthy }`.
+`createSidecarClient({ url?, timeout?, fetch?, token? })` gives
+`{ render, renderIsland, healthy }`.
 It is the Node form of `Veneer::Client` (Rails) and `veneer_django.client` (Django).
 
 | Option    | Default                 | Description                                                           |
@@ -219,6 +261,7 @@ It is the Node form of `Veneer::Client` (Rails) and `veneer_django.client` (Djan
 | `url`     | `http://127.0.0.1:4300` | The URL of the sidecar (`DEFAULT_SIDECAR_URL`). An http or https URL. |
 | `timeout` | `2000`                  | The time limit of each request, in milliseconds.                      |
 | `fetch`   | the global `fetch`      | The fetch function.                                                   |
+| `token`   | none                    | The token of the sidecar. The client sends `Authorization: Bearer`.   |
 
 - `render(request)` posts to `POST /render`. `renderIsland(request)` posts to `POST /island`.
   `healthy()` is true when `GET /health` answers 200. It does not throw.
@@ -228,14 +271,27 @@ It is the Node form of `Veneer::Client` (Rails) and `veneer_django.client` (Djan
 - A refused connection, the time limit, a 5xx answer, a body that is not JSON, and an answer
   that does not keep the contract throw a `RendererUnavailableError`. The message tells the
   cause, for example `the sidecar answered 500: the render failed`.
+- A 401 answer also throws a `RenderRefusedError`, so the adapter does not send the fallback.
+  The message tells that the client has no token, or that its token is incorrect.
 - `renderIsland` throws a `TypeError` for a bad name or for props that are not an object. Then
   it sends no request.
+- With a token, each request has the header `Authorization: Bearer TOKEN`, also `GET /health`.
+  An empty token gives no header. A token with a character that is not visible ASCII throws a
+  `TypeError` at once. No message of an error has the token.
 - `isRendererUnavailable(error)` reads the name of the error, not its class: a Vite SSR bundle
   can have its own copy of the class.
 
-The client does not read `VENEER_URL`. Give it the URL:
-`createSidecarClient({ url: process.env.VENEER_URL })`. If your runtime sends `fetch` through an
-HTTP proxy, add the sidecar host to `NO_PROXY`: the props must not go through a proxy.
+The client does not read `VENEER_URL` or `VENEER_TOKEN`. Give it the URL and the token:
+
+```js
+const client = createSidecarClient({
+  url: process.env.VENEER_URL,
+  token: process.env.VENEER_TOKEN,
+})
+```
+
+If your runtime sends `fetch` through an HTTP proxy, add the sidecar host to `NO_PROXY`: the
+props must not go through a proxy.
 
 ### The page document
 
@@ -353,7 +409,7 @@ Two tests check this. Run `pnpm build` before each one.
 | ------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
 | Node                | the Node of the test (24.11.1) | Hono on `@hono/node-server`                                                  |
 | Bun                 | 1.4.4 (npm `bun`)              | Hono on `Bun.serve`                                                          |
-| Deno                | 2.9.6 (npm `deno`)             | Hono on `Deno.serve`, with `--allow-net=127.0.0.1` and two variables only    |
+| Deno                | 2.9.6 (npm `deno`)             | Hono on `Deno.serve`, with `--allow-net=127.0.0.1` and four variables only   |
 | workerd             | Miniflare 4.20260730.0         | Hono as an ES module Worker, with no compatibility flag (no `nodejs_compat`) |
 | Vercel Edge runtime | `edge-runtime` 4.0.1           | Hono as a service worker script, and the route handlers of `@veneer-ts/next` |
 
@@ -370,6 +426,9 @@ For each runtime, the tests prove these points:
 - A 4xx of the sidecar goes to the error path of the framework.
 - When the sidecar does not run, the page and the island fall back, and the logger gets one
   warning for each.
+- A second sidecar needs a token. With the token, the page and the island render. With no token
+  or an incorrect token, the 401 goes to the error path of the framework (500, no fallback), and
+  the body does not have the token.
 
 A runtime that is missing makes its tests fail: the tests do not skip it. Each runtime is an
 exact devDependency of the root package.json.
@@ -378,13 +437,31 @@ Not tested:
 
 - A deploy to Cloudflare, Deno Deploy or Vercel, and the build tools of these platforms
   (`wrangler`, `next build`). The tests bundle with esbuild.
-- A sidecar on a different host. In the tests, the sidecar is on `127.0.0.1`. A Worker or an
-  Edge Function in production cannot get to `127.0.0.1` of your server: the sidecar must be on
-  the network, and the sidecar has no authentication of its own.
+- A sidecar on a different host, and HTTPS. In the tests, the sidecar is on `127.0.0.1`, with
+  http.
 - The time limit of the sidecar client on these runtimes. The tests check a refused connection
   only.
 - The Ember renderer on a runtime that is not Node, and other runtimes (Netlify Edge Functions,
   Fastly Compute).
+
+### A Worker or an Edge Function and the sidecar
+
+A Worker or an Edge Function in production cannot get to `127.0.0.1` of your server. Run the
+sidecar in Node on a server that the function can get to, and give the sidecar a token:
+
+1. Make a token (`openssl rand -hex 32`). Give it to the sidecar with `--token-file` or
+   `VENEER_SIDECAR_TOKEN`.
+2. Put the sidecar behind HTTPS: a reverse proxy or a load balancer with TLS, at a public URL or
+   at a URL of a private network that the platform can get to (for example Cloudflare Tunnel, or
+   a private network of your cloud). The sidecar itself uses http only. With an http URL, the
+   token and the props go on the network as clear text.
+3. Put the URL and the token in the secret store of the platform, not in the code:
+   `wrangler secret put VENEER_TOKEN` for Cloudflare Workers, an environment variable of the
+   type "Sensitive" for Vercel, an environment variable of the project for Deno Deploy (read it with `Deno.env.get`).
+4. Give them to the client: `createSidecarClient({ url: env.VENEER_URL, token: env.VENEER_TOKEN })`
+   in a Worker, or `process.env.VENEER_TOKEN` in a Vercel Edge Function.
+
+The load balancer can check `GET /health` with no token.
 
 ## Ember in Node with no bundle
 

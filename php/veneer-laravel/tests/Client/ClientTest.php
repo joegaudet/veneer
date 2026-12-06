@@ -291,3 +291,96 @@ it('refuses a bad island name or props that are not an object, and sends no requ
     'a name with a space' => ['Post Card', []],
     'props that are a list' => ['PostCard', [1, 2]],
 ]);
+
+const CLIENT_TOKEN = 'laravel-test-token-0123456789abcdef0123';
+const NO_TOKEN = 'the sidecar answered 401: the client has no token. Give the client the token of the sidecar.';
+const BAD_TOKEN = 'the sidecar answered 401: the token of the client is incorrect. Give the client the token of the sidecar.';
+
+it('sends the token in the Authorization header of each request', function () {
+    sidecar([
+        '/render' => Http::response(renderResult()),
+        '/island' => Http::response(['status' => 200, 'html' => ISLAND_HTML]),
+        '/health' => Http::response('ok'),
+    ]);
+    $client = new Client(TestCase::SIDECAR, 0.5, CLIENT_TOKEN);
+
+    $client->render('/');
+    $client->island('PostCard');
+    $client->healthy();
+
+    expect(Http::recorded()->map(fn (array $pair) => [$pair[0]->url(), $pair[0]->header('Authorization')])->all())->toBe([
+        ['http://sidecar.test:4300/render', ['Bearer '.CLIENT_TOKEN]],
+        ['http://sidecar.test:4300/island', ['Bearer '.CLIENT_TOKEN]],
+        ['http://sidecar.test:4300/health', ['Bearer '.CLIENT_TOKEN]],
+    ]);
+});
+
+it('sends no Authorization header with no token or an empty token', function (?string $token) {
+    sidecar(['/render' => Http::response(renderResult())]);
+
+    (new Client(TestCase::SIDECAR, 0.5, $token))->render('/');
+
+    expect(lastRequest()->hasHeader('Authorization'))->toBeFalse();
+})->with(['no token' => [null], 'an empty token' => ['']]);
+
+it('takes the token of the config', function () {
+    config(['veneer.token' => CLIENT_TOKEN]);
+    sidecar(['/render' => Http::response(renderResult())]);
+
+    app(Veneer::class)->client()->render('/');
+
+    expect(lastRequest()->header('Authorization'))->toBe(['Bearer '.CLIENT_TOKEN]);
+});
+
+it('raises a render error that tells that the client has no token on 401', function () {
+    sidecar(['/render' => Http::response(['error' => 'unauthorized'], 401), '/island' => Http::response(['error' => 'unauthorized'], 401)]);
+
+    foreach ([fn () => $this->client->render('/'), fn () => $this->client->island('PostCard')] as $call) {
+        expect($call)->toThrow(fn (RenderError $error) => expect($error->getMessage())->toBe(NO_TOKEN)->and($error->status)->toBe(401));
+    }
+});
+
+it('raises a render error that tells that the token is incorrect on 401, with no token in it', function () {
+    sidecar(['/render' => Http::response(['error' => 'unauthorized'], 401), '/island' => Http::response(['error' => 'unauthorized'], 401)]);
+    $client = new Client(TestCase::SIDECAR, 0.5, CLIENT_TOKEN);
+
+    foreach ([fn () => $client->render('/'), fn () => $client->island('PostCard')] as $call) {
+        expect($call)->toThrow(fn (RenderError $error) => expect($error->getMessage())->toBe(BAD_TOKEN)
+            ->and($error->status)->toBe(401)
+            ->and((string) $error)->not->toContain(CLIENT_TOKEN));
+    }
+});
+
+it('does not put the token in the message of an error when the connection fails', function () {
+    sidecar(['/render' => failedConnection()]);
+    $client = new Client(TestCase::SIDECAR, 0.5, CLIENT_TOKEN);
+
+    expect(fn () => $client->render('/'))
+        ->toThrow(fn (Unavailable $error) => expect((string) $error)->not->toContain(CLIENT_TOKEN));
+});
+
+it('refuses a token with a character that is not visible ASCII, and does not show it', function (string $token) {
+    // With the arguments in the trace, as in php.ini-development.
+    $ignoreArgs = ini_set('zend.exception_ignore_args', '0');
+    try {
+        expect(fn () => new Client(TestCase::SIDECAR, 2, $token))->toThrow(function (InvalidArgumentException $error) {
+            $frame = $error->getTrace()[0];
+            expect($error->getMessage())->toBe('the token must be a string of visible ASCII characters, with no space')
+                ->and($frame['class'].'::'.$frame['function'])->toBe(Client::class.'::__construct')
+                ->and($frame['args'][2])->toBeInstanceOf(SensitiveParameterValue::class);
+        });
+    } finally {
+        ini_set('zend.exception_ignore_args', (string) $ignoreArgs);
+    }
+})->with(['a space' => [CLIENT_TOKEN.' x'], 'a line break' => [CLIENT_TOKEN."\n"], 'a character that is not ASCII' => [CLIENT_TOKEN.'é']]);
+
+it('does not show the token in print_r or var_dump', function () {
+    $client = new Client(TestCase::SIDECAR, 0.5, CLIENT_TOKEN);
+    ob_start();
+    var_dump($client);
+    $dump = (string) ob_get_clean();
+
+    expect(print_r($client, true))->not->toContain(CLIENT_TOKEN)->toContain('sidecar.test')
+        ->and($dump)->not->toContain(CLIENT_TOKEN)->toContain('sidecar.test');
+});
+

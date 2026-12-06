@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import re
 import urllib.error
 import urllib.request
 from collections.abc import Mapping
@@ -23,6 +24,16 @@ from .state import Encoder, to_json
 
 #: The default URL of the render sidecar. The env var `VENEER_URL` replaces it in `Config`.
 DEFAULT_SIDECAR_URL = "http://127.0.0.1:4300"
+
+#: The message of a 401 of the sidecar when the client has no token.
+NO_TOKEN = (
+    "the sidecar answered 401: the client has no token. Give the client the token of the sidecar."
+)
+#: The message of a 401 of the sidecar when the client has a token.
+BAD_TOKEN = (
+    "the sidecar answered 401: the token of the client is incorrect. "
+    "Give the client the token of the sidecar."
+)
 
 
 @dataclass(frozen=True)
@@ -47,17 +58,27 @@ class Client:
     - `timeout` is the time, in seconds, to wait for the sidecar.
     - `encoder` is a `json.JSONEncoder` subclass for the types in the props that JSON does not
       know, for example `DjangoJSONEncoder`. With no encoder, such a type is a `TypeError`.
+    - `token` is the token of the sidecar (`VENEER_SIDECAR_TOKEN` or `--token-file` of
+      `veneer-sidecar`). Each request then has the header `Authorization: Bearer TOKEN`. None or
+      `""` gives no token. A token that is not a string of visible ASCII characters is a
+      `TypeError` or a `ValueError`. No message of an error and no log line has the token.
 
     The client does not use the proxy of the env vars (`HTTP_PROXY`): the sidecar is on a
     private address next to the host, so a proxy must not get the props.
     """
 
     def __init__(
-        self, url: str = DEFAULT_SIDECAR_URL, *, timeout: float = 2, encoder: Encoder = None
+        self,
+        url: str = DEFAULT_SIDECAR_URL,
+        *,
+        timeout: float = 2,
+        encoder: Encoder = None,
+        token: str | None = None,
     ) -> None:
         self.url = url
         self.timeout = timeout
         self.encoder = encoder
+        self._headers = auth_headers(token)
 
     def render(
         self,
@@ -97,7 +118,9 @@ class Client:
 
     def healthy(self) -> bool:
         """True when the sidecar answers `GET /health` with 200. This method does not raise."""
-        request = urllib.request.Request(endpoint(self.url, "/health"), method="GET")
+        request = urllib.request.Request(
+            endpoint(self.url, "/health"), headers=self._headers, method="GET"
+        )
         try:
             status, _text = self._send(request)
         except Unavailable:
@@ -112,10 +135,14 @@ class Client:
         request = urllib.request.Request(
             endpoint(self.url, path),
             data=data.encode("utf-8"),
-            headers={"content-type": "application/json", "accept": "application/json"},
+            headers={
+                **self._headers,
+                "content-type": "application/json",
+                "accept": "application/json",
+            },
             method="POST",
         )
-        return check_answer(*self._send(request))
+        return check_answer(*self._send(request), has_token=bool(self._headers))
 
     def _send(self, request: urllib.request.Request) -> tuple[int, str]:
         """Sends the request. Returns the status and the body. Raises `Unavailable` when there
@@ -137,6 +164,21 @@ class Client:
             raise no_answer(request.full_url, self.timeout, error.reason) from error
         except (OSError, http.client.HTTPException) as error:
             raise no_answer(request.full_url, self.timeout, error) from error
+
+
+def auth_headers(token: object) -> dict[str, str]:
+    """The `Authorization` header of the token: `{}` for None or `""`. Raises `TypeError` for a
+    token that is not a str, and `ValueError` for a token that has a character that is not
+    visible ASCII: such a token cannot go in a header as it is. The message does not show it.
+    """
+    if token is None or token == "":
+        return {}
+    message = "the token must be a string of visible ASCII characters, with no space"
+    if not isinstance(token, str):
+        raise TypeError(message)
+    if not re.fullmatch(r"[\x21-\x7e]+", token):
+        raise ValueError(message)
+    return {"authorization": f"Bearer {token}"}
 
 
 def endpoint(url: str, path: str) -> str:
@@ -175,12 +217,16 @@ def no_answer(url: str, timeout: float, reason: object) -> Unavailable:
     return Unavailable(f"the sidecar at {url} is not available: {reason}")
 
 
-def check_answer(status: int, text: str) -> str:
+def check_answer(status: int, text: str, *, has_token: bool = False) -> str:
     """Returns the body of a 2xx answer. Raises `RenderError` for a 4xx answer and
-    `Unavailable` for each other status.
+    `Unavailable` for each other status. For a 401, the message tells that the client has no
+    token (`has_token` is false), or that its token is incorrect: the answer of the sidecar has
+    no detail.
     """
     if 200 <= status < 300:
         return text
+    if status == 401:
+        raise RenderError(BAD_TOKEN if has_token else NO_TOKEN, status)
     message = _message(text) or f"the sidecar answered {status}"
     if 400 <= status < 500:
         raise RenderError(message, status)

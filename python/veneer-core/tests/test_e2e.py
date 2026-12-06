@@ -10,10 +10,12 @@ The default run does not select them (`addopts` in pyproject.toml). Run them wit
 from __future__ import annotations
 
 import logging
+import os
 import queue
 import re
 import subprocess
 import threading
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from wsgiref.util import setup_testing_defaults
@@ -55,9 +57,15 @@ ISLAND = (
 )
 
 
-@pytest.fixture(scope="module")
-def sidecar_url():
-    """Starts the sidecar on a free port, and stops it after the tests of this module."""
+#: The token of the sidecar of `token_sidecar_url`.
+TOKEN = "e2e-python-token-0123456789abcdef0123"
+
+
+def _sidecar(token: str | None) -> Iterator[str]:
+    """Starts the sidecar on a free port, gives its URL, and stops it at the end. With a token,
+    the sidecar needs it (`VENEER_SIDECAR_TOKEN`). With no token, the sidecar gets no
+    `VENEER_SIDECAR_TOKEN`, also when the env of the tests has one.
+    """
     command = [
         "node",
         str(SSR / "dist" / "cli.js"),
@@ -65,7 +73,12 @@ def sidecar_url():
         "--port",
         "0",
     ]
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    env = {name: value for name, value in os.environ.items() if name != "VENEER_SIDECAR_TOKEN"}
+    if token is not None:
+        env["VENEER_SIDECAR_TOKEN"] = token
+    process = subprocess.Popen(
+        command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env
+    )
     lines: queue.Queue[str | None] = queue.Queue()
 
     def read() -> None:
@@ -93,6 +106,18 @@ def sidecar_url():
         reader.join(5)
         assert process.stdout is not None
         process.stdout.close()
+
+
+@pytest.fixture(scope="module")
+def sidecar_url():
+    """The sidecar with no token, for the tests of this module."""
+    yield from _sidecar(None)
+
+
+@pytest.fixture(scope="module")
+def token_sidecar_url():
+    """The sidecar that needs TOKEN, for the tests of this module."""
+    yield from _sidecar(TOKEN)
 
 
 @pytest.fixture
@@ -197,3 +222,66 @@ async def test_asgi_renders_the_page_of_a_post_and_the_island(config):
     assert f"<body>{BODY}<script" in page.text
     assert missing.status_code == 404
     assert island.text == ISLAND
+
+
+NO_TOKEN = (
+    "the sidecar answered 401: the client has no token. Give the client the token of the sidecar."
+)
+BAD_TOKEN = (
+    "the sidecar answered 401: the token of the client is incorrect. "
+    "Give the client the token of the sidecar."
+)
+
+
+def test_the_client_with_the_token_renders_with_a_sidecar_that_needs_it(token_sidecar_url):
+    config = Config(sidecar_url=token_sidecar_url, timeout=10, token=TOKEN)
+    assert config.client().render("/posts/3", {}, PROPS).body == BODY
+    assert config.client().island("PostCard", PROPS) == ISLAND
+
+
+@pytest.mark.anyio
+async def test_the_async_client_with_the_token_renders_with_a_sidecar_that_needs_it(
+    token_sidecar_url,
+):
+    config = Config(sidecar_url=token_sidecar_url, timeout=10, token=TOKEN)
+    assert (await config.async_client().render("/posts/3", {}, PROPS)).body == BODY
+    assert await config.async_client().island("PostCard", PROPS) == ISLAND
+
+
+@pytest.mark.parametrize(
+    ("token", "message"),
+    [(None, NO_TOKEN), ("a-wrong-python-token-0123456789abcdef", BAD_TOKEN)],
+    ids=["no token", "bad token"],
+)
+@pytest.mark.anyio
+async def test_the_clients_with_no_token_or_a_bad_token_get_a_render_error_401(
+    token_sidecar_url, token, message
+):
+    config = Config(sidecar_url=token_sidecar_url, timeout=10, token=token)
+    calls = [
+        lambda: config.client().render("/posts/3", {}, PROPS),
+        lambda: config.client().island("PostCard", PROPS),
+    ]
+    for call in calls:
+        with pytest.raises(RenderError) as raised:
+            call()
+        assert (str(raised.value), raised.value.status) == (message, 401)
+    for async_call in [
+        config.async_client().render("/posts/3", {}, PROPS),
+        config.async_client().island("PostCard", PROPS),
+    ]:
+        with pytest.raises(RenderError) as raised:
+            await async_call
+        assert (str(raised.value), raised.value.status) == (message, 401)
+
+
+def test_wsgi_with_the_token_renders_and_with_no_token_raises_the_render_error(token_sidecar_url):
+    environ: dict[str, Any] = {}
+    setup_testing_defaults(environ)
+    environ.update(PATH_INFO="/posts/3", QUERY_STRING="")
+    config = Config(sidecar_url=token_sidecar_url, timeout=10, token=TOKEN)
+    body = veneer.wsgi.render(environ, lambda status, headers: None, PROPS, config=config)
+    assert f"<body>{BODY}<script" in b"".join(body).decode("utf-8")
+    no_token = Config(sidecar_url=token_sidecar_url, timeout=10, token=None)
+    with pytest.raises(RenderError, match="the client has no token"):
+        veneer.wsgi.render(environ, lambda status, headers: None, PROPS, config=no_token)

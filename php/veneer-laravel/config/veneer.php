@@ -11,6 +11,11 @@ return [
     // The default is the env var VENEER_URL, or http://127.0.0.1:4300.
     'sidecar_url' => env('VENEER_URL') ?: 'http://127.0.0.1:4300',
 
+    // The token of the sidecar: the same value as VENEER_SIDECAR_TOKEN or --token-file of
+    // veneer-sidecar. Each request to the sidecar then has the header "Authorization: Bearer
+    // TOKEN". The default is the env var VENEER_TOKEN. With null, the requests have no token.
+    'token' => env('VENEER_TOKEN') ?: null,
+
     // The time limit, in seconds, to connect to the sidecar, and for all of one request.
     'timeout' => 2,
 

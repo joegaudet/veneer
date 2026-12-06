@@ -97,6 +97,9 @@ sidecar (`createSidecarClient`).
   next to the code.
 - A shim or a renderer that uses a private Ember API names the file in ember-source and the
   versions that it supports, and a test fails on another version.
+- The sidecar needs a token (`VENEER_SIDECAR_TOKEN` or `--token-file`, never an argument) on an
+  address that is not loopback. A client sends it as a Bearer token and never puts it in a log
+  line, an error message or an inspect output. A 401 is an error of the host: no fallback.
 - The root entry of `@veneer-ts/ssr` imports only Node built-ins. The contract is JSON, so a Ruby
   or Python host can send it. Only the Ember renderer (`@veneer-ts/ssr/ember`) needs SimpleDOM.
 - `@veneer-ts/ssr/fetch` imports no Node built-in, so Hono and Next.js can use it on Workers and

@@ -7,5 +7,7 @@ const app = createApp({
   runtime: globalThis.EdgeRuntime,
   url: globalThis.process.env.VENEER_URL,
   downUrl: globalThis.process.env.VENEER_DOWN_URL,
+  tokenUrl: globalThis.process.env.VENEER_TOKEN_URL,
+  token: globalThis.process.env.VENEER_TOKEN,
 })
 globalThis.addEventListener('fetch', event => event.respondWith(app.fetch(event.request)))

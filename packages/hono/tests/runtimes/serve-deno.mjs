@@ -8,6 +8,8 @@ const app = createApp({
   runtime: `deno ${Deno.version.deno}`,
   url: Deno.env.get('VENEER_URL'),
   downUrl: Deno.env.get('VENEER_DOWN_URL'),
+  tokenUrl: Deno.env.get('VENEER_TOKEN_URL'),
+  token: Deno.env.get('VENEER_TOKEN'),
 })
 Deno.serve(
   {

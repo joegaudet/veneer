@@ -1,13 +1,16 @@
 import pytest
 from django.core.exceptions import ImproperlyConfigured
+from django.views.debug import SafeExceptionReporterFilter
 
 from veneer_django.conf import veneer_settings
 
 
 def test_the_defaults(monkeypatch):
     monkeypatch.delenv("VENEER_URL", raising=False)
+    monkeypatch.delenv("VENEER_TOKEN", raising=False)
     assert veneer_settings() == {
         "SIDECAR_URL": "http://127.0.0.1:4300",
+        "TOKEN": None,
         "TIMEOUT": 2,
         "FORWARD_HEADERS": ["accept-language"],
         "FALLBACK": True,
@@ -18,6 +21,15 @@ def test_the_defaults(monkeypatch):
 def test_the_env_var_veneer_url_sets_the_default_sidecar_url(monkeypatch):
     monkeypatch.setenv("VENEER_URL", "http://10.0.0.5:4300")
     assert veneer_settings()["SIDECAR_URL"] == "http://10.0.0.5:4300"
+
+
+def test_the_env_var_veneer_token_sets_the_default_token(monkeypatch, settings):
+    monkeypatch.setenv("VENEER_TOKEN", "env-token-0123456789abcdef0123456789")
+    assert veneer_settings()["TOKEN"] == "env-token-0123456789abcdef0123456789"
+    monkeypatch.setenv("VENEER_TOKEN", "")
+    assert veneer_settings()["TOKEN"] is None
+    settings.VENEER = {"TOKEN": "a-token-0123456789abcdef0123456789"}
+    assert veneer_settings()["TOKEN"] == "a-token-0123456789abcdef0123456789"
 
 
 def test_the_setting_veneer_merges_with_the_defaults(monkeypatch, settings):
@@ -34,3 +46,9 @@ def test_an_unknown_key_is_an_error(settings):
     settings.VENEER = {"SIDECAR_ULR": "http://127.0.0.1:9000"}
     with pytest.raises(ImproperlyConfigured, match="SIDECAR_ULR"):
         veneer_settings()
+
+
+def test_the_debug_page_of_django_hides_the_token(settings):
+    settings.VENEER = {"TOKEN": "a-secret-token-0123456789abcdef0123"}
+    safe = SafeExceptionReporterFilter().get_safe_settings()
+    assert safe["VENEER"]["TOKEN"] == SafeExceptionReporterFilter.cleansed_substitute

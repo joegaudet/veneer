@@ -287,3 +287,34 @@ def test_island_does_not_use_an_http_proxy(veneer, sidecar, refused_url, monkeyp
     monkeypatch.setenv("HTTP_PROXY", refused_url)
     sidecar.answer_json(200, {"status": 200, "html": ISLAND_HTML})
     assert client.island("PostCard") == ISLAND_HTML
+
+
+TOKEN = "django-test-token-0123456789abcdef0123"
+
+
+def test_the_token_of_the_setting_goes_in_the_authorization_header(settings, sidecar):
+    settings.VENEER = {"SIDECAR_URL": sidecar.url, "TIMEOUT": 1, "TOKEN": TOKEN}
+    sidecar.answer_result()
+    client.render("/")
+    client.healthy()
+    assert [received.headers.get("authorization") for received in sidecar.requests] == [
+        f"Bearer {TOKEN}"
+    ] * 2
+
+
+def test_no_token_sends_no_authorization_header(veneer, sidecar):
+    sidecar.answer_result()
+    client.render("/")
+    assert "authorization" not in sidecar.requests[0].headers
+
+
+def test_a_401_is_a_render_error_that_tells_that_the_token_is_incorrect(settings, sidecar):
+    settings.VENEER = {"SIDECAR_URL": sidecar.url, "TIMEOUT": 1, "TOKEN": TOKEN}
+    sidecar.answer_json(401, {"error": "unauthorized"})
+    with pytest.raises(RenderError) as raised:
+        client.island("PostCard")
+    assert raised.value.status == 401
+    assert str(raised.value) == (
+        "the sidecar answered 401: the token of the client is incorrect. "
+        "Give the client the token of the sidecar."
+    )

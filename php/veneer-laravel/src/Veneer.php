@@ -124,10 +124,12 @@ final class Veneer
         }
     }
 
-    /** A client of the sidecar with the URL and the timeout of the config. */
+    /** A client of the sidecar with the URL, the timeout and the token of the config. */
     public function client(): Client
     {
-        return new Client((string) $this->config->get('veneer.sidecar_url'), (float) $this->config->get('veneer.timeout'));
+        $token = $this->config->get('veneer.token');
+
+        return new Client((string) $this->config->get('veneer.sidecar_url'), (float) $this->config->get('veneer.timeout'), $token === null ? null : (string) $token);
     }
 
     /**

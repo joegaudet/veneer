@@ -37,7 +37,10 @@ post, and the props are in the page for the app in the browser.
 import { createSidecarClient } from '@veneer-ts/ssr/fetch'
 import { createVeneer } from '@veneer-ts/next'
 
-const { render, renderIsland } = createSidecarClient({ url: process.env.VENEER_URL })
+const { render, renderIsland } = createSidecarClient({
+  url: process.env.VENEER_URL,
+  token: process.env.VENEER_TOKEN,
+})
 export const veneer = createVeneer({ render, renderIsland, assets: { scripts: ['/ember/app.js'] } })
 ```
 
@@ -60,7 +63,9 @@ app: the Ember page is the full document.
 README of `@veneer-ts/ssr`.
 
 - A sidecar in a process of its own: `createSidecarClient()` of `@veneer-ts/ssr/fetch`. Start
-  the sidecar with `npx veneer-sidecar dist/ssr/ssr.js`. Use it with the Edge runtime.
+  the sidecar with `npx veneer-sidecar dist/ssr/ssr.js`. Use it with the Edge runtime. Give the
+  client the token of the sidecar (`token`), when the sidecar has one. See
+  [Security](#security).
 - The Ember app in the same process: `createEmberRenderer()` and `createIslandRenderer()` of
   `@veneer-ts/ssr/ember`. This is not tested in a Next.js server.
 
@@ -155,7 +160,8 @@ example in a route template) makes the route handler throw.
 When a route handler throws, Next.js answers 500. These errors make the promise reject:
 
 - `RenderRefusedError`: the sidecar answered 4xx, for example 404 for an island name that the
-  renderer does not have. The status of the sidecar is in `error.sidecarStatus`.
+  renderer does not have. The status of the sidecar is in `error.sidecarStatus`. A 401 tells
+  that the client has no token, or that its token is incorrect.
 - `UnsafeRedirectError`: the app sent a redirect to a location that is not a path on this site.
 - `TypeError`: the props are not a JSON object, or the name of an island is bad.
 - An error of the Ember app in the same process.
@@ -194,11 +200,13 @@ runtime. The test is `tests/runtimes/edge.test.mjs`, and the app is `tests/runti
 The tests prove that a page and an island have the same bytes as the answers of a Node host.
 They also prove that the renderer gets `accept-language` only (not `cookie`), that a 404 and a
 redirect (302 and `location`) get to the response, that a 4xx of the sidecar makes the handler
-throw, and that the page and the island fall back when the sidecar does not run.
+throw, and that the page and the island fall back when the sidecar does not run. With the token
+of a second sidecar, the page and the island render. With no token or an incorrect token, the
+401 makes the handler throw, and the body does not have the token.
 
-Not tested: `next build`, a Next.js server, a deploy to Vercel, and the Ember renderer in the
-same process on the Edge runtime. A Vercel Edge Function cannot get to `127.0.0.1` of your
-server: see [Security](#security).
+Not tested: `next build`, a Next.js server, a deploy to Vercel, a sidecar behind HTTPS, and the
+Ember renderer in the same process on the Edge runtime. A Vercel Edge Function cannot get to
+`127.0.0.1` of your server: see [Security](#security).
 
 ## Security
 
@@ -210,10 +218,17 @@ server: see [Security](#security).
   `UnsafeRedirectError`.
 - `assets.head` and `assets.body` go into the page as they are. They must come from a source
   that you trust.
-- The sidecar trusts the host. Let it listen on a private address only, such as `127.0.0.1`.
-  The sidecar has no authentication of its own. An Edge Function in production gets to the
-  sidecar over the network: put the sidecar on a private network, or behind a gateway that
-  checks each request.
+- The sidecar renders for each client that has its token. Start it with a token
+  (`--token-file <path>` or `VENEER_SIDECAR_TOKEN`), and give the same token to the client
+  (`createSidecarClient({ token })`). On a host that is not a loopback address, the sidecar does
+  not start with no token, unless you give `--allow-no-token`. See "The token" in the README of
+  `@veneer-ts/ssr`.
+- An Edge Function in production cannot get to `127.0.0.1` of your server. It gets to the
+  sidecar over the network. Put the sidecar behind HTTPS, at a public URL or at a URL of a
+  private network. Put `VENEER_URL` and `VENEER_TOKEN` in the environment variables of the
+  Vercel project, with the type "Sensitive", not in the code. With an http URL, the token and
+  the props go on the network as clear text. See "A Worker or an Edge Function and the sidecar"
+  in the README of `@veneer-ts/ssr`.
 
 ## Tests
 

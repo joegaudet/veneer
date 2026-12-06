@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path
 
+import anyio
 import pytest
 
 from veneer import (
@@ -187,6 +188,7 @@ def test_forwarded_headers_with_a_dict_of_lower_case_names():
 
 def test_the_config_defaults(monkeypatch):
     monkeypatch.delenv("VENEER_URL", raising=False)
+    monkeypatch.delenv("VENEER_TOKEN", raising=False)
     config = Config()
     assert config.sidecar_url == DEFAULT_SIDECAR_URL == "http://127.0.0.1:4300"
     assert config.timeout == 2
@@ -196,6 +198,32 @@ def test_the_config_defaults(monkeypatch):
     assert config.lang is None
     assert config.root_id is None
     assert config.encoder is None
+    assert config.token is None
+
+
+def test_the_env_var_veneer_token_sets_the_default_token(monkeypatch):
+    monkeypatch.setenv("VENEER_TOKEN", "env-token-0123456789abcdef0123456789")
+    assert Config().token == "env-token-0123456789abcdef0123456789"
+    assert Config(token="a-token-0123456789abcdef0123456789").token == (
+        "a-token-0123456789abcdef0123456789"
+    )
+    monkeypatch.setenv("VENEER_TOKEN", "")
+    assert Config().token is None
+
+
+def test_the_repr_of_the_config_does_not_show_the_token():
+    config = Config(token="a-secret-token-0123456789abcdef0123")
+    assert "a-secret-token-0123456789abcdef0123" not in repr(config)
+
+
+def test_the_clients_of_the_config_send_its_token(sidecar):
+    config = Config(sidecar_url=sidecar.url, timeout=1, token="a-token-0123456789abcdef0123456789")
+    sidecar.answer_result()
+    config.client().render("/")
+    anyio.run(lambda: config.async_client().render("/"))
+    assert [received.headers.get("authorization") for received in sidecar.requests] == [
+        "Bearer a-token-0123456789abcdef0123456789"
+    ] * 2
 
 
 def test_the_env_var_veneer_url_sets_the_default_sidecar_url(monkeypatch):

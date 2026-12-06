@@ -57,6 +57,8 @@ Start the render sidecar next to the Ruby server. It is the `veneer-sidecar` com
 npx veneer-sidecar dist/ssr/ssr.js --port 4300 --host 127.0.0.1
 ```
 
+To give the sidecar a token, see [The token](#the-token).
+
 ## Configure
 
 Configure the gem one time, before the app starts, for example in `config.ru`:
@@ -64,6 +66,7 @@ Configure the gem one time, before the app starts, for example in `config.ru`:
 ```ruby
 Veneer.configure do |config|
   config.sidecar_url = ENV.fetch("VENEER_URL", "http://127.0.0.1:4300")
+  config.token = ENV["VENEER_TOKEN"]
   config.timeout = 2
   config.forward_headers = ["accept-language"]
   config.fallback = true
@@ -76,6 +79,7 @@ end
 | Setting           | Default                                        | Description                                                                                                       |
 | ----------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `sidecar_url`     | `ENV["VENEER_URL"]` or `http://127.0.0.1:4300` | The URL of the render sidecar.                                                                                    |
+| `token`           | `ENV["VENEER_TOKEN"]` or `nil`                 | The token of the sidecar. See [The token](#the-token). `nil` or `""` gives no token.                              |
 | `timeout`         | `2`                                            | The time limit in seconds for each step of a request to the sidecar: to connect, to send and to read.             |
 | `forward_headers` | `["accept-language"]`                          | The request headers that go to the sidecar. The gem writes each name in lower case. No other header goes.         |
 | `fallback`        | `true`                                         | When the sidecar is not available, send the page for the browser only. When `false`, raise `Veneer::Unavailable`. |
@@ -240,7 +244,9 @@ The sidecar is not available when:
 
 When the sidecar refuses the request (a 4xx status), `Veneer::Rack.page` raises
 `Veneer::RenderError` with the message of the sidecar. A fallback does not help in this case: the
-request does not keep the contract. Fix the code of the host.
+request does not keep the contract. Fix the code of the host. A 401 also raises
+`Veneer::RenderError`: the message tells that the client has no token, or that its token is
+incorrect. Fix the `token` setting.
 
 To turn off the fallback, set `config.fallback = false`. `Veneer::Rack.page` then raises
 `Veneer::Unavailable`.
@@ -298,7 +304,7 @@ When Active Support is loaded, the markup is `html_safe`.
 ```ruby
 require "veneer"
 
-client = Veneer::Client.new(sidecar_url: "http://127.0.0.1:4300", timeout: 2)
+client = Veneer::Client.new(sidecar_url: "http://127.0.0.1:4300", timeout: 2, token: ENV["VENEER_TOKEN"])
 result = client.render(url: "/posts/1", headers: { "accept-language" => "en" }, props: { post: { title: "Hello" } })
 result.status    # => 200
 result.head      # => "<title>Hello</title>"
@@ -314,6 +320,38 @@ client.healthy?  # => true when GET /health answers 200
 the other failures. Both are kinds of `Veneer::Error`. `island` raises `ArgumentError` for a bad
 name or props that are not a Hash, and then sends no request. The client opens a new connection
 for each request. It does not use the HTTP proxy of the environment.
+
+The default of `token:` is `Veneer.config.token`. With a token, each request (also
+`healthy?`) has the header `Authorization: Bearer TOKEN`. A token that is not a String of
+visible ASCII characters raises `ArgumentError`, and the message does not show it.
+
+## The token
+
+Give the same token to the sidecar and to the Ruby app. Use a token of 32 or more visible ASCII
+characters, with no space, for example the output of `openssl rand -hex 32`.
+
+- The sidecar reads the token from the file of `--token-file <path>`, or else from the env var
+  `VENEER_SIDECAR_TOKEN`. There is no `--token` option: the process list shows each argument.
+
+  ```bash
+  npx veneer-sidecar dist/ssr/ssr.js --host 10.0.0.5 --token-file /run/secrets/veneer-token
+  ```
+
+- The gem reads `ENV["VENEER_TOKEN"]`, or the `token` setting:
+  `config.token = File.read("/run/secrets/veneer-token").strip`.
+
+With a token, the sidecar answers 401 to each request with no token or an incorrect token. Only
+`GET /health` does not need it. The 401 raises `Veneer::RenderError`, with no fallback.
+
+Without a token, the sidecar renders for each computer that can connect to it. So it does not
+start with no token on a host that is not a loopback address (`127.0.0.0/8`, `::1` or
+`localhost`), for example `--host 0.0.0.0` in a container. To start it on such a host with no
+token, for example on a private network that you trust, add `--allow-no-token`.
+
+The gem does not write the token to a log or into the message of an error. `#inspect` of
+`Veneer::Client` and of `Veneer.config` shows `[FILTERED]` in place of the token. With an http
+URL, the token goes on the network as clear text: on a network that you do not trust, put the
+sidecar behind HTTPS.
 
 ## For an adapter
 
@@ -335,8 +373,9 @@ them too:
 
 ## Security
 
-- Run the sidecar on a private address only, for example `127.0.0.1`. The sidecar trusts the
-  host. The gem writes the HTML of the sidecar into the page as it is.
+- Run the sidecar on a private address, for example `127.0.0.1`, and give it a token. The
+  sidecar renders for each client that has its token. See [The token](#the-token). The gem
+  writes the HTML of the sidecar into the page as it is.
 - The props are in the source of the page, in the state tag or in the props script of an
   island. Each user who can see the page can read them. Send only the data that the user may
   see. Do not send a secret, a token or the data of a different user.
@@ -361,7 +400,8 @@ dependency). To test a different Rack version, set `RACK_VERSION`, for example
 `RACK_VERSION="~> 2.2" bundle update`.
 
 `bundle exec rake e2e` starts the real sidecar with the blog app of the tests of
-`@veneer-ts/ssr`, and sends requests to a plain Rack app. It needs Node 24 on the `PATH` and the
+`@veneer-ts/ssr`, and sends requests to a plain Rack app. A second sidecar has a token: the tests
+render with the token, and get `Veneer::RenderError` with no token and with an incorrect token. It needs Node 24 on the `PATH` and the
 built packages: run `pnpm build` in the root of the monorepo first. `VENEER_NODE` sets the node
 command. The task fails when it cannot start the sidecar.
 

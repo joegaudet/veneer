@@ -364,6 +364,98 @@ class ClientTest < Minitest::Test
     ENV["http_proxy"] = saved
   end
 
+  TOKEN = "ruby-test-token-0123456789abcdef0123"
+  NO_TOKEN = "the sidecar answered 401: the client has no token. Give the client the token of the sidecar."
+  BAD_TOKEN = "the sidecar answered 401: the token of the client is incorrect. " \
+              "Give the client the token of the sidecar."
+
+  def test_sends_the_token_in_the_authorization_header_of_each_request
+    @sidecar.answer do |request|
+      body = request.path == "/island" ? { "status" => 200, "html" => ISLAND_HTML } : RESULT
+      [200, { "content-type" => "application/json" }, JSON.generate(body)]
+    end
+    client = Veneer::Client.new(sidecar_url: @sidecar.url, timeout: 0.5, token: TOKEN)
+
+    client.render(url: "/")
+    client.island(name: "PostCard")
+    client.healthy?
+
+    assert_equal(
+      [["/render", "Bearer #{TOKEN}"], ["/island", "Bearer #{TOKEN}"], ["/health", "Bearer #{TOKEN}"]],
+      @sidecar.requests.map { |request| [request.path, request.headers["authorization"]] }
+    )
+  end
+
+  def test_sends_no_authorization_header_with_no_token_or_an_empty_token
+    @sidecar.answer_json(200, RESULT)
+
+    @client.render(url: "/")
+    Veneer::Client.new(sidecar_url: @sidecar.url, timeout: 0.5, token: "").render(url: "/")
+
+    assert_equal [nil, nil], @sidecar.requests.map { |request| request.headers["authorization"] }
+  end
+
+  def test_the_token_comes_from_the_configuration
+    @sidecar.answer_json(200, RESULT)
+    Veneer.configure do |config|
+      config.sidecar_url = @sidecar.url
+      config.token = TOKEN
+    end
+
+    Veneer::Client.new.render(url: "/")
+
+    assert_equal "Bearer #{TOKEN}", @sidecar.requests.last.headers["authorization"]
+  end
+
+  def test_a_401_raises_a_render_error_that_tells_that_the_client_has_no_token
+    @sidecar.answer { [401, { "content-type" => "application/json" }, '{"error":"unauthorized"}'] }
+
+    [-> { @client.render(url: "/") }, -> { @client.island(name: "PostCard") }].each do |call|
+      error = assert_raises(Veneer::RenderError, &call)
+
+      assert_equal NO_TOKEN, error.message
+      assert_equal 401, error.status
+    end
+  end
+
+  def test_a_401_raises_a_render_error_that_tells_that_the_token_is_incorrect
+    @sidecar.answer { [401, { "content-type" => "application/json" }, '{"error":"unauthorized"}'] }
+    client = Veneer::Client.new(sidecar_url: @sidecar.url, timeout: 0.5, token: TOKEN)
+
+    [-> { client.render(url: "/") }, -> { client.island(name: "PostCard") }].each do |call|
+      error = assert_raises(Veneer::RenderError, &call)
+
+      assert_equal BAD_TOKEN, error.message
+      assert_equal 401, error.status
+      refute_includes error.full_message, TOKEN
+    end
+  end
+
+  def test_no_error_message_has_the_token
+    down = Veneer::Client.new(sidecar_url: "http://127.0.0.1:#{closed_port}", timeout: 0.5, token: TOKEN)
+    refused = assert_raises(Veneer::Unavailable) { down.render(url: "/") }
+    @sidecar.answer_json(500, { "error" => "the render failed" })
+    client = Veneer::Client.new(sidecar_url: @sidecar.url, timeout: 0.5, token: TOKEN)
+    failed = assert_raises(Veneer::Unavailable) { client.render(url: "/") }
+
+    [refused, failed].each { |error| refute_includes error.full_message, TOKEN }
+  end
+
+  def test_refuses_a_token_with_a_character_that_is_not_visible_ascii
+    ["#{TOKEN} x", "#{TOKEN}\n", "#{TOKEN}é", 7].each do |token|
+      error = assert_raises(ArgumentError) { Veneer::Client.new(sidecar_url: @sidecar.url, token:) }
+
+      assert_equal "the token must be a string of visible ASCII characters, with no space", error.message
+    end
+  end
+
+  def test_inspect_does_not_show_the_token
+    client = Veneer::Client.new(sidecar_url: @sidecar.url, token: TOKEN)
+
+    refute_includes client.inspect, TOKEN
+    assert_includes client.inspect, @sidecar.url
+  end
+
   private
 
   # A port with no server: the connection is refused.

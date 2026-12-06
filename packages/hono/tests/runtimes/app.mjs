@@ -4,7 +4,12 @@
 import { Hono } from 'hono'
 import { createSidecarClient } from '@veneer-ts/ssr/fetch'
 import { createVeneer } from '../../dist/index.js'
-import { ISLAND_PROPS, OPTIONS, PAGE_PROPS } from '../../../ssr/tests/runtimes/fixtures.mjs'
+import {
+  ISLAND_PROPS,
+  OPTIONS,
+  PAGE_PROPS,
+  WRONG_TOKEN,
+} from '../../../ssr/tests/runtimes/fixtures.mjs'
 
 /** The type of three Node globals. A runtime with no Node API has none of them. */
 export const nodeGlobals = () => ({
@@ -13,12 +18,15 @@ export const nodeGlobals = () => ({
   setImmediate: typeof globalThis.setImmediate,
 })
 
-/** `runtime` is the name and the version of the runtime. `url` and `downUrl` are sidecar URLs. */
-export function createApp({ runtime, url, downUrl }) {
+/**
+ * `runtime` is the name and the version of the runtime. `url`, `downUrl` and `tokenUrl` are
+ * sidecar URLs. The sidecar of `tokenUrl` needs `token`.
+ */
+export function createApp({ runtime, url, downUrl, tokenUrl, token }) {
   const warnings = []
   const logger = { warn: message => void warnings.push(message) }
-  const veneer = sidecar => {
-    const { render, renderIsland } = createSidecarClient({ url: sidecar })
+  const veneer = (sidecar, token) => {
+    const { render, renderIsland } = createSidecarClient({ url: sidecar, token })
     return createVeneer({ render, renderIsland, ...OPTIONS, logger })
   }
 
@@ -26,9 +34,12 @@ export function createApp({ runtime, url, downUrl }) {
   app.get('/runtime', c => c.text(runtime))
   app.get('/warnings', c => c.json(warnings))
   app.get('/globals', c => c.json(nodeGlobals()))
-  // The routes of `/down` come first: `/*` also matches them.
+  // The routes of `/down` and `/token...` come first: `/*` also matches them.
   for (const [prefix, host] of [
     ['/down', veneer(downUrl)],
+    ['/token', veneer(tokenUrl, token)],
+    ['/token-none', veneer(tokenUrl)],
+    ['/token-wrong', veneer(tokenUrl, WRONG_TOKEN)],
     ['', veneer(url)],
   ]) {
     app.get(`${prefix}/islands/:name`, async c =>

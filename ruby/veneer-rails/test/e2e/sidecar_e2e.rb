@@ -95,4 +95,36 @@ class SidecarE2E < ActionDispatch::IntegrationTest
     state = Veneer.state_tag({ "url" => "/posts/3", "props" => PROPS })
     assert_includes response.body, "<body>#{BODY}#{state}</body>"
   end
+
+  def test_a_rails_action_and_view_with_the_token_of_the_configuration_render
+    Veneer.configure do |config|
+      config.sidecar_url = NodeSidecar.with_token.url
+      config.token = NodeSidecar::TOKEN
+    end
+
+    get "/posts/3", headers: { "Accept-Language" => "en" }
+
+    assert_response 200
+    assert_includes response.body, "<body>#{BODY}#{Veneer.state_tag({ "url" => "/posts/3", "props" => PROPS })}</body>"
+    get "/islands/show", headers: { "Accept-Language" => "en" }
+
+    assert_equal "<main>#{ISLAND}</main>\n", response.body
+  end
+
+  def test_a_rails_action_with_no_token_or_a_bad_token_raises_a_render_error_401
+    [
+      [nil, "the client has no token"],
+      ["a-wrong-rails-token-0123456789abcdef", "the token of the client is incorrect"]
+    ].each do |token, cause|
+      Veneer.configure do |config|
+        config.sidecar_url = NodeSidecar.with_token.url
+        config.token = token
+      end
+
+      error = assert_raises(Veneer::RenderError) { get "/posts/3" }
+
+      assert_equal 401, error.status
+      assert_equal "the sidecar answered 401: #{cause}. Give the client the token of the sidecar.", error.message
+    end
+  end
 end

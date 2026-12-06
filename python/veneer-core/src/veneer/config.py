@@ -22,6 +22,10 @@ def _sidecar_url() -> str:
     return os.environ.get("VENEER_URL") or DEFAULT_SIDECAR_URL
 
 
+def _token() -> str | None:
+    return os.environ.get("VENEER_TOKEN") or None
+
+
 @dataclass(frozen=True)
 class Config:
     """The settings of Veneer. Each field is optional."""
@@ -47,6 +51,10 @@ class Config:
     root_id: str | None = None
     #: A `json.JSONEncoder` subclass for the types in the props that JSON does not know.
     encoder: Encoder = None
+    #: The token of the sidecar: the same value as `VENEER_SIDECAR_TOKEN` or `--token-file` of
+    #: `veneer-sidecar`. The default is the env var `VENEER_TOKEN`. None (or an empty
+    #: `VENEER_TOKEN`) gives no token. `repr()` of the config does not show it.
+    token: str | None = field(default_factory=_token, repr=False)
 
     def __post_init__(self) -> None:
         if isinstance(self.forward_headers, str):
@@ -63,7 +71,9 @@ class Config:
 
     def client(self) -> Client:
         """The sync client of the sidecar of this config."""
-        return Client(self.sidecar_url, timeout=self.timeout, encoder=self.encoder)
+        return Client(
+            self.sidecar_url, timeout=self.timeout, encoder=self.encoder, token=self.token
+        )
 
     def document(self, page: Page) -> str:
         """The HTML document of a page (`veneer.document()`) with the options of this config:
@@ -77,7 +87,9 @@ class Config:
         """The async client of the sidecar of this config. It needs `veneer-core[async]` (httpx)."""
         from .aio import AsyncClient
 
-        return AsyncClient(self.sidecar_url, timeout=self.timeout, encoder=self.encoder)
+        return AsyncClient(
+            self.sidecar_url, timeout=self.timeout, encoder=self.encoder, token=self.token
+        )
 
 
 def forwarded_headers(headers: Mapping[str, str], names: Iterable[str]) -> dict[str, str]:

@@ -12,6 +12,9 @@ class NodeSidecar
   APP = File.join(ROOT, "packages/ssr/tests/fixtures/blog-app.mjs")
   START_SECONDS = 30
 
+  # The token of the sidecar of .with_token.
+  TOKEN = "e2e-sidecar-token-0123456789abcdef0123"
+
   attr_reader :url
 
   # Starts one sidecar for all the tests of the process, and stops it at the end.
@@ -19,11 +22,20 @@ class NodeSidecar
     @instance ||= start.tap { |sidecar| Minitest.after_run { sidecar.stop } }
   end
 
-  def self.start
+  # Starts one sidecar that needs TOKEN (VENEER_SIDECAR_TOKEN) for all the tests of the process,
+  # and stops it at the end.
+  def self.with_token
+    @with_token ||= start(token: TOKEN).tap { |sidecar| Minitest.after_run { sidecar.stop } }
+  end
+
+  # Starts a sidecar. With no token, the sidecar gets no VENEER_SIDECAR_TOKEN, also when the
+  # environment of the tests has one.
+  def self.start(token: nil)
     raise "#{CLI} is not there. Run pnpm build in #{ROOT}." unless File.exist?(CLI)
 
     node = ENV.fetch("VENEER_NODE", "node")
-    io = IO.popen([node, CLI, APP, "--port", "0"], err: [:child, :out], external_encoding: Encoding::UTF_8)
+    env = { "VENEER_SIDECAR_TOKEN" => token }
+    io = IO.popen([env, node, CLI, APP, "--port", "0"], err: [:child, :out], external_encoding: Encoding::UTF_8)
     new(io, read_url(io))
   rescue Errno::ENOENT
     raise "The command #{node.inspect} is not there. Put Node 24 on the PATH, or set VENEER_NODE."

@@ -29,7 +29,10 @@ import Fastify from 'fastify'
 import { createSidecarClient } from '@veneer-ts/ssr'
 import { veneer } from '@veneer-ts/fastify'
 
-const { render, renderIsland } = createSidecarClient({ url: process.env.VENEER_URL })
+const { render, renderIsland } = createSidecarClient({
+  url: process.env.VENEER_URL,
+  token: process.env.VENEER_TOKEN,
+})
 
 const app = Fastify({ logger: true })
 await app.register(veneer, { render, renderIsland, assets: { scripts: ['/assets/app.js'] } })
@@ -48,7 +51,8 @@ service in the README of `@veneer-ts/ember`.
 README of `@veneer-ts/ssr`.
 
 - A sidecar in a process of its own: `createSidecarClient()` of `@veneer-ts/ssr`. Start the
-  sidecar with `npx veneer-sidecar dist/ssr/ssr.js`.
+  sidecar with `npx veneer-sidecar dist/ssr/ssr.js`. Give the client the token of the sidecar
+  (`token`), when the sidecar has one. See [Security](#security).
 - The Ember app in the same process: `createEmberRenderer()` and `createIslandRenderer()` of
   `@veneer-ts/ssr/ember`.
 
@@ -128,8 +132,9 @@ A rejected promise of `reply.veneer()` goes to the error handler of Fastify
 (`app.setErrorHandler()`). These errors get there:
 
 - `RenderRefusedError`: the sidecar answered 4xx, for example 404 for an island name that the
-  renderer does not have. The status of the sidecar is in `error.sidecarStatus`. The error has
-  no `statusCode` or `status` field, so the default error handler of Fastify answers 500.
+  renderer does not have. The status of the sidecar is in `error.sidecarStatus`. A 401 tells
+  that the client has no token, or that its token is incorrect. The error has no
+  `statusCode` or `status` field, so the default error handler of Fastify answers 500.
 - `UnsafeRedirectError`: the app sent a redirect to a location that is not a path on this site.
 - `TypeError`: the props are not a JSON object, or the name of an island is bad.
 - An error of the Ember app in the same process.
@@ -144,7 +149,11 @@ A rejected promise of `reply.veneer()` goes to the error handler of Fastify
   `UnsafeRedirectError`.
 - `assets.head` and `assets.body` go into the page as they are. They must come from a source
   that you trust.
-- The sidecar trusts the host. Let it listen on a private address only, such as `127.0.0.1`.
+- The sidecar renders for each client that has its token. Start it with a token
+  (`--token-file <path>` or `VENEER_SIDECAR_TOKEN`), and give the same token to the client
+  (`createSidecarClient({ token })`). Let it listen on a private address. On a host that is not
+  a loopback address, the sidecar does not start with no token, unless you give
+  `--allow-no-token`. See "The token" in the README of `@veneer-ts/ssr`.
 
 ## Tests
 

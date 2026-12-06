@@ -166,6 +166,24 @@ def test_a_render_error_is_not_a_fallback(veneer, sidecar, rf):
         veneer_django.render(rf.get("/"))
 
 
+def test_a_401_is_a_render_error_and_not_a_fallback(settings, sidecar, rf):
+    settings.VENEER = {"SIDECAR_URL": sidecar.url, "TIMEOUT": 1}
+    sidecar.answer_json(401, {"error": "unauthorized"})
+    with pytest.raises(RenderError, match="the client has no token") as raised:
+        veneer_django.render(rf.get("/"))
+    assert raised.value.status == 401
+
+
+def test_the_warning_of_the_fallback_does_not_have_the_token(settings, refused_url, rf, caplog):
+    token = "django-test-token-0123456789abcdef0123"
+    settings.VENEER = {"SIDECAR_URL": refused_url, "TOKEN": token}
+    with caplog.at_level(logging.WARNING, logger="veneer_django"):
+        veneer_django.render(rf.get("/posts/1"))
+        veneer_django.island(rf.get("/posts/1"), "PostCard")
+    assert len(caplog.records) == 2
+    assert token not in caplog.text
+
+
 @pytest.fixture
 def no_sidecar(settings, refused_url):
     settings.VENEER = {"SIDECAR_URL": refused_url}
