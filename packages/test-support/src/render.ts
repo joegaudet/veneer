@@ -50,20 +50,29 @@ function withElement<T>(render: () => T): T {
   }
 }
 
+/** A render that stays: Ember renders it again after a change of tracked state. */
+export interface LiveRender {
+  /** The HTML of the component now. */
+  html(): string
+  /**
+   * Destroys the render. Without an owner in the options, it also destroys the new owner. Your
+   * own owner stays.
+   */
+  destroy(): void
+}
+
 /**
- * Renders one component in Node and gives its HTML. The component can be a class component or a
- * template-only component (`template()` from '@ember/template-compiler/runtime').
+ * Renders one component in Node, and keeps the render. After a change of tracked state, Ember
+ * renders the component again in a later task: `await renderSettled()` (from '@ember/renderer')
+ * before you read the HTML again. Call `destroy()` at the end of the test.
  *
- * The render is not interactive: modifiers do not run, and there is no browser API. It uses
- * `renderComponent` from '@ember/renderer' (RFC 1099:
- * https://github.com/emberjs/rfcs/blob/main/text/1099-renderComponent.md) with a SimpleDOM
- * document, as the server renderer of Veneer does.
+ * The render is not interactive, as for `renderToString`: modifiers do not run.
  */
-export function renderToString(component: object, options: RenderToStringOptions = {}): string {
+export function renderLive(component: object, options: RenderToStringOptions = {}): LiveRender {
   const owner = options.owner ?? {}
   const document = documentFor(owner)
   const into = document.createElement('div')
-  let result: ReturnType<typeof renderComponent> | undefined
+  let result: ReturnType<typeof renderComponent>
   try {
     result = withElement(() =>
       renderComponent(component, {
@@ -74,12 +83,34 @@ export function renderToString(component: object, options: RenderToStringOptions
         env: { document, isInteractive: false, hasDOM: false },
       }),
     )
-    return serializer.serializeChildren(into)
-  } finally {
+  } catch (error) {
+    // The new owner is only for this render: destroy it after an error too.
+    if (!options.owner) destroy(owner)
+    throw error
+  }
+  return {
+    html: () => serializer.serializeChildren(into),
     // Ember keeps a renderer in a global list while it has roots, and renders a root again when
-    // its tracked state changes. The new owner is only for this render: to destroy it destroys
-    // its renderer and the roots, also after an error. Your own owner stays: only the root goes.
-    if (options.owner) result?.destroy()
-    else destroy(owner)
+    // its tracked state changes. To destroy the new owner destroys its renderer and the roots.
+    // Your own owner stays: only the root goes.
+    destroy: () => (options.owner ? result.destroy() : destroy(owner)),
+  }
+}
+
+/**
+ * Renders one component in Node and gives its HTML. The component can be a class component or a
+ * template-only component (`template()` from '@ember/template-compiler/runtime').
+ *
+ * The render is not interactive: modifiers do not run, and there is no browser API. It uses
+ * `renderComponent` from '@ember/renderer' (RFC 1099:
+ * https://github.com/emberjs/rfcs/blob/main/text/1099-renderComponent.md) with a SimpleDOM
+ * document, as the server renderer of Veneer does.
+ */
+export function renderToString(component: object, options: RenderToStringOptions = {}): string {
+  const live = renderLive(component, options)
+  try {
+    return live.html()
+  } finally {
+    live.destroy()
   }
 }

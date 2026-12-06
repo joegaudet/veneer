@@ -69,6 +69,33 @@ After it reads the HTML, `renderToString` destroys the render. A change of track
 the call does not render the component again. Without an owner, it also destroys the new owner,
 after an error too.
 
+### `renderLive(component, { args?, owner? })`
+
+Renders one component and keeps the render. After a change of tracked state, Ember renders the
+component again in a later task: `await renderSettled()` (from `@ember/renderer`) before you
+read the HTML again. The options are the options of `renderToString`.
+
+```ts
+import { renderSettled } from '@ember/renderer'
+import { trackedObject } from '@ember/reactive/collections'
+import { template } from '@ember/template-compiler/runtime'
+import { renderLive } from '@veneer-ts/test-support/ember'
+
+const state = trackedObject({ count: 1 })
+const live = renderLive(template('<p>{{@state.count}}</p>'), { args: { state } })
+// live.html() is '<p>1</p>'.
+state.count = 2
+await renderSettled()
+// live.html() is '<p>2</p>'.
+live.destroy()
+```
+
+- `html()` gives the HTML of the component now.
+- `destroy()` destroys the render. Without an owner in the options, it also destroys the new
+  owner. Call it at the end of the test.
+
+The render is not interactive, as for `renderToString`.
+
 ### `ssrTestApp({ map?, registry? })`
 
 Makes a small Ember app for a route-level test, and gives its server renderer
@@ -106,8 +133,8 @@ for a route without one.
 - The document is SimpleDOM. It has only the parts of the DOM that Ember uses to render.
 - The HTML is the HTML of a server render. Glimmer writes an empty comment (`<!---->`) for a
   block with no content, for example `{{#if}}` when the condition is false.
-- For a test that clicks or changes state and then reads the DOM, use a browser test
-  (`@ember/test-helpers`).
+- For a test that clicks and then reads the DOM, use a browser test (`@ember/test-helpers`).
+  For a change of tracked state, `renderLive` is sufficient.
 
 ### The global `Element` (a work-around)
 
