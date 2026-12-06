@@ -1,4 +1,8 @@
-"""The settings of Veneer: the Django setting `VENEER`, merged with the defaults."""
+"""The settings of Veneer: the Django setting `VENEER`, merged with the defaults.
+
+The default URL of the render sidecar (`DEFAULT_SIDECAR_URL`) and the default forwarded headers
+come from the core package (`veneer`). The env var `VENEER_URL` replaces the URL.
+"""
 
 from __future__ import annotations
 
@@ -7,9 +11,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-
-#: The default URL of the render sidecar. The env var `VENEER_URL` replaces it.
-DEFAULT_SIDECAR_URL = "http://127.0.0.1:4300"
+from veneer import DEFAULT_FORWARD_HEADERS, DEFAULT_SIDECAR_URL
 
 DEFAULTS: dict[str, Any] = {
     # The URL of the render sidecar. Use a private address only: the sidecar trusts the host.
@@ -17,7 +19,7 @@ DEFAULTS: dict[str, Any] = {
     # The time, in seconds, to wait for the sidecar.
     "TIMEOUT": 2,
     # The request headers that go to the sidecar. The app can read only these headers.
-    "FORWARD_HEADERS": ["accept-language"],
+    "FORWARD_HEADERS": list(DEFAULT_FORWARD_HEADERS),
     # When the sidecar is not available, send the page with no server HTML. The app then
     # renders in the browser from the props.
     "FALLBACK": True,

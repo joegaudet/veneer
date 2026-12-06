@@ -1,33 +1,20 @@
-"""The state script: the tag that gives the props of the page to the Ember app in the browser."""
+"""The state script: the tag that gives the props of the page to the Ember app in the browser.
+
+The core package (`veneer.state_script`) writes the tag. This module gives it as safe HTML for a
+template, with `DjangoJSONEncoder`.
+"""
 
 from __future__ import annotations
 
-import json
-import re
 from collections.abc import Mapping
 from typing import Any
 
+import veneer.state
 from django.core.serializers.json import DjangoJSONEncoder
 from django.utils.safestring import SafeString, mark_safe
+from veneer import STATE_ID
 
-#: The id of the state script. The `veneer` service of `@veneer-ts/ember` reads this tag.
-STATE_ID = "veneer-state"
-
-# The same escapes as `stateScript()` of `@veneer-ts/ssr`: a prop with `</script>` or `<!--`
-# cannot end the tag, and U+2028 and U+2029 cannot end a line of script.
-_UNSAFE = str.maketrans(
-    {
-        "<": "\\u003c",
-        ">": "\\u003e",
-        "&": "\\u0026",
-        " ": "\\u2028",
-        " ": "\\u2029",
-    }
-)
-
-# A str of Python keeps a character above U+FFFF as one code point, so each surrogate in a str
-# is a lone surrogate. JSON.stringify writes a lone surrogate as an escape in lower case.
-_SURROGATE = re.compile("[\ud800-\udfff]")
+__all__ = ["STATE_ID", "script_json", "state_json", "state_script"]
 
 
 def state_json(state: Mapping[str, Any]) -> str:
@@ -43,15 +30,7 @@ def script_json(value: Any) -> str:
     `JSON.stringify` writes it, with the unsafe characters escaped. The state script and the
     props of an island (`island_markup()`) use it. See `state_json()`.
     """
-    text = json.dumps(
-        value,
-        cls=DjangoJSONEncoder,
-        ensure_ascii=False,
-        separators=(",", ":"),
-        allow_nan=False,
-    )
-    text = _SURROGATE.sub(lambda match: f"\\u{ord(match.group()):04x}", text)
-    return text.translate(_UNSAFE)
+    return veneer.state.script_json(value, DjangoJSONEncoder)
 
 
 def state_script(state: Mapping[str, Any]) -> SafeString:
@@ -64,6 +43,4 @@ def state_script(state: Mapping[str, Any]) -> SafeString:
     dict (JavaScript puts integer-like keys, such as `"1"`, first). The browser reads the same
     value in each case.
     """
-    return mark_safe(
-        f'<script type="application/json" id="{STATE_ID}">{state_json(state)}</script>'
-    )
+    return mark_safe(veneer.state_script(state, DjangoJSONEncoder))

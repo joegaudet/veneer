@@ -1,0 +1,129 @@
+"""Test setup: a fake render sidecar.
+
+The fake sidecar is a real HTTP server (http.server) in a thread on 127.0.0.1, on a port that
+the system gives. Each test sets its answer.
+"""
+
+from __future__ import annotations
+
+import json
+import socket
+import threading
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+
+import pytest
+
+
+@dataclass
+class Received:
+    """One request that the fake sidecar got."""
+
+    method: str
+    path: str
+    headers: dict[str, str]
+    body: bytes
+
+    def json(self) -> Any:
+        return json.loads(self.body)
+
+
+@dataclass
+class FakeSidecar:
+    """A fake render sidecar. Set `reply` (status, content type, body) before the request."""
+
+    port: int = 0
+    reply: tuple[int, str, bytes] = (200, "text/plain; charset=utf-8", b"ok")
+    hold: bool = False
+    #: Bytes to add to the content-length, so the answer stops before its end.
+    missing_bytes: int = 0
+    requests: list[Received] = field(default_factory=list)
+    release: threading.Event = field(default_factory=threading.Event)
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+    def answer_json(self, status: int, value: Any) -> None:
+        self.reply = (status, "application/json; charset=utf-8", json.dumps(value).encode())
+
+    def answer_result(self, **fields: Any) -> dict[str, Any]:
+        """Answers 200 with a render result. `fields` replace the default fields."""
+        result = {
+            "status": 200,
+            "head": "<title>Post 1</title>",
+            "body": "<main><h1>Post 1</h1></main>",
+            "headers": {},
+            "state": {"url": "/posts/1", "props": {"post": {"id": 1, "title": "Post 1"}}},
+        }
+        result.update(fields)
+        self.answer_json(200, result)
+        return result
+
+
+class Handler(BaseHTTPRequestHandler):
+    server: _Server
+
+    def do_GET(self) -> None:
+        self._handle()
+
+    def do_POST(self) -> None:
+        self._handle()
+
+    def _handle(self) -> None:
+        fake = self.server.fake
+        length = int(self.headers.get("content-length") or 0)
+        body = self.rfile.read(length)
+        headers = {name.lower(): value for name, value in self.headers.items()}
+        fake.requests.append(Received(self.command, self.path, headers, body))
+        if fake.hold:
+            fake.release.wait(10)
+        status, content_type, payload = fake.reply
+        try:
+            self.send_response(status)
+            self.send_header("content-type", content_type)
+            self.send_header("content-length", str(len(payload) + fake.missing_bytes))
+            self.end_headers()
+            self.wfile.write(payload)
+        except OSError:
+            # The client closed the connection, for example after its timeout.
+            pass
+
+    def log_message(self, format: str, *args: Any) -> None:
+        pass
+
+
+class _Server(ThreadingHTTPServer):
+    daemon_threads = True
+    fake: FakeSidecar
+
+
+@pytest.fixture
+def sidecar() -> Any:
+    fake = FakeSidecar()
+    server = _Server(("127.0.0.1", 0), Handler)
+    server.fake = fake
+    fake.port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
+    thread.start()
+    yield fake
+    fake.release.set()
+    server.shutdown()
+    server.server_close()
+    thread.join(5)
+
+
+@pytest.fixture
+def refused_url() -> Any:
+    """The URL of a port that refuses each connection: the socket is bound, but not listening."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))
+    yield f"http://127.0.0.1:{sock.getsockname()[1]}"
+    sock.close()
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    """The async tests (`@pytest.mark.anyio`, the pytest plugin of anyio) run on asyncio."""
+    return "asyncio"

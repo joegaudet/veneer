@@ -1,13 +1,17 @@
 """`render()`: the view helper that renders a page of the Ember app with the sidecar.
 `island()`: the helper that renders one island (one Ember component) for a Django page.
+
+The core package (`veneer.render_page`, `veneer.render_island`) does the render and the
+fallback. This module gives the Django request, response and template.
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from typing import Any
 
+import veneer
 from django import shortcuts
 from django.core.exceptions import DisallowedRedirect
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
@@ -15,7 +19,6 @@ from django.utils.safestring import SafeString, mark_safe
 
 from . import client
 from .conf import veneer_settings
-from .islands import island_markup, island_name, island_props
 from .state import state_script
 
 logger = logging.getLogger("veneer_django")
@@ -47,36 +50,30 @@ def render(
         props = {}
     if not isinstance(props, Mapping):
         raise TypeError("props must be a mapping, for example a dict")
-    props = dict(props)
     url = request.get_full_path()
-    if not _is_path(url):
+    if not veneer.is_path(url):
         raise Http404("the URL is not a path on this site")
     template = template_name or config["TEMPLATE"]
 
     try:
-        result = client.render(url, _forward(request, config["FORWARD_HEADERS"]), props)
-    except client.Unavailable as error:
-        if not config["FALLBACK"]:
-            raise
-        logger.warning("%s. The page renders in the browser (FALLBACK).", error)
-        state = {"url": url, "props": props}
-        return _page(request, template, context, "", "", state, 200 if status is None else status)
-
-    if result.status == 302:
-        location = result.headers.get("location", "")
-        if not _is_path(location):
-            raise DisallowedRedirect(
-                f"the sidecar sent a redirect that is not a path: {location!r}"
-            )
-        response: HttpResponse = HttpResponseRedirect(location)
-    else:
-        page_status = result.status if status is None else status
-        response = _page(
-            request, template, context, result.head, result.body, result.state, page_status
+        page = veneer.render_page(
+            client.from_settings(),
+            url,
+            props,
+            headers=veneer.forwarded_headers(request.headers, config["FORWARD_HEADERS"]),
+            fallback=config["FALLBACK"],
+            logger=logger,
         )
-    for name, value in result.headers.items():
-        if name != "location":
-            response[name] = value
+    except veneer.UnsafeRedirect as error:
+        raise DisallowedRedirect(str(error)) from error
+
+    if page.location is not None:
+        response: HttpResponse = HttpResponseRedirect(page.location)
+    else:
+        page_status = page.status if status is None else status
+        response = _page(request, template, context, page.head, page.body, page.state, page_status)
+    for name, value in page.headers.items():
+        response[name] = value
     return response
 
 
@@ -98,38 +95,15 @@ def island(
     request (4xx), for example for an unknown island, `RenderError` goes up.
     """
     config = veneer_settings()
-    name = island_name(name)
-    props = island_props({} if props is None else props)
-    try:
-        html = client.island(name, props, _forward(request, config["FORWARD_HEADERS"]))
-    except client.Unavailable as error:
-        if not config["FALLBACK"]:
-            raise
-        logger.warning("%s. The island %s renders in the browser (FALLBACK).", error, name)
-        return island_markup(name, props, "")
-    return mark_safe(html)
-
-
-def _is_path(url: str) -> bool:
-    """A path on this site: it starts with one `/`, and it has no space, no control character
-    and no backslash. A browser reads `//host` and `/\\host` as a URL of a different host.
-    """
-    return (
-        url.startswith("/")
-        and not url.startswith("//")
-        and "\\" not in url
-        and not any(char.isspace() or char < " " or char == "\x7f" for char in url)
+    html = veneer.render_island(
+        client.from_settings(),
+        name,
+        props,
+        headers=veneer.forwarded_headers(request.headers, config["FORWARD_HEADERS"]),
+        fallback=config["FALLBACK"],
+        logger=logger,
     )
-
-
-def _forward(request: HttpRequest, names: Iterable[str]) -> dict[str, str]:
-    """The request headers in `names` that the request has, with each name in lower case."""
-    headers = {}
-    for name in names:
-        value = request.headers.get(name)
-        if value is not None:
-            headers[name.lower()] = value
-    return headers
+    return mark_safe(html)
 
 
 def _page(

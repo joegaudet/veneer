@@ -1,12 +1,9 @@
-<!doctype html>
-{# The default page of Veneer. See the README: "The template". #}
+{# The default page of Veneer: the document of veneer.document(). See the README: "The template". #}<!DOCTYPE html>
 <html>
   <head>
-    <meta charset="utf-8" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     {% block head %}{{ veneer_head }}{% endblock %}
   </head>
-  <body>
-    <div id="veneer-root">{{ veneer_body }}</div>
-    {{ veneer_state }} {% block scripts %}{% endblock %}
-  </body>
+  <body><div id="veneer-root">{{ veneer_body }}</div>{{ veneer_state }}{% block scripts %}{% endblock %}</body>
 </html>

@@ -1,0 +1,89 @@
+"""The async client of the render sidecar. It uses httpx: install `veneer-core[async]`.
+
+An async route (FastAPI, Starlette, plain ASGI) awaits the sidecar with this client, so the
+event loop does not stop while the sidecar renders. The methods are the methods of the sync
+client (`veneer.Client`), with the same errors.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+import httpx
+
+from .client import (
+    DEFAULT_SIDECAR_URL,
+    Result,
+    check_answer,
+    endpoint,
+    island_payload,
+    no_answer,
+    parse_island,
+    parse_result,
+    render_payload,
+)
+from .errors import Unavailable
+from .state import Encoder, to_json
+
+
+class AsyncClient:
+    """The async client of the sidecar at `url`. See `veneer.Client` for the arguments.
+
+    Each call opens a new connection, as the sync client does. The client does not use the
+    proxy of the env vars (`HTTP_PROXY`).
+    """
+
+    def __init__(
+        self, url: str = DEFAULT_SIDECAR_URL, *, timeout: float = 2, encoder: Encoder = None
+    ) -> None:
+        self.url = url
+        self.timeout = timeout
+        self.encoder = encoder
+
+    async def render(
+        self,
+        url: str,
+        headers: Mapping[str, str] | None = None,
+        props: Mapping[str, Any] | None = None,
+    ) -> Result:
+        """Renders the page at `url` with the sidecar. See `veneer.Client.render()`."""
+        return parse_result(await self._post("/render", render_payload(url, headers, props)))
+
+    async def island(
+        self,
+        name: str,
+        props: Mapping[str, Any] | None = None,
+        headers: Mapping[str, str] | None = None,
+    ) -> str:
+        """Renders one island with the sidecar. See `veneer.Client.island()`."""
+        return parse_island(await self._post("/island", island_payload(name, props, headers)))
+
+    async def healthy(self) -> bool:
+        """True when the sidecar answers `GET /health` with 200. This method does not raise."""
+        try:
+            status, _text = await self._send("GET", "/health", None)
+        except Unavailable:
+            return False
+        return status == 200
+
+    async def _post(self, path: str, payload: Mapping[str, Any]) -> str:
+        data = to_json(payload, self.encoder).encode("utf-8")
+        return check_answer(*await self._send("POST", path, data))
+
+    async def _send(self, method: str, path: str, data: bytes | None) -> tuple[int, str]:
+        """Sends the request. Returns the status and the body. Raises `Unavailable` when there
+        is no answer.
+        """
+        url = endpoint(self.url, path)
+        headers = {"content-type": "application/json", "accept": "application/json"}
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout, trust_env=False) as http:
+                response = await http.request(
+                    method, url, content=data, headers=headers if data is not None else None
+                )
+        except httpx.TimeoutException as error:
+            raise no_answer(url, self.timeout, TimeoutError()) from error
+        except httpx.TransportError as error:
+            raise no_answer(url, self.timeout, error) from error
+        return response.status_code, response.content.decode("utf-8", "replace")

@@ -5,14 +5,19 @@ a page and sends it as props to the Veneer render sidecar. The sidecar renders t
 Node. The view sends the HTML to the browser, with the props in a state script. The Ember app in
 the browser reads the props, so it does not fetch the data again.
 
+The package uses the core package `veneer-core` (python/veneer-core, import name `veneer`): the
+client of the sidecar, the state script, the markup of an island, the page document and the
+fallback. This package gives the settings, the
+request, the response and the templates of Django.
+
 > Veneer is not released. Do not use this package in production yet.
 
 ## Install
 
-The package is not on PyPI yet. Install it from the monorepo:
+The package is not on PyPI yet. Install it from the monorepo, with the core package:
 
 ```bash
-pip install -e python/veneer-django
+pip install -e python/veneer-core -e python/veneer-django
 ```
 
 Add the app to `INSTALLED_APPS`. Django then finds the template `veneer/page.html`:
@@ -100,19 +105,21 @@ def post_detail(request, id):
 This is the default template, `veneer/page.html`:
 
 ```django
-<!doctype html>
-{# The default page of Veneer. See the README: "The template". #}
+{# The default page of Veneer: the document of veneer.document(). See the README: "The template". #}<!DOCTYPE html>
 <html>
   <head>
-    <meta charset="utf-8" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     {% block head %}{{ veneer_head }}{% endblock %}
   </head>
-  <body>
-    <div id="veneer-root">{{ veneer_body }}</div>
-    {{ veneer_state }} {% block scripts %}{% endblock %}
-  </body>
+  <body><div id="veneer-root">{{ veneer_body }}</div>{{ veneer_state }}{% block scripts %}{% endblock %}</body>
 </html>
 ```
+
+For a page with head HTML, the template gives the same bytes as `veneer.document(page,
+root_id="veneer-root")` of the core package, and as `pageHtml()` of `@veneer-ts/ssr` with
+`rootId: "veneer-root"`. (With no head HTML, as in the fallback, the `<head>` has a line with only
+spaces.)
 
 - `veneer_head` is the HTML for the `<head>`: the title and the meta tags.
 - `veneer_body` is the HTML of the app. Set the `rootElement` of the Ember app to `#veneer-root`.
@@ -125,7 +132,7 @@ add the style sheets and the scripts of the Ember app. Keep `{{ block.super }}` 
 ```django
 {% extends "veneer/page.html" %}
 {% load static %}
-{% block head %}{{ block.super }}<link rel="stylesheet" href="{% static 'app.css' %}" />{% endblock %}
+{% block head %}{{ block.super }}<link rel="stylesheet" href="{% static 'app.css' %}">{% endblock %}
 {% block scripts %}<script type="module" src="{% static 'app.js' %}"></script>{% endblock %}
 ```
 
@@ -133,9 +140,9 @@ To write a page with no default template, use the same three names, or write the
 with `veneer_django.state_script({"url": url, "props": props})`. The tag is byte-identical to the
 tag of `stateScript()` in `@veneer-ts/ssr`.
 
-Note: the root `pnpm format` of the monorepo runs Prettier on HTML files. Prettier can move a
-Django tag to two lines, and Django cannot read a tag on two lines. The two templates of this
-package have the layout that Prettier keeps.
+Note: the root `pnpm format` of the monorepo runs Prettier on HTML files. Prettier changes the
+bytes of the template, and it can move a Django tag to two lines, which Django cannot read. Thus
+`src/.prettierrc.yaml` sets `requirePragma: true`: Prettier does not format the files in `src`.
 
 ## The fallback
 
@@ -250,6 +257,10 @@ The two errors are subclasses of `VeneerError`. `error.status` is the HTTP statu
 `island()` raises `ValueError` for a bad name and `TypeError` for props that are not a mapping.
 Then it sends no request.
 
+The errors and `Result` are the classes of the core package (`veneer.Unavailable`, and so on).
+`client.from_settings()` gives the client of the core package (`veneer.Client`) with the URL and
+the timeout of the setting `VENEER`, and `DjangoJSONEncoder`.
+
 ## Security
 
 - Run the sidecar on a private address only, such as `127.0.0.1`. The sidecar trusts the host: it
@@ -269,7 +280,7 @@ Then it sends no request.
 ```bash
 cd python/veneer-django
 python3 -m venv .venv
-.venv/bin/pip install -e ".[test]"
+.venv/bin/pip install -e ../veneer-core -e ".[test]"
 .venv/bin/python -m pytest
 ```
 
@@ -287,6 +298,9 @@ Lint and format the code with ruff (the `test` extra installs it):
 .venv/bin/ruff check src tests
 .venv/bin/ruff format --check src tests
 ```
+
+`sh python/test.sh` runs the tests of the three Python packages, and `sh python/test.sh e2e` runs
+their e2e tests.
 
 ## License
 

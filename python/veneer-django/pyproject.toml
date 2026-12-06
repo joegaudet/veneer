@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 authors = [{ name = "Joe Gaudet" }]
 requires-python = ">=3.10"
-dependencies = ["Django>=4.2"]
+dependencies = ["Django>=4.2", "veneer-core==0.0.0"]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
   "Framework :: Django",
