@@ -15,7 +15,8 @@ export default function handler(request, response) {
   listener ??= getRequestListener(
     createHost({
       // The explainers are at ember-workbench.dev/veneer/ and, for old links, joegaudet.com/veneer/.
-      parentOrigin: process.env['DEMO_PARENT_ORIGIN'] ?? 'https://ember-workbench.dev https://joegaudet.com',
+      parentOrigin:
+        process.env['DEMO_PARENT_ORIGIN'] ?? 'https://ember-workbench.dev https://joegaudet.com',
       ...sidecarSettings(process.env),
       token: process.env['VENEER_SIDECAR_TOKEN'],
     }).fetch,
