@@ -1011,3 +1011,71 @@ body .site-nav :focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/*
+ * The two variants of each code example, Veneer and stock Ember (docs/site/code-variants.js).
+ * Veneer shows by default, also when the script does not run.
+ */
+/* A grid or flex item: let its code scroll, as a bare pre does, and not widen the page. */
+.code-variants {
+  min-width: 0;
+}
+
+.code-variants-toggle {
+  display: flex;
+  margin-bottom: 0.4rem;
+}
+
+.code-variants-toggle button {
+  padding: 0.15rem 0.7rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font: 500 0.8rem/1.5 var(--font-sans);
+  cursor: pointer;
+}
+
+.code-variants-toggle button:first-child {
+  border-radius: 999px 0 0 999px;
+}
+
+.code-variants-toggle button:last-child {
+  margin-left: -1px;
+  border-radius: 0 999px 999px 0;
+}
+
+.code-variants-toggle button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--foreground);
+}
+
+.code-variants-toggle button:focus-visible {
+  position: relative;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.code-variant-note {
+  margin: 0 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.code-variant[data-variant='stock'],
+:root[data-code-variant='stock'] .code-variant[data-variant='veneer'] {
+  display: none;
+}
+
+:root[data-code-variant='stock'] .code-variant[data-variant='stock'] {
+  display: block;
+}
+
+/* The code of each card sits at the bottom, as the blocks did before they had variants. */
+.card .code-variants {
+  margin-top: auto;
+}
+
+.card .code-variants + .code-variants {
+  margin-top: 0.5rem;
+}

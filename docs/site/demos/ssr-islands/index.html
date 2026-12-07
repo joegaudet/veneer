@@ -18,6 +18,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
     />
     <link rel="stylesheet" href="../../site.css" />
+    <script src="../../code-variants.js"></script>
     <script type="module" src="../explainer.js"></script>
     <link rel="stylesheet" href="../../workbench-footer.css" />
   </head>
@@ -102,15 +103,36 @@
                 again. The request is JSON, so a Rails, Django or Laravel host sends the same bytes.
                 The frame shows the real request and the real answer.
               </p>
-              <pre
-                data-lang="ts"
-              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createVeneer } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/hono'</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="hand">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createVeneer } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/hono'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createSidecarClient } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr/fetch'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> sidecar</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> createSidecarClient</span><span style="color:#F0F3F6">({ url: </span><span style="color:#91CBFF">SIDECAR_URL</span><span style="color:#F0F3F6"> })</span></span>
 <span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> veneer</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> createVeneer</span><span style="color:#F0F3F6">({ render: sidecar.render })</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#F0F3F6">app.</span><span style="color:#DBB7FF">get</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'/posts/:id'</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">c</span><span style="color:#FF9492"> =></span><span style="color:#F0F3F6"> veneer.</span><span style="color:#DBB7FF">render</span><span style="color:#F0F3F6">(c, { post: </span><span style="color:#FF9492">await</span><span style="color:#DBB7FF"> loadPost</span><span style="color:#F0F3F6">(c) }))</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#BDC4CC">// Stock Ember: the host sends the same empty page for each URL.</span></span>
+<span class="line"><span style="color:#F0F3F6">app.</span><span style="color:#DBB7FF">get</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'/posts/:id'</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">c</span><span style="color:#FF9492"> =></span><span style="color:#F0F3F6"> c.</span><span style="color:#DBB7FF">html</span><span style="color:#F0F3F6">(indexHtml))</span></span>
+<span class="line"><span style="color:#BDC4CC">// The browser loads the app, fetches the post and renders it.</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="2" hidden>
@@ -120,14 +142,36 @@
                 code loads. The Like button is HTML only: a click does nothing yet. A search engine
                 and a slow phone get the full page.
               </p>
-              <pre
-                data-lang="json"
-              ><code><span class="line"><span style="color:#F0F3F6">{</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="hand">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="json"
+                  ><code><span class="line"><span style="color:#F0F3F6">{</span></span>
 <span class="line"><span style="color:#72F088">  "status"</span><span style="color:#F0F3F6">: </span><span style="color:#91CBFF">200</span><span style="color:#F0F3F6">,</span></span>
 <span class="line"><span style="color:#72F088">  "head"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"&#x3C;title>Ship the spike&#x3C;/title>"</span><span style="color:#F0F3F6">,</span></span>
 <span class="line"><span style="color:#72F088">  "body"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"&#x3C;main>&#x3C;article>&#x3C;h1>Ship the spike&#x3C;/h1>…&#x3C;/main>"</span><span style="color:#F0F3F6">,</span></span>
 <span class="line"><span style="color:#72F088">  "state"</span><span style="color:#F0F3F6">: { </span><span style="color:#72F088">"url"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"/ssr/2"</span><span style="color:#F0F3F6">, </span><span style="color:#72F088">"props"</span><span style="color:#F0F3F6">: { </span><span style="color:#72F088">"post"</span><span style="color:#F0F3F6">: { </span><span style="color:#72F088">"id"</span><span style="color:#F0F3F6">: </span><span style="color:#91CBFF">42</span><span style="color:#F0F3F6"> } } }</span></span>
 <span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="json"
+                  ><code><span class="line"><span style="color:#F0F3F6">{</span></span>
+<span class="line"><span style="color:#72F088">  "status"</span><span style="color:#F0F3F6">: </span><span style="color:#91CBFF">200</span><span style="color:#F0F3F6">,</span></span>
+<span class="line"><span style="color:#72F088">  "body"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"&#x3C;!-- empty: the app renders in the browser -->"</span></span>
+<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="3" hidden>
@@ -137,14 +181,36 @@
                 island loads Ember. The rest of the page stays static HTML. Click Like in the demo:
                 the island is live.
               </p>
-              <pre
-                data-lang="ts"
-              ><code><span class="line"><span style="color:#BDC4CC">// The host page: the island markup comes from the sidecar.</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="hand">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#BDC4CC">// The host page: the island markup comes from the sidecar.</span></span>
 <span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> likes</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> veneer.</span><span style="color:#DBB7FF">island</span><span style="color:#F0F3F6">(c, </span><span style="color:#ADDCFF">'PostLikes'</span><span style="color:#F0F3F6">, { likes: </span><span style="color:#91CBFF">0</span><span style="color:#F0F3F6"> })</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#BDC4CC">// The browser: make each island live.</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { bootIslands } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
 <span class="line"><span style="color:#DBB7FF">bootIslands</span><span style="color:#F0F3F6">({ islands: { PostLikes } })</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#BDC4CC">// Stock Ember: one app for the whole page, booted in the browser.</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> Application </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './app'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">Application.</span><span style="color:#DBB7FF">create</span><span style="color:#F0F3F6">({ rootElement: </span><span style="color:#ADDCFF">'#app'</span><span style="color:#F0F3F6"> })</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="4" hidden>
@@ -155,11 +221,31 @@
                 does not flash. The demo counts the server nodes that Ember kept. This needs
                 ember-source 7.4.x.
               </p>
-              <pre
-                data-lang="ts"
-              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { readState, visitWithRehydration } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="hand">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { readState, visitWithRehydration } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">await</span><span style="color:#DBB7FF"> visitWithRehydration</span><span style="color:#F0F3F6">(</span><span style="color:#DBB7FF">createApp</span><span style="color:#F0F3F6">(), </span><span style="color:#DBB7FF">readState</span><span style="color:#F0F3F6">(document).url)</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#BDC4CC">// Stock Ember: the app renders the page again in the browser.</span></span>
+<span class="line"><span style="color:#FF9492">await</span><span style="color:#DBB7FF"> createApp</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">visit</span><span style="color:#F0F3F6">(location.pathname)</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
           </div>
         </div>
