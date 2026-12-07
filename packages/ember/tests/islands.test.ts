@@ -12,6 +12,8 @@ import { islandMarkup } from '@veneer-ts/ssr'
 import { bootIslands } from '@veneer-ts/ember'
 import { ConstantsImpl } from '@glimmer/program'
 import { openPage, type Page } from './support/dom'
+import { harnessEnv } from './support/harness-env'
+import { IslandHarness, MainHarness } from './support/harnesses'
 import { componentTree, node } from './support/render-tree'
 
 interface Post {
@@ -77,6 +79,8 @@ afterEach(async () => {
 
 const island = (name: string, props: Record<string, unknown>, body = '') =>
   islandMarkup({ name, props, body })
+const islandNamed = (name: string) => new IslandHarness(harnessEnv(page!)).named(name)
+// The root element itself, for the checks of node identity and of the HTML that Ember writes.
 const rootOf = (name: string) =>
   page!.document.querySelector(`[data-veneer-island="${name}"] [data-veneer-root]`)!
 
@@ -84,29 +88,32 @@ describe('bootIslands', () => {
   it('renders each island into its root, with the props as args', async () => {
     const post = { title: 'Hi <there>', tags: ['a', 'b'] }
     page = openPage(
-      '<h1>Rails page</h1>' +
+      '<main><h1>Rails page</h1></main>' +
         island('PostCard', { post }, '<article><h2>server</h2></article>') +
         island('Counter', { start: 5 }),
     )
     const server = rootOf('PostCard').firstChild
     const handle = bootIslands({ islands: { PostCard, Counter } })
+    const postCard = await islandNamed('PostCard')
+    await postCard.heading.should.equal('Hi <there>')
+    await postCard.content.should.equal('Hi <there>ab')
+    // The escaped HTML that Ember writes, as the browser parses it.
     expect(rootOf('PostCard').innerHTML).toBe(
       '<article><h2>Hi &lt;there&gt;</h2><b>a</b><b>b</b></article>',
     )
     // The client replaces the server HTML: no rehydration for islands.
     expect(rootOf('PostCard').firstChild).not.toBe(server)
-    expect(rootOf('Counter').innerHTML).toBe('<button type="button">5</button>')
-    expect(page.document.querySelector('h1')!.textContent).toBe('Rails page')
+    await (await islandNamed('Counter')).label.should.equal('5')
+    await new MainHarness(harnessEnv(page)).heading.should.equal('Rails page')
     handle.destroy()
   })
 
   it('makes a live component: a click updates the tracked state', async () => {
     page = openPage(island('Counter', { start: 1 }))
     const handle = bootIslands({ islands: { Counter } })
-    const button = rootOf('Counter').querySelector('button')!
-    button.click()
-    await renderSettled()
-    expect(button.textContent).toBe('2')
+    const counter = await islandNamed('Counter')
+    await counter.press()
+    await counter.label.should.equal('2')
     handle.destroy()
   })
 
@@ -117,7 +124,7 @@ describe('bootIslands', () => {
     await app.boot()
     const owner = app.buildInstance()
     const handle = bootIslands({ islands: { Greeting }, owner })
-    expect(rootOf('Greeting').innerHTML).toBe('<p>Hello, Ada</p>')
+    await (await islandNamed('Greeting')).content.should.equal('Hello, Ada')
     handle.destroy()
     owner.destroy()
   })
@@ -129,18 +136,18 @@ describe('bootIslands', () => {
     )
     const root = page.document.getElementById('a')!
     const handle = bootIslands({ islands: { Counter }, root })
-    expect(rootOf('Counter').innerHTML).toBe('<button type="button">1</button>')
-    expect(rootOf('PostCard').innerHTML).toBe('server')
+    await (await islandNamed('Counter')).label.should.equal('1')
+    await (await islandNamed('PostCard')).content.should.equal('server')
     handle.destroy()
   })
 
-  it('refuses an island that it does not know, by name, and renders nothing', () => {
+  it('refuses an island that it does not know, by name, and renders nothing', async () => {
     page = openPage(island('Counter', { start: 1 }, 'server') + island('Missing', {}, 'server'))
     expect(() => bootIslands({ islands: { Counter } })).toThrow(
       'bootIslands: no island "Missing" in islands',
     )
     expect(() => bootIslands({ islands: { Counter, toString: Counter } })).toThrow(/"Missing"/)
-    expect(rootOf('Counter').innerHTML).toBe('server')
+    await (await islandNamed('Counter')).content.should.equal('server')
   })
 
   it('refuses an island with bad props, by name', () => {
@@ -169,7 +176,7 @@ describe('bootIslands', () => {
     await renderSettled()
     await new Promise(done => setTimeout(done, 0))
     expect(destroyed).toEqual(['Counter'])
-    expect(rootOf('Counter').innerHTML).toBe('')
+    await (await islandNamed('Counter')).content.should.equal('')
   })
 })
 
