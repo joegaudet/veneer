@@ -1,6 +1,6 @@
 # joegaudet/veneer-laravel
 
-The Laravel adapter of [Veneer](https://joegaudet.com/veneer/). A Laravel route loads the data
+The Laravel adapter of [Veneer](https://ember-workbench.dev/veneer/). A Laravel route loads the data
 for a page and sends it to the Veneer render sidecar as props. The sidecar renders the Ember app
 in Node. The package writes the HTML and the state of the page into a Blade view. The Ember app
 in the browser reads the props from the page, so it does not fetch the data again.

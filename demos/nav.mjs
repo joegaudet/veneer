@@ -1,5 +1,5 @@
 /** The site that frames the demos. A demo that a reader opens alone links back to it. */
-export const SITE = 'https://joegaudet.com/veneer/demos/'
+export const SITE = 'https://ember-workbench.dev/veneer/demos/'
 
 /**
  * The bar of a demo page: a link to the list of demos, then a link to each step. The site link
