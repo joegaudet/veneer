@@ -6,8 +6,11 @@
   --muted: #57534e;
   --line: #e7e5e4;
   --accent: #854d0e;
-  --code: #14110b;
-  --code-text: #f5f0e1;
+  /* The GitHub high-contrast pair of the Workbench (BRAND.md section 11). */
+  --code-bg: light-dark(#ffffff, #0a0c10);
+  --code-fg: light-dark(#0e1116, #f0f3f6);
+  --code-line: light-dark(#d1d9e0, #3d444d);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -16,7 +19,6 @@
     --muted: #a8a29e;
     --line: #292524;
     --accent: #fde047;
-    --code: #0b0a07;
   }
 }
 body {
@@ -49,20 +51,19 @@ h2 {
 .label {
   margin: 0 0 0.25rem;
   color: var(--muted);
-  font:
-    600 0.8rem ui-monospace,
-    monospace;
+  font: 600 0.8rem var(--font-mono);
+  font-variant-ligatures: none;
 }
 pre {
   margin: 0;
   padding: 0.75rem 1rem;
   overflow-x: auto;
+  border: 1px solid var(--code-line);
   border-radius: 8px;
-  background: var(--code);
-  color: var(--code-text);
-  font:
-    0.78rem/1.5 ui-monospace,
-    monospace;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font: 0.78rem/1.5 var(--font-mono);
+  font-variant-ligatures: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
