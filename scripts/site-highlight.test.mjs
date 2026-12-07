@@ -7,9 +7,10 @@ import { demoPages, highlightPage, text, variantsPage } from './site-highlight.m
 const page = readFileSync(new URL('../docs/site/index.html', import.meta.url), 'utf8')
 
 test('highlightPage colors a block and keeps its text, also on a second run', async () => {
+  // The GitHub high-contrast pair (BRAND.md section 11): the block follows the light or dark page.
   const html = '<pre data-lang="ts"><code>const a = 1 &lt; 2</code></pre>'
   const once = await highlightPage(html)
-  assert.match(once, /<span style="color:#[0-9a-fA-F]{6}">/)
+  assert.match(once, /<span style="color:light-dark\(#[0-9a-fA-F]{6}, #[0-9a-fA-F]{6}\)[;"]/)
   assert.equal(text(once), 'const a = 1 < 2')
   assert.equal(await highlightPage(once), once)
 })
@@ -22,7 +23,11 @@ test('each code block of the landing page names its language and is highlighted'
   assert.ok(blocks.length >= 9, `only ${blocks.length} code blocks`)
   for (const [, attrs, body] of blocks) {
     assert.match(attrs, /data-lang="[\w-]+"/, `no data-lang: ${text(body).slice(0, 40)}`)
-    assert.match(body, /<span style="color:#[0-9a-fA-F]{6}">/, text(body).slice(0, 40))
+    assert.match(
+      body,
+      /<span style="color:light-dark\(#[0-9a-fA-F]{6}, #[0-9a-fA-F]{6}\)[;"]/,
+      text(body).slice(0, 40),
+    )
   }
 })
 
@@ -36,7 +41,7 @@ test('each code block of each demo page is highlighted too', () => {
       assert.match(attrs, /data-lang="[\w-]+"/, `${file}: ${text(body).slice(0, 40)}`)
       assert.match(
         body,
-        /<span style="color:#[0-9a-fA-F]{6}">/,
+        /<span style="color:light-dark\(#[0-9a-fA-F]{6}, #[0-9a-fA-F]{6}\)[;"]/,
         `${file}: ${text(body).slice(0, 40)}`,
       )
     }
