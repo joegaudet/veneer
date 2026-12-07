@@ -138,3 +138,8 @@ the knowledge base. Do not write a new plan in Markdown.
 Workbench brand rules: https://ember-workbench.dev/BRAND.md. Read them before a change to the
 site. `pnpm site:build` copies the knowledge base into `docs/site/docs/`. After a change to the
 headline, render `docs/site/social-card.png` again from `docs/site/social-card.html`.
+
+The search in the site header is the Scribe command palette. The bundle is a copy in
+`docs/site/vendor/scribe-palette/` (`scripts/scribe-palette/README.md` tells how to update it).
+`pages.yml` writes the search index with `node scripts/scribe-palette/index.mjs`. Run it before
+a local preview, or the search finds nothing.

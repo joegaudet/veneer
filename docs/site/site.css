@@ -1011,3 +1011,11 @@ body .site-nav :focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* At phone width, the search button of the Scribe palette takes the place of the GitHub link.
+   The footer also links to GitHub. */
+@media (max-width: 575px) {
+  .site-nav:has([data-scribe-palette]) li:has(> a[href^='https://github.com/']) {
+    display: none;
+  }
+}
