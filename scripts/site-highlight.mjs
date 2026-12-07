@@ -29,9 +29,9 @@ export const demoPages = readdirSync(demos, { withFileTypes: true })
 /** The landing page and each demo page. */
 const pages = [join(site, 'index.html'), ...demoPages]
 
-// The code blocks are dark in the two schemes, so one theme. Its tokens meet WCAG AA contrast on
-// a dark background.
-const THEME = 'github-dark-high-contrast'
+// The GitHub high-contrast pair (BRAND.md section 11). A code block follows the light or dark
+// page: each token gets `color: light-dark(<light>, <dark>)`, and `color-scheme` selects one.
+const THEMES = { light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' }
 
 /** The text of an HTML fragment: no tags, and the entities that the page uses decoded. */
 export const text = fragment =>
@@ -49,7 +49,11 @@ export async function highlightPage(html) {
   const blocks = /<pre\s+data-lang="([\w-]+)"\s*><code>([\s\S]*?)<\/code><\/pre>/g
   let out = html
   for (const [whole, lang, body] of html.matchAll(blocks)) {
-    const shiki = await codeToHtml(text(body), { lang, theme: THEME })
+    const shiki = await codeToHtml(text(body), {
+      lang,
+      themes: THEMES,
+      defaultColor: 'light-dark()',
+    })
     const tokens = shiki.match(/<code>([\s\S]*)<\/code>/)[1]
     out = out.replace(whole, `<pre data-lang="${lang}"><code>${tokens}</code></pre>`)
   }
