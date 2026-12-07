@@ -90,8 +90,8 @@
             Veneer is a set of packages on top of stock Ember. The first package,
             <code>@veneer-ts/ssr</code>, has one render contract that a Rails, Django, Laravel,
             FastAPI or Node server can call. Later packages add array and object literals in
-            templates, typed query params and context providers. Veneer is on the bench: the plan is
-            ready and the code has started.
+            templates, typed query params and context providers. The plan is ready and the code has
+            started.
           </p>
           <div class="hero-actions">
             <a class="button" href="docs/index.html">Read the plan</a>
@@ -204,15 +204,15 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#DBB7FF">render</span><span style="color:#F0F3F6">({ url, headers, props })</span></span>
-<span class="line"><span style="color:#BDC4CC">// => { status, head, body, state }</span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">render</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({ url, headers, props })</span></span>
+<span class="line"><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">// => { status, head, body, state }</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#BDC4CC">// Stock Ember: FastBoot, in Node only.</span></span>
-<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> result</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> fastboot.</span><span style="color:#DBB7FF">visit</span><span style="color:#F0F3F6">(url, { request })</span></span>
-<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> html</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> result.</span><span style="color:#DBB7FF">html</span><span style="color:#F0F3F6">()</span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">// Stock Ember: FastBoot, in Node only.</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> result</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> await</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> fastboot.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">visit</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(url, { request })</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> html</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> await</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> result.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">html</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">()</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -241,18 +241,18 @@
                   <p class="code-variant-note">No change on Veneer.</p>
                   <pre
                     data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#BDC4CC">// app/components/post-card.gjs</span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#72F088">h2</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@post.title</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">h2</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">// app/components/post-card.gjs</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  &#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">h2</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">{{</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">@post.title</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">}}</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;/</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">h2</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;/</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#BDC4CC">// app/components/post-card.gjs</span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#72F088">h2</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@post.title</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">h2</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">// app/components/post-card.gjs</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  &#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">h2</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">{{</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">@post.title</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">}}</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;/</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">h2</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;/</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -270,14 +270,14 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="erb"
-                  ><code><span class="line"><span style="color:#BDC4CC">&#x3C;%# app/views/posts/show.html.erb %></span></span>
-<span class="line"><span style="color:#FF9492">&#x3C;%=</span><span style="color:#F0F3F6"> veneer_island </span><span style="color:#ADDCFF">"PostCard"</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">post:</span><span style="color:#F0F3F6"> @post </span><span style="color:#FF9492">%></span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">&#x3C;%# app/views/posts/show.html.erb %></span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">&#x3C;%=</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> veneer_island </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"PostCard"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">post:</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> @post </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">%></span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="erb"
-                  ><code><span class="line"><span style="color:#BDC4CC">&#x3C;%# app/views/posts/show.html.erb %></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">div</span><span style="color:#91CBFF"> id</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"post-card"</span><span style="color:#F0F3F6">>&#x3C;/</span><span style="color:#72F088">div</span><span style="color:#F0F3F6">> </span><span style="color:#BDC4CC">&#x3C;%# Ember renders it in the browser %></span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">&#x3C;%# app/views/posts/show.html.erb %></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">div</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> id</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">=</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"post-card"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">>&#x3C;/</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">div</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">> </span><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">&#x3C;%# Ember renders it in the browser %></span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -305,18 +305,18 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="handlebars"
-                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#F0F3F6">[</span><span style="color:#ADDCFF">"ember"</span><span style="color:#ADDCFF"> "ssr"</span><span style="color:#F0F3F6">]</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#FFB757">name</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"Tom"</span><span style="color:#FFB757"> lang</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"en"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#F0F3F6">`${@</span><span style="color:#FFB757">count</span><span style="color:#F0F3F6">} </span><span style="color:#FFB757">new</span><span style="color:#F0F3F6">`</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">Hello </span><span style="color:#91CBFF">{{</span><span style="color:#FFB757">this.</span><span style="color:#F0F3F6">#</span><span style="color:#FFB757">target</span><span style="color:#91CBFF">}}</span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">Tags</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">tags={{</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">[</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"ember"</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> "ssr"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">]</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">}}</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">Greet</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">to={{</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">name</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">=</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"Tom"</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757"> lang</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">=</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"en"</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">}}</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">Badge</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">label={{</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">`${@</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">count</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">} </span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">new</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">`</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">}}</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">Hello </span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">{{</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">this.</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">#</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">target</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">}}</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="handlebars"
-                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#FFB757">array</span><span style="color:#ADDCFF"> "ember"</span><span style="color:#ADDCFF"> "ssr"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#FFB757">hash</span><span style="color:#FFB757"> name</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"Tom"</span><span style="color:#FFB757"> lang</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"en"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#FFB757">concat</span><span style="color:#F0F3F6"> @</span><span style="color:#FFB757">count</span><span style="color:#ADDCFF"> " new"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">Hello </span><span style="color:#91CBFF">{{</span><span style="color:#FFB757">this.target</span><span style="color:#91CBFF">}}</span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">Tags</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">tags={{</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">array</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> "ember"</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> "ssr"</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">}}</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">Greet</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">to={{</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">hash</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757"> name</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">=</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"Tom"</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757"> lang</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">=</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"en"</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">}}</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">Badge</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">label={{</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">concat</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> @</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">count</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> " new"</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">}}</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">Hello </span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">{{</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">this.target</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">}}</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -342,21 +342,21 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> search</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> defineQueryParams</span><span style="color:#F0F3F6">({</span></span>
-<span class="line"><span style="color:#F0F3F6">  page: integer.</span><span style="color:#DBB7FF">default</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">),</span></span>
-<span class="line"><span style="color:#F0F3F6">  tags: </span><span style="color:#DBB7FF">list</span><span style="color:#F0F3F6">(string).</span><span style="color:#DBB7FF">default</span><span style="color:#F0F3F6">([]),</span></span>
-<span class="line"><span style="color:#F0F3F6">})</span></span>
-<span class="line"><span style="color:#BDC4CC">// ?page=abc gives 1, not NaN</span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> search</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> defineQueryParams</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">({</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  page: integer.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">default</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">1</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">),</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  tags: </span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">list</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(string).</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">default</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">([]),</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">})</span></span>
+<span class="line"><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">// ?page=abc gives 1, not NaN</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> default</span><span style="color:#FF9492"> class</span><span style="color:#FFB757"> SearchController </span><span style="color:#FF9492">extends</span><span style="color:#91CBFF"> Controller</span><span style="color:#FFB757"> {</span></span>
-<span class="line"><span style="color:#FFB757">  queryParams </span><span style="color:#FF9492">=</span><span style="color:#FFB757"> [</span><span style="color:#ADDCFF">'page'</span><span style="color:#FFB757">, </span><span style="color:#ADDCFF">'tags'</span><span style="color:#FFB757">]</span></span>
-<span class="line"><span style="color:#FFB757">  page </span><span style="color:#FF9492">=</span><span style="color:#91CBFF"> 1</span></span>
-<span class="line"><span style="color:#FFB757">  tags </span><span style="color:#FF9492">=</span><span style="color:#FFB757"> []</span></span>
-<span class="line"><span style="color:#FFB757">}</span></span>
-<span class="line"><span style="color:#BDC4CC">// ?page=abc gives NaN</span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">export</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> default</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> class</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757"> SearchController </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">extends</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> Controller</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757"> {</span></span>
+<span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">  queryParams </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">=</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757"> [</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'page'</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">, </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'tags'</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">]</span></span>
+<span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">  page </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">=</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> 1</span></span>
+<span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">  tags </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">=</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757"> []</span></span>
+<span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">}</span></span>
+<span class="line"><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">// ?page=abc gives NaN</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -382,17 +382,17 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> r</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> typedRouter</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">RouteModels</span><span style="color:#F0F3F6">>(router)</span></span>
-<span class="line"><span style="color:#F0F3F6">r.</span><span style="color:#DBB7FF">urlFor</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'archive'</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">2026</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">12</span><span style="color:#F0F3F6">) </span><span style="color:#BDC4CC">// ok</span></span>
-<span class="line"><span style="color:#F0F3F6">r.</span><span style="color:#DBB7FF">transitionTo</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.coment'</span><span style="color:#F0F3F6">, post)</span></span>
-<span class="line"><span style="color:#BDC4CC">// type error: 'post.coment' is not a route</span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> r</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> typedRouter</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">RouteModels</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">>(router)</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">r.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">urlFor</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'archive'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">2026</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">12</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">) </span><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">// ok</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">r.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">transitionTo</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'post.coment'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, post)</span></span>
+<span class="line"><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">// type error: 'post.coment' is not a route</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="ts"
-                  ><code><span class="line"><span style="color:#91CBFF">this</span><span style="color:#F0F3F6">.router.</span><span style="color:#DBB7FF">urlFor</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'archive'</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">2026</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">12</span><span style="color:#F0F3F6">) </span><span style="color:#BDC4CC">// ok</span></span>
-<span class="line"><span style="color:#91CBFF">this</span><span style="color:#F0F3F6">.router.</span><span style="color:#DBB7FF">transitionTo</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.coment'</span><span style="color:#F0F3F6">, post)</span></span>
-<span class="line"><span style="color:#BDC4CC">// no type error: the app throws at run time</span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">this</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">.router.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">urlFor</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'archive'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">2026</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, </span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">12</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">) </span><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">// ok</span></span>
+<span class="line"><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">this</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">.router.</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF">transitionTo</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'post.coment'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">, post)</span></span>
+<span class="line"><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">// no type error: the app throws at run time</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -417,20 +417,20 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { withArgs } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/shims'</span></span>
+                  ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { withArgs } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@veneer-ts/shims'</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#91CBFF">  {{#</span><span style="color:#FF9492">let</span><span style="color:#FF9492"> (withArgs</span><span style="color:#91CBFF"> Child @options</span><span style="color:#FF9492">) as</span><span style="color:#91CBFF"> |C|}}</span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#FFB757">C</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">extra</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"x"</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">  {{#</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">let</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> (withArgs</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> Child @options</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">) as</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> |C|}}</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">    &#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">C</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-style:italic;--shiki-dark:#F0F3F6;--shiki-dark-font-style:italic"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">extra</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">=</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"x"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">  {{/</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">let</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">}}</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;/</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">Child</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">size</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@options.size</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">tone</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@options.tone</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">extra</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"x"</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  &#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">Child</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-style:italic;--shiki-dark:#F0F3F6;--shiki-dark-font-style:italic"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">size</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">=</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">{{</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">@options.size</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">}}</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-style:italic;--shiki-dark:#F0F3F6;--shiki-dark-font-style:italic"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">tone</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">=</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">{{</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">@options.tone</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">}}</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-style:italic;--shiki-dark:#F0F3F6;--shiki-dark-font-style:italic"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">extra</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">=</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"x"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;/</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -456,16 +456,16 @@
                   <p class="code-variant-note">No change on Veneer.</p>
                   <pre
                     data-lang="bash"
-                  ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#91CBFF"> --dry-run</span><span style="color:#BDC4CC">  # the diff</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#BDC4CC">            # to Veneer</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> eject</span><span style="color:#BDC4CC">            # to stock Ember</span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">npx</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> veneer</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> adopt</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> --dry-run</span><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">  # the diff</span></span>
+<span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">npx</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> veneer</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> adopt</span><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">            # to Veneer</span></span>
+<span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">npx</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> veneer</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> eject</span><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">            # to stock Ember</span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="bash"
-                  ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#91CBFF"> --dry-run</span><span style="color:#BDC4CC">  # the diff</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#BDC4CC">            # to Veneer</span></span>
-<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> eject</span><span style="color:#BDC4CC">            # to stock Ember</span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">npx</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> veneer</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> adopt</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> --dry-run</span><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">  # the diff</span></span>
+<span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">npx</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> veneer</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> adopt</span><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">            # to Veneer</span></span>
+<span class="line"><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">npx</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> veneer</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> eject</span><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">            # to stock Ember</span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -489,22 +489,22 @@
                   <p class="code-variant-note">Veneer is not released yet.</p>
                   <pre
                     data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createContext } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span></span>
-<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> Theme</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> createContext</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'light'</span><span style="color:#F0F3F6">)</span></span>
+                  ><code><span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">import</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> { createContext } </span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">from</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF"> '@ember/helper'</span></span>
+<span class="line"><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492">const</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF"> Theme</span><span style="color:light-dark(#A0111F, #FF9492);--shiki-light:#A0111F;--shiki-dark:#FF9492"> =</span><span style="color:light-dark(#622CBC, #DBB7FF);--shiki-light:#622CBC;--shiki-dark:#DBB7FF"> createContext</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">(</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">'light'</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">)</span></span>
 <span class="line"></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">Theme.Provide</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">value</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"dark"</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#FFB757">Toolbar</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;/</span><span style="color:#FFB757">Theme.Provide</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  &#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">Theme.Provide</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-style:italic;--shiki-dark:#F0F3F6;--shiki-dark-font-style:italic"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">value</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">=</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"dark"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">    &#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">Toolbar</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  &#x3C;/</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">Theme.Provide</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;/</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span></code></pre>
                 </div>
                 <div class="code-variant" data-variant="stock">
                   <pre
                     data-lang="glimmer-js"
-                  ><code><span class="line"><span style="color:#BDC4CC">// Stock Ember: pass the value down through each component.</span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">Toolbar</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">theme</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"dark"</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                  ><code><span class="line"><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">// Stock Ember: pass the value down through each component.</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  &#x3C;</span><span style="color:light-dark(#702C00, #FFB757);--shiki-light:#702C00;--shiki-dark:#FFB757">Toolbar</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-light-font-style:italic;--shiki-dark:#F0F3F6;--shiki-dark-font-style:italic"> @</span><span style="color:light-dark(#023B95, #91CBFF);--shiki-light:#023B95;--shiki-dark:#91CBFF">theme</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">=</span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"dark"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">&#x3C;/</span><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">template</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">></span></span></code></pre>
                 </div>
                 <!-- /code-variants -->
               </div>
@@ -558,14 +558,14 @@
               <p class="code-variant-note">Veneer is not released yet.</p>
               <pre
                 data-lang="jsonc"
-              ><code><span class="line"><span style="color:#BDC4CC">// package.json</span></span>
-<span class="line"><span style="color:#ADDCFF">"ember-source"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"npm:@veneer-ts/ember-source@&#x3C;version>"</span></span></code></pre>
+              ><code><span class="line"><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">// package.json</span></span>
+<span class="line"><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"ember-source"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"npm:@veneer-ts/ember-source@&#x3C;version>"</span></span></code></pre>
             </div>
             <div class="code-variant" data-variant="stock">
               <pre
                 data-lang="jsonc"
-              ><code><span class="line"><span style="color:#BDC4CC">// package.json</span></span>
-<span class="line"><span style="color:#ADDCFF">"ember-source"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"~7.4.2"</span></span></code></pre>
+              ><code><span class="line"><span style="color:light-dark(#66707B, #BDC4CC);--shiki-light:#66707B;--shiki-dark:#BDC4CC">// package.json</span></span>
+<span class="line"><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"ember-source"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"~7.4.2"</span></span></code></pre>
             </div>
             <!-- /code-variants -->
           </div>
@@ -670,20 +670,20 @@
               <p class="code-variant-note">Veneer is not released yet.</p>
               <pre
                 data-lang="json"
-              ><code><span class="line"><span style="color:#F0F3F6">{</span></span>
-<span class="line"><span style="color:#72F088">  "devDependencies"</span><span style="color:#F0F3F6">: {</span></span>
-<span class="line"><span style="color:#72F088">    "ember-source"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"npm:@veneer-ts/ember-source@7.4.2-veneer.1"</span></span>
-<span class="line"><span style="color:#F0F3F6">  }</span></span>
-<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+              ><code><span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">{</span></span>
+<span class="line"><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">  "devDependencies"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: {</span></span>
+<span class="line"><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">    "ember-source"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"npm:@veneer-ts/ember-source@7.4.2-veneer.1"</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  }</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">}</span></span></code></pre>
             </div>
             <div class="code-variant" data-variant="stock">
               <pre
                 data-lang="json"
-              ><code><span class="line"><span style="color:#F0F3F6">{</span></span>
-<span class="line"><span style="color:#72F088">  "devDependencies"</span><span style="color:#F0F3F6">: {</span></span>
-<span class="line"><span style="color:#72F088">    "ember-source"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"~7.4.2"</span></span>
-<span class="line"><span style="color:#F0F3F6">  }</span></span>
-<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+              ><code><span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">{</span></span>
+<span class="line"><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">  "devDependencies"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: {</span></span>
+<span class="line"><span style="color:light-dark(#024C1A, #72F088);--shiki-light:#024C1A;--shiki-dark:#72F088">    "ember-source"</span><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">: </span><span style="color:light-dark(#032563, #ADDCFF);--shiki-light:#032563;--shiki-dark:#ADDCFF">"~7.4.2"</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">  }</span></span>
+<span class="line"><span style="color:light-dark(#0E1116, #F0F3F6);--shiki-light:#0E1116;--shiki-dark:#F0F3F6">}</span></span></code></pre>
             </div>
             <!-- /code-variants -->
           </div>
@@ -915,17 +915,18 @@
             </table>
           </div>
           <p>
-            The laptop ran other work too: compare the variants with each other, not with your
-            servers. The sidecar adds a hop over HTTP, the cost of a Rails, Django or Laravel host.
+            The laptop ran other work too. Compare the variants with each other. Do not compare them
+            with your servers. The sidecar adds a hop over HTTP, the cost of a Rails, Django or
+            Laravel host.
             <code>bench/README.md</code> has the fairness rules, each table of the run and the
             experiments below. Run <code>pnpm bench</code> on your own machine.
           </p>
           <h3>Where the time goes, and how to make Veneer faster</h3>
           <p>
-            React writes HTML strings. Ember builds a DOM tree for each request, then writes it out,
-            so most of the gap comes from the design of the renderer, not from one slow function. A
-            CPU profile of Veneer on <code>/posts</code> shows where the time goes. Each proposal
-            names its part of that profile.
+            React writes HTML strings. Ember builds a DOM tree for each request, then writes the
+            tree as HTML. So most of the gap comes from the design of the renderer. One slow
+            function does not cause it. A CPU profile of Veneer on <code>/posts</code> shows where
+            the time goes. Each proposal names its part of that profile.
           </p>
           <ol class="layers speedups">
             <li>
@@ -940,12 +941,12 @@
                 <a href="https://github.com/emberjs/ember.js/pull/21826">ember.js #21826</a>, which
                 is in no release yet. Veneer carries the fix as a patch of
                 <code>@veneer-ts/ember-source</code> until a release has it. With it, a render of
-                <code>/posts</code> takes 5.84 ms, not 8.31 ms (the median of 5 runs of 300
-                renders), and the HTML stays the same.
+                <code>/posts</code> takes 5.84 ms in place of 8.31 ms (the median of 5 runs of 300
+                renders). The HTML stays the same.
               </p>
             </li>
             <li>
-              <h4>Write HTML, not a tree <span class="tag">Not measured</span></h4>
+              <h4>Write HTML text in place of a tree <span class="tag">Not measured</span></h4>
               <p>
                 Garbage collection takes 23% of the time and the serialization of the SimpleDOM tree
                 takes 7%. A builder that writes HTML text in the render, as React does, removes the
@@ -977,8 +978,8 @@
               <p>
                 The sidecar is one Node process, so it uses one core. With four processes on one
                 port (<code>node:cluster</code>), the sidecar serves 302 requests of
-                <code>/posts</code> each second, not 118, and the mean time at 10 requests at once
-                goes from 84.6 ms to 33.0 ms. Next step: a <code>--workers</code> option of
+                <code>/posts</code> each second in place of 118. The mean time at 10 requests at
+                once goes from 84.6 ms to 33.0 ms. Next step: a <code>--workers</code> option of
                 <code>veneer-sidecar</code>.
               </p>
             </li>
@@ -1001,9 +1002,9 @@
           <p class="eyebrow">Status</p>
           <h2 id="status-title">The release steps</h2>
           <p class="lead">
-            Veneer is on the bench. Each package is built and tested: the renderers and the sidecar,
-            the Ember addon, the host adapters for Ruby, Python, PHP and Node, the literals, the
-            query params, the typed router, the shims, the codemod and the patched
+            Each package has a build and tests. This includes the renderers, the sidecar, the Ember
+            addon and the host adapters for Ruby, Python, PHP and Node. It also includes the
+            literals, the query params, the typed router, the shims, the codemod and the patched
             <code>ember-source</code>. No package is released yet.
           </p>
           <ol class="steps">
