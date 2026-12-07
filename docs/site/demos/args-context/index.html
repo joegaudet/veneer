@@ -18,6 +18,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
     />
     <link rel="stylesheet" href="../../site.css" />
+    <script src="../../code-variants.js"></script>
     <script type="module" src="../explainer.js"></script>
     <link rel="stylesheet" href="../../workbench-footer.css" />
     <link rel="stylesheet" href="../../vendor/scribe-palette/palette.css" />
@@ -113,15 +114,36 @@
                 <code>@veneer-ts/shims</code> gives a curried component with a named arg for each
                 key of the object. An arg of the invocation wins over a key of the object.
               </p>
-              <pre
-                data-lang="glimmer-js"
-              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { withArgs } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/shims'</span><span style="color:#F0F3F6">;</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="hand">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="glimmer-js"
+                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { withArgs } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/shims'</span><span style="color:#F0F3F6">;</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#91CBFF">  {{#</span><span style="color:#FF9492">let</span><span style="color:#FF9492"> (withArgs</span><span style="color:#91CBFF"> Card @model</span><span style="color:#FF9492">) as</span><span style="color:#91CBFF"> |C|}}</span></span>
 <span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#FFB757">C</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">extra</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"x"</span><span style="color:#F0F3F6"> /></span></span>
 <span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="glimmer-js"
+                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">Card</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">title</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@model.title</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">body</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@model.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">extra</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"x"</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="2" hidden>
@@ -131,14 +153,39 @@
                 supports ember-source 7.4 to 7.6. Click <b>Toggle the size</b> in the demo: a change
                 to a tracked key renders the card again, with the same instance.
               </p>
-              <pre
-                data-lang="js"
-              ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> OptionsCard</span><span style="color:#FF9492"> extends</span><span style="color:#91CBFF"> Component</span><span style="color:#F0F3F6"> {</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="js"
+                  ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> OptionsCard</span><span style="color:#FF9492"> extends</span><span style="color:#91CBFF"> Component</span><span style="color:#F0F3F6"> {</span></span>
 <span class="line"><span style="color:#FFB757">  options</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> trackedObject</span><span style="color:#F0F3F6">({ size: </span><span style="color:#ADDCFF">'small'</span><span style="color:#F0F3F6">, tone: </span><span style="color:#ADDCFF">'info'</span><span style="color:#F0F3F6"> });</span></span>
 <span class="line"><span style="color:#DBB7FF">  toggle</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> () </span><span style="color:#FF9492">=></span><span style="color:#F0F3F6"> {</span></span>
 <span class="line"><span style="color:#91CBFF">    this</span><span style="color:#F0F3F6">.options.size </span><span style="color:#FF9492">=</span><span style="color:#91CBFF"> this</span><span style="color:#F0F3F6">.options.size </span><span style="color:#FF9492">===</span><span style="color:#ADDCFF"> 'small'</span><span style="color:#FF9492"> ?</span><span style="color:#ADDCFF"> 'large'</span><span style="color:#FF9492"> :</span><span style="color:#ADDCFF"> 'small'</span><span style="color:#F0F3F6">;</span></span>
 <span class="line"><span style="color:#F0F3F6">  };</span></span>
 <span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="js"
+                  ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> OptionsCard</span><span style="color:#FF9492"> extends</span><span style="color:#91CBFF"> Component</span><span style="color:#F0F3F6"> {</span></span>
+<span class="line"><span style="color:#FFB757">  options</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> trackedObject</span><span style="color:#F0F3F6">({ size: </span><span style="color:#ADDCFF">'small'</span><span style="color:#F0F3F6">, tone: </span><span style="color:#ADDCFF">'info'</span><span style="color:#F0F3F6"> });</span></span>
+<span class="line"><span style="color:#DBB7FF">  toggle</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> () </span><span style="color:#FF9492">=></span><span style="color:#F0F3F6"> {</span></span>
+<span class="line"><span style="color:#91CBFF">    this</span><span style="color:#F0F3F6">.options.size </span><span style="color:#FF9492">=</span><span style="color:#91CBFF"> this</span><span style="color:#F0F3F6">.options.size </span><span style="color:#FF9492">===</span><span style="color:#ADDCFF"> 'small'</span><span style="color:#FF9492"> ?</span><span style="color:#ADDCFF"> 'large'</span><span style="color:#FF9492"> :</span><span style="color:#ADDCFF"> 'small'</span><span style="color:#F0F3F6">;</span></span>
+<span class="line"><span style="color:#F0F3F6">  };</span></span>
+<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="3" hidden>
@@ -152,9 +199,20 @@
                 is not merged yet: the context sidecar renders it with the patched
                 <code>@veneer-ts/ember-source</code>, which the build of the demos makes.
               </p>
-              <pre
-                data-lang="glimmer-js"
-              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createContext } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span><span style="color:#F0F3F6">;</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="hand">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="glimmer-js"
+                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createContext } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span><span style="color:#F0F3F6">;</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> theme</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> createContext</span><span style="color:#F0F3F6">();</span></span>
 <span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> Toolbar</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> &#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">>&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">>Toolbar: </span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">theme.value</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">>&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">>;</span></span>
@@ -162,6 +220,19 @@
 <span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">theme.Provide</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">value</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"dark"</span><span style="color:#F0F3F6">>&#x3C;</span><span style="color:#FFB757">Toolbar</span><span style="color:#F0F3F6"> />&#x3C;/</span><span style="color:#FFB757">theme.Provide</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="glimmer-js"
+                  ><code><span class="line"><span style="color:#BDC4CC">// Stock Ember: pass the value down as an argument.</span></span>
+<span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> Toolbar</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> &#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">>&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">>Toolbar: </span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@theme</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">>&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">>;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">Toolbar</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">theme</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"dark"</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="4" hidden>
@@ -170,14 +241,36 @@
                 A component reads the value of its nearest <code>Provide</code>. The toolbar is in
                 the outer provider, and the menu is in the inner one.
               </p>
-              <pre
-                data-lang="glimmer-js"
-              ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="hand">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="glimmer-js"
+                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">theme.Provide</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">value</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"dark"</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#FFB757">Toolbar</span><span style="color:#F0F3F6"> /></span></span>
 <span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#FFB757">theme.Provide</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">value</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"light"</span><span style="color:#F0F3F6">>&#x3C;</span><span style="color:#FFB757">Menu</span><span style="color:#F0F3F6"> />&#x3C;/</span><span style="color:#FFB757">theme.Provide</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">  &#x3C;/</span><span style="color:#FFB757">theme.Provide</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="glimmer-js"
+                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">Toolbar</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">theme</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"dark"</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">Menu</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">theme</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"light"</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
           </div>
         </div>

@@ -18,6 +18,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
     />
     <link rel="stylesheet" href="../../site.css" />
+    <script src="../../code-variants.js"></script>
     <script type="module" src="../explainer.js"></script>
     <link rel="stylesheet" href="../../workbench-footer.css" />
     <link rel="stylesheet" href="../../vendor/scribe-palette/palette.css" />
@@ -112,9 +113,20 @@
                 The frame shows what the route gets for <code>?page=2&amp;tags=ember</code>: a
                 number and an array.
               </p>
-              <pre
-                data-lang="ts"
-              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { defineQueryParams, integer, list, routeQueryParams, string } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/query-params'</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="hand">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { defineQueryParams, integer, list, routeQueryParams, string } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/query-params'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> const</span><span style="color:#91CBFF"> catalogParams</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> defineQueryParams</span><span style="color:#F0F3F6">({</span></span>
 <span class="line"><span style="color:#F0F3F6">  page: integer.</span><span style="color:#DBB7FF">default</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">),</span></span>
@@ -127,6 +139,22 @@
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> catalogParams.</span><span style="color:#DBB7FF">parse</span><span style="color:#F0F3F6">(params) </span><span style="color:#BDC4CC">// { page: 2, tags: ['ember'] }</span></span>
 <span class="line"><span style="color:#F0F3F6">  }</span></span>
 <span class="line"><span style="color:#FFB757">}</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> default</span><span style="color:#FF9492"> class</span><span style="color:#FFB757"> CatalogController </span><span style="color:#FF9492">extends</span><span style="color:#91CBFF"> Controller</span><span style="color:#FFB757"> {</span></span>
+<span class="line"><span style="color:#FFB757">  queryParams </span><span style="color:#FF9492">=</span><span style="color:#FFB757"> [</span><span style="color:#ADDCFF">'page'</span><span style="color:#FFB757">, </span><span style="color:#ADDCFF">'tags'</span><span style="color:#FFB757">]</span></span>
+<span class="line"><span style="color:#FFB757">  page </span><span style="color:#FF9492">=</span><span style="color:#91CBFF"> 1</span><span style="color:#BDC4CC"> // ?page=abc gives NaN</span></span>
+<span class="line"><span style="color:#FFB757">  tags </span><span style="color:#FF9492">=</span><span style="color:#FFB757"> []</span></span>
+<span class="line"><span style="color:#FFB757">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> default</span><span style="color:#FF9492"> class</span><span style="color:#FFB757"> CatalogRoute </span><span style="color:#FF9492">extends</span><span style="color:#91CBFF"> Route</span><span style="color:#FFB757"> {</span></span>
+<span class="line"><span style="color:#FFB757">  queryParams </span><span style="color:#FF9492">=</span><span style="color:#FFB757"> { </span><span style="color:#F0F3F6">page: { refreshModel: </span><span style="color:#91CBFF">true</span><span style="color:#F0F3F6"> }</span><span style="color:#FFB757">, </span><span style="color:#F0F3F6">tags: { refreshModel: </span><span style="color:#91CBFF">true</span><span style="color:#F0F3F6"> } </span><span style="color:#FFB757">}</span></span>
+<span class="line"><span style="color:#FFB757">}</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="2" hidden>
@@ -136,9 +164,20 @@
                 <code>?page=abc</code> gives <code>NaN</code>. With the package, a value that does
                 not parse gives the default. The frame renders the same URL in both apps.
               </p>
-              <pre
-                data-lang="ts"
-              ><code><span class="line"><span style="color:#BDC4CC">// Stock Ember: the controller declares the param.</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="hand">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#BDC4CC">// Stock Ember: the controller declares the param.</span></span>
 <span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> StockController</span><span style="color:#FF9492"> extends</span><span style="color:#91CBFF"> Controller</span><span style="color:#F0F3F6"> {</span></span>
 <span class="line"><span style="color:#FFB757">  queryParams</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> [</span><span style="color:#ADDCFF">'page'</span><span style="color:#F0F3F6">]</span></span>
 <span class="line"><span style="color:#FFB757">  page</span><span style="color:#FF9492"> =</span><span style="color:#91CBFF"> 1</span><span style="color:#BDC4CC"> // ?page=abc gives NaN</span></span>
@@ -147,6 +186,17 @@
 <span class="line"><span style="color:#BDC4CC">// With the package: the codec parses the value.</span></span>
 <span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> catalogParams</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> defineQueryParams</span><span style="color:#F0F3F6">({ page: integer.</span><span style="color:#DBB7FF">default</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">) })</span></span>
 <span class="line"><span style="color:#F0F3F6">catalogParams.</span><span style="color:#DBB7FF">parse</span><span style="color:#F0F3F6">({ page: </span><span style="color:#ADDCFF">'abc'</span><span style="color:#F0F3F6"> }) </span><span style="color:#BDC4CC">// { page: 1 }</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> StockController</span><span style="color:#FF9492"> extends</span><span style="color:#91CBFF"> Controller</span><span style="color:#F0F3F6"> {</span></span>
+<span class="line"><span style="color:#FFB757">  queryParams</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> [</span><span style="color:#ADDCFF">'page'</span><span style="color:#F0F3F6">]</span></span>
+<span class="line"><span style="color:#FFB757">  page</span><span style="color:#FF9492"> =</span><span style="color:#91CBFF"> 1</span><span style="color:#BDC4CC"> // ?page=abc gives NaN</span></span>
+<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="3" hidden>
@@ -157,15 +207,36 @@
                 each call against them, then calls the router service of Ember. The frame shows the
                 URLs that Ember gives.
               </p>
-              <pre
-                data-lang="ts"
-              ><code><span class="line"><span style="color:#BDC4CC">// npx veneer-routes generate   writes types/veneer-routes.d.ts</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="hand">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#BDC4CC">// npx veneer-routes generate   writes types/veneer-routes.d.ts</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { typedRouter } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/router'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#FF9492"> type</span><span style="color:#F0F3F6"> { RouteModels } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '../types/veneer-routes'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> routes</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> typedRouter</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">RouteModels</span><span style="color:#F0F3F6">>(</span><span style="color:#91CBFF">this</span><span style="color:#F0F3F6">.router)</span></span>
 <span class="line"><span style="color:#F0F3F6">routes.</span><span style="color:#DBB7FF">urlFor</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'archive'</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">2026</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">12</span><span style="color:#F0F3F6">) </span><span style="color:#BDC4CC">// "/routing/archive/2026/12"</span></span>
 <span class="line"><span style="color:#F0F3F6">routes.</span><span style="color:#DBB7FF">urlFor</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.comment'</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">42</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">7</span><span style="color:#F0F3F6">) </span><span style="color:#BDC4CC">// "/routing/posts/42/comments/7"</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#BDC4CC">// Stock Ember: the router service takes any string.</span></span>
+<span class="line"><span style="color:#91CBFF">this</span><span style="color:#F0F3F6">.router.</span><span style="color:#DBB7FF">urlFor</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'archive'</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">2026</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">12</span><span style="color:#F0F3F6">) </span><span style="color:#BDC4CC">// "/routing/archive/2026/12"</span></span>
+<span class="line"><span style="color:#91CBFF">this</span><span style="color:#F0F3F6">.router.</span><span style="color:#DBB7FF">urlFor</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.comment'</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">42</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">7</span><span style="color:#F0F3F6">) </span><span style="color:#BDC4CC">// "/routing/posts/42/comments/7"</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="4" hidden>
@@ -175,11 +246,31 @@
                 TypeScript finds it before. The build of the demo compiles this code with tsc, and
                 the frame shows the real error.
               </p>
-              <pre
-                data-lang="ts"
-              ><code><span class="line"><span style="color:#F0F3F6">routes.</span><span style="color:#DBB7FF">transitionTo</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.coment'</span><span style="color:#F0F3F6">, post)</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="hand">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#F0F3F6">routes.</span><span style="color:#DBB7FF">transitionTo</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.coment'</span><span style="color:#F0F3F6">, post)</span></span>
 <span class="line"><span style="color:#BDC4CC">// error TS2345: Argument of type '"post.coment"' is not assignable</span></span>
 <span class="line"><span style="color:#BDC4CC">// to parameter of type '"application" | "archive" | ... | "post.comment" | ...'</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#91CBFF">this</span><span style="color:#F0F3F6">.router.</span><span style="color:#DBB7FF">transitionTo</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'post.coment'</span><span style="color:#F0F3F6">, post)</span></span>
+<span class="line"><span style="color:#BDC4CC">// no type error: the app throws "There is no route named post.coment" at run time</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
           </div>
         </div>

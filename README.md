@@ -53,42 +53,47 @@ Each package is built and tested. None is released yet.
 
 ## With or without Veneer
 
-Each Veneer feature is optional. An app on stock Ember keeps its code.
+Each Veneer feature is optional. An app on stock Ember keeps its code. Each example below shows
+stock Ember first, then a `veneer` fence with the same code on Veneer. The site shows the two as
+one block with a "Veneer | Stock Ember" toggle.
 
 ```gjs
-{{! Without Veneer }}
-<PostList @posts={{@model}} @sort={{ hash key="date" dir="desc" }} @tags={{array "ember" "ssr"}} />
-
-{{! With Veneer: @veneer-ts/compiler writes the line above from this line }}
-<PostList @posts={{@model}} @sort={{ { key: "date", dir: "desc" } }} @tags={{["ember", "ssr"]}} />
-
-{{! Without Veneer }}
+<PostList @posts={{@model}} @sort={{hash key="date" dir="desc"}} @tags={{array "ember" "ssr"}} />
 <Badge @label={{concat @count " new items"}} />
+Hello {{this.target}}
+```
 
-{{! With Veneer: a template string }}
+```gjs veneer
+<PostList @posts={{@model}} @sort={{ { key: "date", dir: "desc" } }} @tags={{["ember", "ssr"]}} />
 <Badge @label={{`${@count} new items`}} />
-
-{{! With Veneer: the forms of the upstream Handlebars parser, and a private field }}
-<Hello @people={{["Tom" "Katie" @person]}} @greeting={{hello="Hello" target="world"}} />
 Hello {{this.#target}}
 ```
 
-```erb
-<%# Without Veneer: an empty element, and the browser renders the component. %>
-<div id="post-card"></div>
+`@veneer-ts/compiler` writes the stock form back from the Veneer form. It also reads the forms of
+the upstream Handlebars parser: `{{["Tom" "Katie" @person]}}` and `{{hello="Hello" target="world"}}`.
 
-<%# With Veneer: the sidecar renders the component in the Rails page, and bootIslands makes it live. %>
+```erb
+<%# An empty element, and the browser renders the component. %>
+<div id="post-card"></div>
+```
+
+```erb veneer
+<%# The sidecar renders the component in the Rails page, and bootIslands makes it live. %>
 <%= veneer_island "PostCard", post: @post.as_json(only: %i[title tags]) %>
 ```
 
 ```ruby
 class PostsController < ApplicationController
+  # Rails sends the HTML shell, and the Ember app fetches the post.
+  def show = render "ember/shell"
+end
+```
+
+```ruby veneer
+class PostsController < ApplicationController
   include Veneer::Rendering
 
-  # Without Veneer: Rails sends the HTML shell, and the Ember app fetches the post.
-  # def show = render "ember/shell"
-
-  # With Veneer: Rails sends the post as props, and the sidecar renders the page.
+  # Rails sends the post as props, and the sidecar renders the page.
   def show
     render_veneer(props: { post: Post.find(params[:id]).as_json(only: %i[id title body]) })
   end
