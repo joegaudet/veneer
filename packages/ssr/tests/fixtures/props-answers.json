@@ -84,10 +84,36 @@
             "title": "Hello"
           }
         },
-        "csrf": "k9+/Zx=="
+        "csrf": "k9+/Zx==",
+        "csrfField": "authenticity_token"
       },
       "status": 200,
-      "body": "{\"url\":\"/posts/1\",\"props\":{\"post\":{\"title\":\"Hello\"}},\"csrf\":\"k9+/Zx==\"}"
+      "body": "{\"url\":\"/posts/1\",\"props\":{\"post\":{\"title\":\"Hello\"}},\"csrf\":\"k9+/Zx==\",\"csrfField\":\"authenticity_token\"}"
+    },
+    {
+      "name": "a page of a host with a CSRF token, after a form post that failed",
+      "state": {
+        "url": "/posts/1",
+        "props": {
+          "post": {
+            "title": "Hello"
+          }
+        },
+        "csrf": "k9+/Zx==",
+        "csrfField": "authenticity_token",
+        "form": {
+          "name": "create-comment",
+          "error": {
+            "kind": "failed"
+          },
+          "values": {
+            "post-id": "1",
+            "body": "</script>"
+          }
+        }
+      },
+      "status": 200,
+      "body": "{\"url\":\"/posts/1\",\"props\":{\"post\":{\"title\":\"Hello\"}},\"csrf\":\"k9+/Zx==\",\"csrfField\":\"authenticity_token\",\"form\":{\"name\":\"create-comment\",\"error\":{\"kind\":\"failed\"},\"values\":{\"post-id\":\"1\",\"body\":\"\\u003c/script\\u003e\"}}}"
     },
     {
       "name": "the characters that the state script escapes",

@@ -4,9 +4,16 @@ import type Owner from '@ember/owner'
 import { trackedObject } from '@ember/reactive/collections'
 import type RouterService from '@ember/routing/router-service'
 import { setPageRefresher } from '../refresh.js'
-import { PROPS_MEDIA_TYPE, readState, setPageState, type VeneerState } from '../state.js'
+import {
+  PROPS_MEDIA_TYPE,
+  readState,
+  setPageState,
+  type FormState,
+  type VeneerState,
+} from '../state.js'
 
 export {
+  type FormState,
   PROPS_MEDIA_TYPE,
   readState,
   STATE_ID,
@@ -22,6 +29,10 @@ export interface VeneerRequest {
   url: string
   headers: Record<string, string>
   props: Record<string, unknown>
+  /** The CSRF field of the host (Rails, Django, Laravel), when it has one. */
+  csrf?: { field: string; token: string }
+  /** The state of the last form post that failed, from the `veneer-form` cookie. */
+  form?: FormState
   status: number
 }
 
@@ -77,6 +88,35 @@ export default class VeneerService extends Service {
   /** All the props of the page. `{}` without a Veneer host. */
   get props(): Record<string, unknown> {
     return this.#request?.props ?? this.#page.state?.props ?? {}
+  }
+
+  /**
+   * The URL of the page (the path and the query): the URL of the request on the server, the URL
+   * of the state in the browser. `undefined` without a Veneer host.
+   */
+  get url(): string | undefined {
+    return this.#request?.url ?? this.#page.state?.url
+  }
+
+  /**
+   * The CSRF field of the host, for the hidden field of a form: from the render request on the
+   * server, from `csrfField` and `csrf` of the state in the browser. `undefined` on a host with
+   * no CSRF (the Node hosts).
+   */
+  get csrf(): { field: string; token: string } | undefined {
+    if (this.#request) return this.#request.csrf
+    const state = this.#page.state
+    return state?.csrf !== undefined && state.csrfField !== undefined
+      ? { field: state.csrfField, token: state.csrf }
+      : undefined
+  }
+
+  /**
+   * The state of the last form post that failed, after a post with no JavaScript: from the
+   * render request on the server, from the state in the browser. A refresh clears it.
+   */
+  get form(): FormState | undefined {
+    return this.#request ? this.#request.form : this.#page.state?.form
   }
 
   /** The request headers of a server render (names in lower case). `{}` in the browser. */

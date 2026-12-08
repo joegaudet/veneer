@@ -52,4 +52,54 @@ describe('parseRenderRequest', () => {
   it('refuses a key that the contract does not have, so a host bug shows at once', () => {
     expect(() => parseRenderRequest({ url: '/', body: 'x' })).toThrow(/body/)
   })
+
+  it('returns the CSRF field and the form state that a host sends', () => {
+    const csrf = { field: 'authenticity_token', token: 'k9+/Zx==' }
+    const form = {
+      name: 'create-comment',
+      error: { kind: 'invalid', fields: { 'post-id': ['must be an integer'] } },
+      values: { 'post-id': 'abc', tags: ['a', 'b'] },
+    }
+    expect(parseRenderRequest({ url: '/', csrf, form })).toEqual({
+      url: '/',
+      headers: {},
+      props: {},
+      csrf,
+      form,
+    })
+    expect(parseRenderRequest({ url: '/' })).not.toHaveProperty('csrf')
+  })
+
+  it('refuses a CSRF value that does not keep the contract', () => {
+    for (const csrf of [
+      'token',
+      null,
+      {},
+      { field: 'authenticity_token' },
+      { field: '', token: 'x' },
+      { field: 'authenticity_token', token: '' },
+      { field: 'authenticity_token', token: 1 },
+      { field: 'authenticity_token', token: 'x', extra: 1 },
+    ])
+      expect(() => parseRenderRequest({ url: '/', csrf }), JSON.stringify(csrf)).toThrow(/csrf/)
+  })
+
+  it('refuses a form state that does not keep the contract', () => {
+    for (const form of [
+      'x',
+      null,
+      { name: 'createComment', error: { kind: 'failed' } },
+      { name: 'create-comment' },
+      { name: 'create-comment', error: { kind: 'bad' } },
+      { name: 'create-comment', error: { kind: 'failed', fields: { a: ['x'] } } },
+      { name: 'create-comment', error: { kind: 'invalid', fields: { a: 'x' } } },
+      { name: 'create-comment', error: { kind: 'invalid', fields: { a: [1] } } },
+      { name: 'create-comment', error: { kind: 'invalid', extra: 1 } },
+      { name: 'create-comment', error: { kind: 'failed' }, values: { a: 1 } },
+      { name: 'create-comment', error: { kind: 'failed' }, values: { a: ['x', 2] } },
+      { name: 'create-comment', error: { kind: 'failed' }, values: [] },
+      { name: 'create-comment', error: { kind: 'failed' }, extra: 1 },
+    ])
+      expect(() => parseRenderRequest({ url: '/', form }), JSON.stringify(form)).toThrow(/form/)
+  })
 })

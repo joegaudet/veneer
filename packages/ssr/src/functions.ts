@@ -3,7 +3,9 @@
 // built-in, so `@veneer-ts/ssr/fetch` can export it. The Ruby, Python and PHP adapters do the
 // same steps, and the fixtures `tests/fixtures/function-*.json` are the reference for each.
 import type {
+  FormState,
   FunctionCall,
+  FunctionErrorKind,
   FunctionManifest,
   FunctionObjectSchema,
   FunctionResult,
@@ -503,4 +505,294 @@ export function functionResultJson(result: FunctionResult): string {
     return JSON.stringify({ ok: true, value: result.value ?? null, refresh: result.refresh })
   const { kind, fields } = result.error
   return JSON.stringify({ ok: false, error: fields ? { kind, fields } : { kind } })
+}
+
+// ---------- the form post ----------
+//
+// A server form posts `application/x-www-form-urlencoded` to the same endpoint. The host makes
+// the args from the fields with the args schema (`formArgs`), and then does the schema check. On
+// a 422 or a 500 with no `Veneer-Function: 1`, it answers 303 to `returnPath` with the
+// `veneer-form` cookie (`formCookie`). The next render reads the cookie (`readFormCookie`).
+// The fixture `tests/fixtures/form-calls.json` is the reference for each host.
+
+/** The content type of a form post. A parameter, such as `charset=UTF-8`, is permitted. */
+export const FORM_CONTENT_TYPE = 'application/x-www-form-urlencoded'
+/** The name of the cookie of a failed form post. */
+export const FORM_COOKIE = 'veneer-form'
+/** The Set-Cookie value that deletes the `veneer-form` cookie. */
+export const FORM_COOKIE_DELETE = `${FORM_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly`
+/** The most bytes of the JSON of the cookie with the values. Above it, the values are left out. */
+export const MAX_FORM_COOKIE_JSON_BYTES = 3000
+
+/** The fields of a form, in their order: `[name, text]`. */
+export type FormFields = [string, string][]
+
+/**
+ * Reads a form body: UTF-8, then the steps of https://url.spec.whatwg.org/#urlencoded-parsing
+ * (split at `&`, skip an empty part, split at the first `=`, `+` is a space, then the percent
+ * escapes). It keeps the order of the fields. It throws a `FunctionCallError` (400) on bad UTF-8,
+ * also after the escapes, and on a `%` that is not an escape (WHATWG keeps it as text).
+ */
+export function parseFormBody(body: Uint8Array | string): FormFields {
+  let text = body as string
+  try {
+    if (typeof body !== 'string') text = new TextDecoder('utf-8', { fatal: true }).decode(body)
+    return text
+      .split('&')
+      .filter(part => part !== '')
+      .map(part => {
+        const at = part.includes('=') ? part.indexOf('=') : part.length
+        // decodeURIComponent throws a URIError on a bad escape and on bad UTF-8.
+        const decode = (raw: string) => decodeURIComponent(raw.replaceAll('+', ' '))
+        return [decode(part.slice(0, at)), decode(part.slice(at + 1))]
+      })
+  } catch {
+    throw new FunctionCallError('the body is not a form in UTF-8')
+  }
+}
+
+/** Sets a key with no setter, so the name `__proto__` is a key and not the prototype. */
+function define<T>(object: Record<string, unknown>, key: string, value: T): T {
+  Object.defineProperty(object, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  })
+  return value
+}
+
+/** True for a field that the host drops: a `_veneer_` field or the CSRF field of the host. */
+const dropped = (name: string, csrfField: string | undefined): boolean =>
+  name.startsWith('_veneer_') || name === csrfField
+
+/**
+ * The schema of a field name: a kebab key path with a dot for each nested object (`author.name`).
+ * Each part must be a declared property of an object. `undefined` for an unknown name.
+ */
+function fieldSchema(
+  schema: FunctionObjectSchema,
+  name: string,
+): { keys: string[]; leaf: FunctionSchema; optional: boolean } | undefined {
+  const keys = name.split('.')
+  let node: FunctionSchema = schema
+  let optional = false
+  for (const key of keys) {
+    if (!('properties' in node) || !Object.hasOwn(node.properties, key)) return undefined
+    optional = !node.required.includes(key)
+    node = node.properties[key]!
+  }
+  return { keys, leaf: node, optional }
+}
+
+const INTEGER = /^-?(0|[1-9][0-9]*)$/
+const NUMBER = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$/
+
+/** The value of the text of one field for its schema. A text that does not convert stays text. */
+function fromText(schema: FunctionSchema, text: string): unknown {
+  if ('enum' in schema)
+    return schema.enum.find(item => typeof item === 'number' && String(item) === text) ?? text
+  const type = typeOf(schema)!
+  if (text === '' && (type.nullable || type.name === 'null')) return null
+  if (type.name === 'integer') return INTEGER.test(text) ? Number(text) : text
+  if (type.name === 'number') return NUMBER.test(text) ? Number(text) : text
+  if (type.name === 'boolean')
+    return text === 'true' || text === 'on' ? true : text === 'false' ? false : text
+  return text
+}
+
+/** Gives `false` to each boolean key that is not there, in each object of the form. */
+function uncheckedBoxes(schema: FunctionSchema, value: unknown): void {
+  if (!('properties' in schema) || !isPlainObject(value)) return
+  for (const [key, child] of Object.entries(schema.properties)) {
+    if (!Object.hasOwn(value, key)) {
+      if (typeOf(child)?.name === 'boolean') value[key] = false
+    } else uncheckedBoxes(child, value[key])
+  }
+}
+
+/** The object of the last key of a declared path, made when it is not there. */
+function parentOf(
+  args: Record<string, unknown>,
+  keys: string[],
+): Record<string, unknown> | undefined {
+  let object = args
+  for (const key of keys.slice(0, -1)) {
+    const next = (object[key] ??= {})
+    if (!isPlainObject(next)) return undefined
+    object = next
+  }
+  return object
+}
+
+/**
+ * The args of a form post, for the schema check (`checkFunctionArgs`). It drops the `_veneer_`
+ * fields and the CSRF field of the host (`csrfField`). For each other field:
+ * - A name is a kebab key path (`post-id`, `author.name`). An unknown name is a key of the args
+ *   with its full name and its last text, so the check says "is not allowed".
+ * - A list of the schema gets each text of its repeated fields, in order. Each other key gets the
+ *   last text of its field.
+ * - `integer` and `number`: the number of a text in the JSON form, else the text. `boolean`:
+ *   `true` or `on` is true, `false` is false. An integer value of an enum: the integer.
+ * - An empty text of a nullable type is null. An empty text of an optional key gives no key.
+ * - A boolean key that is not in the form is false (an unchecked box), in each object that the
+ *   form has.
+ */
+export function formArgs(
+  schema: FunctionObjectSchema,
+  fields: FormFields,
+  csrfField?: string,
+): Record<string, unknown> {
+  const texts = new Map<string, string[]>()
+  for (const [name, text] of fields)
+    if (!dropped(name, csrfField)) texts.set(name, [...(texts.get(name) ?? []), text])
+  const args: Record<string, unknown> = {}
+  for (const [name, all] of texts) {
+    const found = fieldSchema(schema, name)
+    const unknown = () => define(args, name, all.at(-1))
+    if (found === undefined) {
+      unknown()
+      continue
+    }
+    const { keys, leaf, optional } = found
+    const object = parentOf(args, keys)
+    const key = keys.at(-1)!
+    // A path through a text (`author=x&author.name=y`), or a key that an earlier field set.
+    if (object === undefined || Object.hasOwn(object, key)) {
+      unknown()
+      continue
+    }
+    if ('items' in leaf) {
+      object[key] = all.map(text => fromText(leaf.items, text))
+      continue
+    }
+    const text = all.at(-1)!
+    const value = fromText(leaf, text)
+    if (text === '' && value !== null && optional) continue
+    object[key] = value
+  }
+  uncheckedBoxes(schema, args)
+  return args
+}
+
+/**
+ * The texts of a form post for the `values` of the cookie, by field name: a list of texts for a
+ * list of the schema, else the last text. It drops the `_veneer_` fields and the CSRF field.
+ */
+export function formValues(
+  schema: FunctionObjectSchema,
+  fields: FormFields,
+  csrfField?: string,
+): Record<string, string | string[]> {
+  const values: Record<string, string | string[]> = {}
+  for (const [name, text] of fields) {
+    if (dropped(name, csrfField)) continue
+    const leaf = fieldSchema(schema, name)?.leaf
+    if (leaf === undefined || !('items' in leaf)) define(values, name, text)
+    else {
+      const list = values[name]
+      if (Array.isArray(list)) list.push(text)
+      else values[name] = [text]
+    }
+  }
+  return values
+}
+
+/** A path on this site in printable ASCII: one `/`, not `//` or `/\`. */
+const RETURN_PATH = /^\/(?![/\\])[\x21-\x7e]*$/
+
+/**
+ * The URL of the 303 of a form post, from the `_veneer_return` field: a path on this site, in
+ * printable ASCII (`/` then not `/` or `\`, no space, no control character), else `/`.
+ */
+export function returnPath(text: string | undefined): string {
+  return text !== undefined && RETURN_PATH.test(text) ? text : '/'
+}
+
+const KINDS: readonly FunctionErrorKind[] = ['invalid', 'forbidden', 'not-found', 'failed']
+const isTexts = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(item => typeof item === 'string')
+
+/**
+ * Reads a form state: an object with only `name` (kebab case), `error` (`kind` of the contract,
+ * and `fields` for `invalid` only: lists of texts) and the optional `values` (texts, or lists of
+ * texts). It throws a `FunctionCallError` otherwise. The render request and the cookie use it.
+ */
+export function parseFormState(value: unknown): FormState {
+  const fail = (message: string): never => {
+    throw new FunctionCallError(message)
+  }
+  if (!isPlainObject(value)) return fail('a form state must be an object')
+  for (const key of Object.keys(value))
+    if (!['name', 'error', 'values'].includes(key)) fail(`a form state has no key "${key}"`)
+  const { name, error, values } = value
+  if (!isFunctionName(name)) fail('name must be in kebab case')
+  if (!isPlainObject(error) || !KINDS.includes(error['kind'] as FunctionErrorKind))
+    return fail(`error must have a kind: ${KINDS.join(', ')}`)
+  for (const key of Object.keys(error))
+    if (key !== 'kind' && key !== 'fields') fail(`an error has no key "${key}"`)
+  const kind = error['kind'] as FunctionErrorKind
+  const fields = error['fields']
+  if (
+    'fields' in error &&
+    (kind !== 'invalid' || !isPlainObject(fields) || !Object.values(fields).every(isTexts))
+  )
+    fail('error.fields must be lists of texts, for the kind invalid only')
+  if (
+    'values' in value &&
+    (!isPlainObject(values) ||
+      !Object.values(values).every(item => typeof item === 'string' || isTexts(item)))
+  )
+    fail('values must be texts or lists of texts')
+  return {
+    name: name as string,
+    error: 'fields' in error ? { kind, fields: fields as Record<string, string[]> } : { kind },
+    ...('values' in value ? { values: values as Record<string, string | string[]> } : {}),
+  }
+}
+
+/** The bytes in base64url with no padding (RFC 4648, section 5). `btoa`: no Node built-in. */
+function base64Url(bytes: Uint8Array): string {
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+}
+
+/**
+ * The Set-Cookie value of a failed form post: the JSON of the state (keys in the order `name`,
+ * `error`, `values`) in base64url with no padding, `Path=/; Max-Age=60; SameSite=Lax; HttpOnly`,
+ * and `Secure` on HTTPS. When the JSON has more than 3000 UTF-8 bytes, it leaves out `values`.
+ */
+export function formCookie(state: FormState, options: { secure: boolean }): string {
+  const { kind, fields } = state.error
+  const error = fields ? { kind, fields } : { kind }
+  let json = new TextEncoder().encode(
+    JSON.stringify({ name: state.name, error, values: state.values }),
+  )
+  if (json.byteLength > MAX_FORM_COOKIE_JSON_BYTES)
+    json = new TextEncoder().encode(JSON.stringify({ name: state.name, error }))
+  const secure = options.secure ? '; Secure' : ''
+  return `${FORM_COOKIE}=${base64Url(json)}; Path=/; Max-Age=60; SameSite=Lax; HttpOnly${secure}`
+}
+
+/**
+ * The form state of the first `veneer-form` cookie of a Cookie header, or `undefined` when there
+ * is none or its value is bad. The cookie comes from the client, so it checks the value as
+ * strictly as `parseRenderRequest`: base64url with no padding, UTF-8, JSON, `parseFormState`.
+ */
+export function readFormCookie(header: string | null | undefined): FormState | undefined {
+  for (const part of (header ?? '').split(';')) {
+    const at = part.indexOf('=')
+    if (at < 0 || part.slice(0, at).trim() !== FORM_COOKIE) continue
+    const value = part.slice(at + 1).trim()
+    if (!/^[A-Za-z0-9_-]+$/.test(value) || value.length % 4 === 1) return undefined
+    try {
+      const binary = atob(value.replaceAll('-', '+').replaceAll('_', '/'))
+      const bytes = Uint8Array.from(binary, char => char.charCodeAt(0))
+      return parseFormState(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)))
+    } catch {
+      return undefined
+    }
+  }
+  return undefined
 }

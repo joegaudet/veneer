@@ -124,7 +124,7 @@ function walk(
 }
 
 /** The field paths of a 422 in camel case. A segment that is not a kebab name (`0`) stays. */
-function camelFields(fields: Record<string, unknown>): Record<string, string[]> {
+export function camelFields(fields: Record<string, unknown>): Record<string, string[]> {
   const out = new Map<string, string[]>()
   for (const [path, messages] of Object.entries(fields)) {
     if (!Array.isArray(messages) || !messages.every(item => typeof item === 'string')) continue
@@ -157,10 +157,13 @@ export function setServerFunctionPrefix(value: string): void {
   prefix = value
 }
 
-/** The headers of a call: JSON, the mark of a call, and the CSRF token of the page. */
-function headers(): Record<string, string> {
+/** The URL of the endpoint of a function: the prefix and the name, `/_veneer/fn/create-comment`. */
+export const functionUrl = (name: string): string => `${prefix}${name}`
+
+/** The headers of a call: the content type, the mark of a call, and the CSRF token of the page. */
+function headers(type = 'application/json'): Record<string, string> {
   const out: Record<string, string> = {
-    'Content-Type': 'application/json',
+    'Content-Type': type,
     'Veneer-Function': '1',
   }
   // Read at each call: the page can boot after this module loads, and a refresh can give a new
@@ -170,14 +173,21 @@ function headers(): Record<string, string> {
   return out
 }
 
-/** Sends one call, and gives the value with the keys of the host, or throws. */
-async function send(name: string, args: unknown): Promise<FunctionAnswer<unknown>> {
+/**
+ * Sends one call (the JSON of the args, or the body of a form), and gives the value with the
+ * keys of the host, or throws.
+ */
+async function send(
+  name: string,
+  payload: { json: unknown } | { form: URLSearchParams },
+): Promise<FunctionAnswer<unknown>> {
   let response: Response
   try {
-    response = await globalThis.fetch(`${prefix}${name}`, {
+    response = await globalThis.fetch(functionUrl(name), {
       method: 'POST',
-      headers: headers(),
-      body: JSON.stringify({ args }),
+      ...('json' in payload
+        ? { headers: headers(), body: JSON.stringify({ args: payload.json }) }
+        : { headers: headers('application/x-www-form-urlencoded'), body: payload.form.toString() }),
     })
   } catch (cause) {
     throw new ServerFunctionError('failed', 0, {}, { cause })
@@ -199,6 +209,21 @@ async function send(name: string, args: unknown): Promise<FunctionAnswer<unknown
 
 // The call with the `refresh` flag of each function. `serverAction` reads it.
 const answers = new WeakMap<object, (args: never) => Promise<FunctionAnswer<unknown>>>()
+
+// The form post of each function, with the same answer. `<ServerForm>` reads it.
+const forms = new WeakMap<object, (body: URLSearchParams) => Promise<FunctionAnswer<unknown>>>()
+
+/**
+ * The form post of a function that `serverFunction` made: it sends the body of a form
+ * (`application/x-www-form-urlencoded`), and the host makes the args from the fields. The value
+ * has the keys in camel case. On success it loads the data of the page again, as the page after a
+ * post with no JavaScript does.
+ */
+export function formPostOf(
+  fn: object,
+): ((body: URLSearchParams) => Promise<FunctionAnswer<unknown>>) | undefined {
+  return forms.get(fn)
+}
 
 /** The call of a function that `serverFunction` made, with the `refresh` flag of the answer. */
 export function answerOf<Args, Result>(
@@ -229,14 +254,18 @@ export function serverFunction<Args, Result>(
 ): ServerFunction<Args, Result> {
   if (!KEBAB.test(name)) throw new TypeError(`${JSON.stringify(name)} is not a name in kebab case`)
   const answer = async (args: Args): Promise<FunctionAnswer<Result>> => {
-    const { value, refresh } = await send(
-      name,
-      walk(argsSchema, args, kebabToCamel, key => key),
-    )
+    const { value, refresh } = await send(name, {
+      json: walk(argsSchema, args, kebabToCamel, key => key),
+    })
     if (refresh) await refreshPage()
     return { value: walk(resultSchema, value, key => key, kebabToCamel) as Result, refresh }
   }
   const call = async (args: Args): Promise<Result> => (await answer(args)).value
   answers.set(call, answer)
+  forms.set(call, async form => {
+    const { value, refresh } = await send(name, { form })
+    await refreshPage()
+    return { value: walk(resultSchema, value, key => key, kebabToCamel), refresh }
+  })
   return Object.assign(call, { functionName: name })
 }

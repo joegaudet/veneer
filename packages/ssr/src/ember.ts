@@ -6,6 +6,7 @@ import { renderComponent } from '@ember/renderer'
 import { destroy } from '@ember/destroyable'
 import { getOnerror, setOnerror } from '@ember/-internals/error-handling'
 import type {
+  FormState,
   IslandRequest,
   IslandResult,
   Render,
@@ -56,6 +57,10 @@ export interface VeneerRequest {
   readonly url: string
   readonly headers: Readonly<Record<string, string>>
   readonly props: Readonly<Record<string, unknown>>
+  /** The CSRF field of the host (Rails, Django, Laravel), when it has one. */
+  readonly csrf?: Readonly<{ field: string; token: string }>
+  /** The state of the last form post that failed, from the `veneer-form` cookie. */
+  readonly form?: Readonly<FormState>
   /** The HTTP status of the page. A route sets it, for example 404. */
   status: number
 }
@@ -165,6 +170,8 @@ export function createEmberRenderer(options: EmberRendererOptions): Render {
       url: request.url,
       headers: request.headers,
       props: request.props,
+      ...(request.csrf ? { csrf: request.csrf } : {}),
+      ...(request.form ? { form: request.form } : {}),
       status: 200,
     }
     const instance = app.buildInstance()

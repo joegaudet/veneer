@@ -194,6 +194,30 @@ describe('createEmberRenderer', () => {
     expect(result.body).not.toContain('<!--')
   })
 
+  it('gives the CSRF field and the form state of the host to the app, through veneer:request', async () => {
+    const seen: Record<string, unknown>[] = []
+    const withForm = () => {
+      const app = createApp()
+      app.register(
+        'route:index',
+        class extends Route {
+          override model() {
+            seen.push(lookup<Record<string, unknown>>(this, 'veneer:request'))
+          }
+        },
+      )
+      return app
+    }
+    const csrf = { field: 'authenticity_token', token: 'k9+/Zx==' }
+    const form = { name: 'create-comment', error: { kind: 'failed' as const } }
+    const render = createEmberRenderer({ app: withForm })
+    await render(renderRequest({ url: '/', csrf, form }))
+    await render(renderRequest({ url: '/' }))
+    expect(seen[0]).toMatchObject({ csrf, form })
+    expect(seen[1]).not.toHaveProperty('csrf')
+    expect(seen[1]).not.toHaveProperty('form')
+  })
+
   it('boots the app one time for many requests', async () => {
     let made = 0
     const render = createEmberRenderer({

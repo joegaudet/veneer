@@ -127,6 +127,44 @@ describe('createFunctionHandler', () => {
   })
 })
 
+describe('a form post on a Node host', () => {
+  const handler = createFunctionHandler({
+    functions: fixtureFunctions,
+    logger: { warn() {}, error() {} },
+  })
+  const post = (url: string, extra: Record<string, string> = {}) =>
+    handler(
+      new Request(url, {
+        method: 'POST',
+        headers: {
+          origin: new URL(url).origin,
+          'content-type': 'application/x-www-form-urlencoded',
+          ...extra,
+        },
+        body: '_veneer_return=%2Fposts%2F1',
+      }),
+      'fail',
+    )
+
+  it('gives the cookie Secure on HTTPS', async () => {
+    const response = await post('https://app.test/_veneer/fn/fail')
+    expect(response.status).toBe(303)
+    expect(response.headers.get('set-cookie')).toMatch(/; HttpOnly; Secure$/)
+  })
+
+  it('gives no Secure on HTTP', async () => {
+    const response = await post('http://app.test/_veneer/fn/fail')
+    expect(response.headers.get('set-cookie')).toMatch(/; HttpOnly$/)
+  })
+
+  it('refuses a multipart form with no Veneer-Function header (415)', async () => {
+    const response = await post('http://app.test/_veneer/fn/fail', {
+      'content-type': 'multipart/form-data; boundary=x',
+    })
+    expect(response.status).toBe(415)
+  })
+})
+
 describe('the signal of a run on a Node host', () => {
   const signals: AbortSignal[] = []
   const handler = createFunctionHandler({

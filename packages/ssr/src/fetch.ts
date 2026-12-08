@@ -7,6 +7,7 @@
 // The root entry, `@veneer-ts/ssr`, has each export of this module, and `createSidecar` (the
 // sidecar server, which imports `node:http`).
 export type {
+  FormState,
   FunctionCall,
   FunctionError,
   FunctionErrorKind,
@@ -26,6 +27,12 @@ export type {
 export {
   camelToKebab,
   checkFunctionArgs,
+  FORM_CONTENT_TYPE,
+  FORM_COOKIE,
+  FORM_COOKIE_DELETE,
+  formArgs,
+  formCookie,
+  formValues,
   FUNCTION_PREFIX,
   FunctionCallError,
   FunctionResultError,
@@ -36,13 +43,19 @@ export {
   ManifestError,
   manifestJson,
   MAX_FUNCTION_BODY_BYTES,
+  MAX_FORM_COOKIE_JSON_BYTES,
   MAX_FUNCTION_DEPTH,
+  parseFormBody,
+  parseFormState,
   parseFunctionBody,
   parseFunctionCall,
   parseManifest,
+  readFormCookie,
   renameKeys,
+  returnPath,
   shapeResult,
   snakeToKebab,
+  type FormFields,
 } from './functions.js'
 export {
   createFunctionHandler,

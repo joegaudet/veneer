@@ -143,6 +143,9 @@ importers:
         specifier: ^1.11.0
         version: 1.11.0
     devDependencies:
+      '@glimmer/component':
+        specifier: 2.2.1
+        version: 2.2.1
       ember-source:
         specifier: 7.4.2
         version: 7.4.2(@glimmer/component@2.2.1)(supports-color@10.2.2)

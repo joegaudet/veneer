@@ -3,6 +3,7 @@ export {
   PROPS_MEDIA_TYPE,
   readState,
   STATE_ID,
+  type FormState,
   type StateSource,
   type VeneerRequest,
   type VeneerState,

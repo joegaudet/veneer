@@ -7,19 +7,31 @@
 // The Standard JSON Schema interface: https://standardschema.dev/json-schema (the copy in Zod is
 // `zod/v4/core/standard-schema.ts`). The library gives the JSON Schema only. The Veneer check
 // (`checkFunctionArgs`, `shapeResult`) checks each value, so each host gives the same answer.
-import type { FunctionManifest, FunctionResult, ManifestFunction } from './contract.js'
+import type {
+  FunctionManifest,
+  FunctionObjectSchema,
+  FunctionResult,
+  ManifestFunction,
+} from './contract.js'
 import {
   camelToKebab,
   checkFunctionArgs,
+  FORM_CONTENT_TYPE,
+  formArgs,
+  formCookie,
+  formValues,
   functionResultJson,
   isFunctionName,
   kebabToCamel,
   ManifestError,
   MAX_FUNCTION_BODY_BYTES,
+  parseFormBody,
   parseFunctionBody,
   parseManifest,
   renameKeys,
+  returnPath,
   shapeResult,
+  type FormFields,
 } from './functions.js'
 import type { VeneerLogger } from './host.js'
 import { isPlainObject } from './island.js'
@@ -213,6 +225,8 @@ export interface CallOutcome {
 export interface FunctionCaller {
   /** True for the name on the wire of a function of the module. */
   has(name: string): boolean
+  /** The args schema of a function of the module, for a form post. */
+  args(name: string): FunctionObjectSchema | undefined
   /**
    * The name (404), the args (422), then the run with the context and the result (500 on an
    * error, with no detail). The run gets `signal`. `wrap` gets the promise of the run, for
@@ -245,6 +259,7 @@ export function functionCaller(functions: Record<string, unknown>): FunctionCall
   const has = (name: string) => isFunctionName(name) && entries.has(name)
   return {
     has,
+    args: name => (has(name) ? entries.get(name)!.args : undefined),
     async call(name, args, context, signal, wrap = run => run) {
       if (!has(name)) return { status: 404, result: refusal('not-found') }
       const entry = entries.get(name)!
@@ -354,13 +369,54 @@ function logFailure(logger: VeneerLogger, name: string, error: unknown): void {
  * The handler of the server functions of a module. It does the checks of the wire contract in
  * this order: the Origin (403), the `Veneer-Function: 1` header (403), a declared name (404), the
  * content type (415), the size (413), the body (400), the args (422), then the function (500 on
- * an error, with no detail). It converts each schema when it starts, so a schema that the subset
+ * an error, with no detail). A form body (`application/x-www-form-urlencoded`) does not need the
+ * `Veneer-Function` header, and gets a 303 without it (see `formPost`). `multipart/form-data`
+ * gets 415. It converts each schema when it starts, so a schema that the subset
  * does not have throws a `ManifestError` here, not on a call.
  */
 export function createFunctionHandler(options: FunctionHandlerOptions): FunctionHandler {
   const caller = functionCaller(options.functions)
   const allowed = new Set(options.allowedOrigins ?? [])
   const logger = options.logger ?? console
+
+  /**
+   * The rest of a form post, after the Origin, in the order of fixtures/form-calls.json: the size
+   * (413), the form body (400), the name (404), the args (422), then the function (500). With
+   * `Veneer-Function: 1` (the JavaScript path), the answer is the JSON of a call. Else it is a 303
+   * to the return path, with the `veneer-form` cookie on a 422 or a 500.
+   */
+  const formPost: FunctionHandler = async (request, name, context) => {
+    let fields: FormFields
+    try {
+      const bytes = await readBody(request.body)
+      if (bytes === undefined) return refuse(413, 'invalid')
+      fields = parseFormBody(bytes)
+    } catch {
+      return refuse(400, 'invalid')
+    }
+    const schema = caller.args(name)
+    if (schema === undefined) return refuse(404, 'not-found')
+    const outcome = await caller.call(
+      name,
+      formArgs(schema, fields),
+      async () => context?.(),
+      request.signal,
+    )
+    if ('error' in outcome) logFailure(logger, name, outcome.error)
+    if (request.headers.get('veneer-function') === '1')
+      return answer(outcome.status, outcome.result)
+    const back = fields.filter(([field]) => field === '_veneer_return').at(-1)?.[1]
+    const headers: Record<string, string> = {
+      location: returnPath(back),
+      'cache-control': 'no-store',
+    }
+    if (!outcome.result.ok) {
+      const state = { name, error: outcome.result.error, values: formValues(schema, fields) }
+      const secure = new URL(request.url).protocol === 'https:'
+      headers['set-cookie'] = formCookie(state, { secure })
+    }
+    return new Response(null, { status: 303, headers })
+  }
 
   return async (request, name, context) => {
     // A refusal before the body check does not read the body: it cancels it, so a large body of
@@ -372,9 +428,12 @@ export function createFunctionHandler(options: FunctionHandlerOptions): Function
     const origin = request.headers.get('origin')
     if (origin === null || (origin !== new URL(request.url).origin && !allowed.has(origin)))
       return unread(403, 'forbidden')
+    const type = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
+    // A form post: a plain HTML form cannot send `Veneer-Function`, so the Origin protects it.
+    if (type === FORM_CONTENT_TYPE) return formPost(request, name, context)
+    if (type === 'multipart/form-data') return unread(415, 'invalid')
     if (request.headers.get('veneer-function') !== '1') return unread(403, 'forbidden')
     if (!caller.has(name)) return unread(404, 'not-found')
-    const type = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
     if (type !== 'application/json') return unread(415, 'invalid')
     let args: Record<string, unknown>
     try {

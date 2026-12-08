@@ -10,7 +10,7 @@ import {
   PAGE_PROPS,
   type HostApp,
 } from '../../ssr/tests/host/suite'
-import { RenderRefusedError } from '@veneer-ts/ssr'
+import { FORM_COOKIE_DELETE, RenderRefusedError } from '@veneer-ts/ssr'
 import * as fixtureFunctions from '../../ssr/tests/functions/fixture-functions'
 import { functionSuite, httpPost } from '../../ssr/tests/functions/suite'
 import { createVeneer, type ExpressVeneer } from '@veneer-ts/express'
@@ -26,6 +26,8 @@ async function start(veneer: ExpressVeneer): Promise<HostApp & { url: string }> 
     await veneer.render(req, res, PAGE_PROPS, { status: 422 })
   })
   app.get('/{*path}', async (req, res) => {
+    // A cookie of the app, set before the render.
+    if (req.get('x-app-cookie')) res.cookie('sid', '1')
     const page = hostPage(req.get(ANSWER_CASE), PAGE_PROPS)
     await veneer.render(req, res, page.props, { status: page.status })
   })
@@ -58,6 +60,25 @@ async function start(veneer: ExpressVeneer): Promise<HostApp & { url: string }> 
 hostSuite('Express', async options => start(createVeneer(options)))
 
 describe('createVeneer (Express)', () => {
+  it('keeps a cookie of the app when it deletes the veneer-form cookie', async () => {
+    const render = async () => ({
+      status: 200,
+      head: '',
+      body: '<p>Hi</p>',
+      headers: {},
+      state: { url: '/', props: {} },
+    })
+    const app = await start(createVeneer({ render }))
+    try {
+      const response = await fetch(`${app.url}/`, {
+        headers: { cookie: 'veneer-form=bad', 'x-app-cookie': '1' },
+      })
+      expect(response.headers.getSetCookie()).toEqual(['sid=1; Path=/', FORM_COOKIE_DELETE])
+    } finally {
+      await app.close()
+    }
+  })
+
   it('answers a HEAD request with the headers of the page and no body', async () => {
     const render = async () => ({
       status: 200,

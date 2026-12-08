@@ -11,6 +11,25 @@ export interface VeneerState {
    * call sends it in the `X-CSRF-Token` header.
    */
   csrf?: string
+  /**
+   * The native name of the CSRF field of the host, next to `csrf`: `authenticity_token` (Rails),
+   * `csrfmiddlewaretoken` (Django) or `_token` (Laravel). `<ServerForm>` writes the hidden field.
+   */
+  csrfField?: string
+  /** The state of the last form post that failed (the `veneer-form` cookie of the host). */
+  form?: FormState
+}
+
+/** The state of a form post that failed. The same as `FormState` of `@veneer-ts/ssr`. */
+export interface FormState {
+  /** The name of the function, in kebab case. */
+  name: string
+  error: {
+    kind: 'invalid' | 'forbidden' | 'not-found' | 'failed'
+    fields?: Record<string, string[]>
+  }
+  /** The text of each field of the form, by the name of the field. */
+  values?: Record<string, string | string[]>
 }
 
 /** The id of the state script. It is the same as `STATE_ID` of `@veneer-ts/ssr`. */
@@ -33,7 +52,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /**
  * Reads the state script of a page that the sidecar rendered. Returns undefined when the page
  * has no state script, or when its text is not a state: the app then runs without Veneer. A
- * `csrf` that is not a string is not in the result.
+ * `csrf` or a `csrfField` that is not a string, or a `form` with a bad shape, is not in the
+ * result.
  */
 export function readState(source: StateSource): VeneerState | undefined {
   const text = source.getElementById(STATE_ID)?.textContent
@@ -48,6 +68,17 @@ export function readState(source: StateSource): VeneerState | undefined {
     return undefined
   const state: VeneerState = { url: value['url'], props: value['props'] }
   if (typeof value['csrf'] === 'string') state.csrf = value['csrf']
+  if (typeof value['csrfField'] === 'string') state.csrfField = value['csrfField']
+  const form = value['form']
+  // The host checked the cookie: this check only keeps a bad shape out of the templates.
+  if (
+    isRecord(form) &&
+    typeof form['name'] === 'string' &&
+    isRecord(form['error']) &&
+    ['invalid', 'forbidden', 'not-found', 'failed'].includes(form['error']['kind'] as string) &&
+    (form['values'] === undefined || isRecord(form['values']))
+  )
+    state.form = form as unknown as FormState
   return state
 }
 

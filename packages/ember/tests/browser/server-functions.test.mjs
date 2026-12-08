@@ -4,7 +4,8 @@
 // server serves the functions of the fixtures with `createFunctionHandler` and
 // `functionsMiddleware` of @veneer-ts/ssr, as the Express adapter does. `createComment` asks for
 // a refresh: the server gives the props-only answer (`wantsProps`, `propsAnswer`) with a new
-// prop and a new CSRF token.
+// prop and a new CSRF token. The form test renders a page with `<ServerForm>` through
+// `createVeneerHost`, and posts it once with JavaScript and once with JavaScript off.
 //
 // Run it after `pnpm build`:
 //   node --test packages/ember/tests/browser/server-functions.test.mjs
@@ -12,8 +13,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { Buffer } from 'node:buffer'
 import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
+import { createRequire, register } from 'node:module'
 import { tmpdir } from 'node:os'
 import process from 'node:process'
 import { join } from 'node:path'
@@ -21,8 +23,20 @@ import { fileURLToPath } from 'node:url'
 
 const packages = fileURLToPath(new URL('../../../', import.meta.url))
 const require = createRequire(import.meta.url)
-const { createFunctionHandler, functionsMiddleware, propsAnswer, stateScript, wantsProps } =
-  await import(`${packages}ssr/dist/index.js`)
+// Node: the hooks of @veneer-ts/ssr resolve the bare Ember names to ember-source, so the form
+// test renders its app in this process.
+register(new URL(`${packages}ssr/dist/hooks.js`, 'file://'), {
+  data: { base: new URL(`${packages}ssr/package.json`, 'file://').href },
+})
+const {
+  createFunctionHandler,
+  createVeneerHost,
+  functionsMiddleware,
+  propsAnswer,
+  stateScript,
+  wantsProps,
+} = await import(`${packages}ssr/dist/index.js`)
+const { createEmberRenderer } = await import(`${packages}ssr/dist/ember.js`)
 // The six functions of the fixtures, with Zod. Node loads the TypeScript module itself.
 const functions = await import(`${packages}ssr/tests/functions/fixture-functions.ts`)
 const { bundle } = await import('./bundle.mjs')
@@ -138,6 +152,133 @@ test(
       await browser.close()
       host?.close()
       rmSync(folder, { recursive: true, force: true })
+    }
+  },
+)
+
+/**
+ * The Node host of the form test: the real page path of a Node adapter (`createVeneerHost` with
+ * the in-process renderer, so the page reads the `veneer-form` cookie) and the functions of the
+ * fixtures, on a free port of 127.0.0.1. `posts` has the answer of each POST.
+ */
+async function startFormHost(code) {
+  const { createApp } = await import('./form-app.mjs')
+  const host = createVeneerHost({
+    render: createEmberRenderer({ app: createApp }),
+    rootId: 'app',
+    assets: { scripts: ['/form.js'] },
+  })
+  const posts = []
+  const middleware = functionsMiddleware(createFunctionHandler({ functions }))
+  const server = createServer((req, res) => {
+    // The handler gives its headers to `writeHead`, so `getHeader` does not see them.
+    if (req.method === 'POST') {
+      const chunks = []
+      req.on('data', chunk => chunks.push(chunk))
+      const writeHead = res.writeHead.bind(res)
+      res.writeHead = (status, headers = {}) => {
+        posts.push({
+          body: Buffer.concat(chunks).toString('utf8'),
+          status,
+          mark: req.headers['veneer-function'],
+          location: headers.location,
+          cookie: headers['set-cookie'] !== undefined,
+        })
+        return writeHead(status, headers)
+      }
+    }
+    middleware(req, res, error => {
+      if (error) {
+        res.writeHead(500).end(String(error))
+        return
+      }
+      if (req.url === '/form.js') {
+        res.writeHead(200, { 'content-type': 'text/javascript' }).end(code)
+        return
+      }
+      host.page({ url: req.url, headers: req.headers }).then(
+        answer => {
+          if (answer.redirect)
+            res.writeHead(answer.status, { ...answer.headers, location: answer.location }).end()
+          else res.writeHead(answer.status, answer.headers).end(answer.html)
+        },
+        failure => res.writeHead(500).end(String(failure?.stack ?? failure)),
+      )
+    })
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  return { url: `http://127.0.0.1:${port}/`, posts, close: () => server.close() }
+}
+
+test(
+  'a ServerForm posts with fetch with JavaScript, and as a plain form with no JavaScript',
+  { timeout: 120_000 },
+  async () => {
+    let host
+    const { chromium } = require('playwright')
+    const browser = await chromium.launch()
+    try {
+      host = await startFormHost(
+        await bundle('form-entry.mjs', {
+          '@veneer-ts/ember/server-form': `${packages}ember/dist/server-form.js`,
+        }),
+      )
+
+      // With JavaScript: fetch, the value, and no reload.
+      const page = await browser.newPage()
+      const errors = []
+      page.on('pageerror', error => errors.push(error.message))
+      await page.goto(host.url)
+      await page.waitForFunction(() => globalThis.rendered !== undefined)
+      assert.equal(await page.evaluate(() => globalThis.rendered), true)
+      await page.evaluate(() => (globalThis.marker = 'no reload'))
+      await page.fill('textarea', 'Hi')
+      await page.click('button')
+      await page.waitForSelector('.value')
+      assert.equal(await page.textContent('.value'), 'Comment 3: Hi')
+      assert.equal(await page.evaluate(() => globalThis.marker), 'no reload')
+      assert.deepEqual(host.posts, [
+        // The hidden field that the client rendered, the field of the page and the textarea.
+        {
+          body: '_veneer_return=%2F&post-id=1&body=Hi',
+          status: 200,
+          mark: '1',
+          location: undefined,
+          cookie: false,
+        },
+      ])
+      assert.deepEqual(errors, [])
+      host.posts.length = 0
+
+      // With no JavaScript: the browser posts the form, the host answers 303 with the cookie,
+      // and the page after the redirect shows the error of the 422 from the cookie state.
+      const context = await browser.newContext({ javaScriptEnabled: false })
+      const plain = await context.newPage()
+      await plain.goto(host.url)
+      assert.equal(await plain.getAttribute('form', 'action'), '/_veneer/fn/create-comment')
+      assert.equal(await plain.getAttribute('input[name="_veneer_return"]', 'value'), '/')
+      await plain.click('button')
+      await plain.waitForSelector('.field')
+      assert.deepEqual(host.posts, [
+        {
+          body: '_veneer_return=%2F&post-id=1&body=',
+          status: 303,
+          mark: undefined,
+          location: '/',
+          cookie: true,
+        },
+      ])
+      assert.equal(await plain.textContent('.error'), 'Some fields are not valid.')
+      assert.equal(await plain.textContent('.field'), 'must have 1 character or more')
+      // The page deleted the cookie, so the next page shows no error.
+      assert.deepEqual(await context.cookies(), [])
+      await plain.reload()
+      assert.equal(await plain.locator('.field').count(), 0)
+      await context.close()
+    } finally {
+      await browser.close()
+      host?.close()
     }
   },
 )

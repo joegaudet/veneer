@@ -84,7 +84,11 @@ export class VeneerService {
       status: options.status,
     })
     res.statusCode = answer.status
-    for (const [name, value] of Object.entries(answer.headers)) res.setHeader(name, value)
+    for (const [name, value] of Object.entries(answer.headers)) {
+      // `setHeader` replaces: keep each cookie that the app set before the render.
+      const before = name === 'set-cookie' ? res.getHeader(name) : undefined
+      res.setHeader(name, before === undefined ? value : [before].flat().map(String).concat(value))
+    }
     if (answer.redirect) {
       res.setHeader('location', answer.location)
       res.end()

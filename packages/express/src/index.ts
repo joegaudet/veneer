@@ -40,7 +40,8 @@ export interface ExpressVeneer {
   island(req: Request, name: string, props?: Record<string, unknown>): Promise<string>
   /**
    * The middleware of the server functions: `POST /_veneer/fn/<name>`. Each other request goes
-   * to the next handler. Use it before `express.json()`: it reads the body with its 64 KB limit.
+   * to the next handler. Use it before `express.json()` and `express.urlencoded()`: it reads the
+   * body with its 64 KB limit.
    */
   functions(): RequestHandler
 }
@@ -70,7 +71,14 @@ export function createVeneer(options: VeneerOptions): ExpressVeneer {
       // `res.setHeader` and a Buffer keep the Content-Type as it is: `res.set` and `res.send` of
       // a string add `charset=utf-8` to `application/json`
       // (https://github.com/expressjs/express/blob/v5.3.0/lib/response.js, `res.header` and `res.send`).
-      for (const [name, value] of Object.entries(answer.headers)) res.setHeader(name, value)
+      for (const [name, value] of Object.entries(answer.headers)) {
+        // `setHeader` replaces: keep each cookie that the app set before the render.
+        const before = name === 'set-cookie' ? res.getHeader(name) : undefined
+        res.setHeader(
+          name,
+          before === undefined ? value : [before].flat().map(String).concat(value),
+        )
+      }
       if (answer.redirect) res.redirect(answer.status, answer.location)
       else res.status(answer.status).send(Buffer.from(answer.html))
     },

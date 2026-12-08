@@ -9,6 +9,8 @@ import type { AddressInfo } from 'node:net'
 import {
   createSidecar,
   createSidecarClient,
+  FORM_COOKIE_DELETE,
+  formCookie,
   propsAnswer,
   type Render,
   type RenderRequest,
@@ -125,6 +127,27 @@ export function propsSuite(
         expect(seen).toEqual([])
       })
     }
+
+    // A form post with no JavaScript failed: the next page reads the veneer-form cookie.
+    const form = { name: 'create-comment', error: { kind: 'failed' as const }, values: {} }
+    const cookie = `theme=dark; ${formCookie(form, { secure: false }).split(';')[0]}`
+
+    it('sends the form of the cookie to the sidecar, puts it in the state, and deletes the cookie', async () => {
+      const app = await open(options)
+      seen.length = 0
+      const response = await app.get('/posts/1', { cookie })
+      expect(response.status).toBe(200)
+      expect(seen.map(request => request.form)).toEqual([form])
+      expect(response.body).toContain('"form":{"name":"create-comment","error":{"kind":"failed"}')
+      expect(response.headers['set-cookie']).toBe(FORM_COOKIE_DELETE)
+    })
+
+    it('puts the form of the cookie in the props-only answer, and deletes the cookie', async () => {
+      const app = await open(options)
+      const response = await app.get('/posts/1', { cookie, accept: fixture.mediaType })
+      expect(response.body).toBe(propsAnswer({ url: '/posts/1', props: pageProps, form }).body)
+      expect(response.headers['set-cookie']).toBe(FORM_COOKIE_DELETE)
+    })
 
     it('gives the props when the sidecar does not run, with fallback: false', async () => {
       const app = await open({ ...down, fallback: false })

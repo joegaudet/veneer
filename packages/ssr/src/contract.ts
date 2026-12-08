@@ -12,6 +12,29 @@ export interface RenderRequest {
   headers: Record<string, string>
   /** The data that the host loaded for the page. The app reads it and does not fetch it. */
   props: Record<string, unknown>
+  /**
+   * The CSRF field of the host (Rails, Django, Laravel), when it has one: the native field name
+   * (`authenticity_token`, `csrfmiddlewaretoken`, `_token`) and the token of the session. A
+   * server form writes it as a hidden field.
+   */
+  csrf?: { field: string; token: string }
+  /** The state of the last form post that failed, from the `veneer-form` cookie. */
+  form?: FormState
+}
+
+/**
+ * The state of a form post that failed (422 or 500). The host keeps it in the `veneer-form`
+ * cookie for the next render, so the page can show the errors and the values with no JavaScript.
+ */
+export interface FormState {
+  /** The name of the function, in kebab case. */
+  name: string
+  error: FunctionError
+  /**
+   * The text of each field of the form, by the name of the field, less the `_veneer_` fields and
+   * the CSRF field. A list of the args schema has a list of texts.
+   */
+  values?: Record<string, string | string[]>
 }
 
 /** The rendered page. */
@@ -44,6 +67,13 @@ export interface VeneerState {
    * the `X-CSRF-Token` header of each server function call.
    */
   csrf?: string
+  /**
+   * The native name of the CSRF field of the host, next to `csrf`: `authenticity_token` (Rails),
+   * `csrfmiddlewaretoken` (Django) or `_token` (Laravel). A server form writes the hidden field.
+   */
+  csrfField?: string
+  /** The state of the last form post that failed, as the render request has it. */
+  form?: FormState
 }
 
 /** Renders one page. A renderer makes a new app instance for each request. */

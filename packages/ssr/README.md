@@ -434,6 +434,10 @@ It gives `page(request)` and `island(call)`. Each adapter takes the same options
   no CSRF token. The client of `@veneer-ts/ember` sends this request after a server function
   asks for a refresh. `tests/fixtures/props-answers.json` has the cases, and each Node adapter
   runs them (`tests/host/props-suite.ts`).
+- When the request has the `veneer-form` cookie of a form post that failed (see
+  [Form posts](#form-posts)), the render request gets its `form`, the state of the page and the
+  props-only answer get it after `props`, and each answer deletes the cookie with
+  `FORM_COOKIE_DELETE`. A bad cookie gives no `form`, and the answer deletes it too.
 - A result with a 3xx status and a `location` is a redirect. It gives
   `{ redirect: true, status, headers, location }`. `status` does not apply to a redirect. A
   location that is not a path on this site (`https://host/`, `//host`, `/\host`) throws an
@@ -447,6 +451,35 @@ It gives `page(request)` and `island(call)`. Each adapter takes the same options
 `island({ name, props?, headers, logger? })` gives the markup of the island. A bad name throws a
 `TypeError`, and no request goes to the renderer. When the renderer is not available, it gives
 the markup with an empty body and logs a warning.
+
+### Form posts
+
+`createFunctionHandler` (each Node adapter uses it) also takes a form post of `<ServerForm>`
+(`@veneer-ts/ember`): `POST /_veneer/fn/<name>` with
+`Content-Type: application/x-www-form-urlencoded`. The checks come in this order: the Origin
+(403), the size (413), the form body (400), the name (404), the args (422), then the function
+(500). `tests/fixtures/form-calls.json` has the cases, and each Node adapter runs the cases for
+an origin host (`tests/functions/suite.ts`).
+
+- A Node host has no CSRF token, so the Origin protects a form post. The Origin must be the
+  site or an origin of `allowedOrigins`. A request with no Origin gets 403. A plain HTML form
+  cannot send `Veneer-Function`, so a form body does not need it.
+- The host makes the args from the fields with the args schema (`formArgs`): a field name is a
+  key in kebab case (`post-id`), with a dot for a nested object (`author.name`). It drops each
+  field whose name starts with `_veneer_`.
+- With `Veneer-Function: 1` (`<ServerForm>` with JavaScript), the answer is the JSON of a call
+  (200, 422 or 500).
+- With no `Veneer-Function` header (a form with no JavaScript), the answer is a 303 to the path
+  of the `_veneer_return` field (`returnPath`: a path on this site, else `/`). After a 422 or a
+  500, the 303 sets the `veneer-form` cookie (`formCookie`) with the error and the text of the
+  fields, for 60 seconds, with `Secure` on HTTPS. The next page reads it (see `page()` above).
+- `multipart/form-data` gets 415: there are no file uploads.
+- A page with `Referrer-Policy: no-referrer` makes the browser send `Origin: null` with a form
+  post ([the Fetch standard](https://fetch.spec.whatwg.org/#serializing-a-request-origin)). The
+  host refuses it (403). Use a different policy, for example the default
+  `strict-origin-when-cross-origin`, on a page with a form.
+- Put the middleware of the functions before each body parser of the app, also before
+  `express.urlencoded()`: it reads the body itself, with the 64 KB limit.
 
 ### Runtimes with no Node API
 

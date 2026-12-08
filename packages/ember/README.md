@@ -242,6 +242,57 @@ import { createComment } from 'my-app/server-functions'
   answer that comes later does not change it.
 - `tests/browser/server-functions.test.mjs` proves it in Chromium against a Node host.
 
+### Forms with no JavaScript: `<ServerForm>`
+
+`<ServerForm>` is a form that posts to a server function. It works with no JavaScript, and
+with JavaScript the page does not load again:
+
+```gjs
+import { ServerForm } from '@veneer-ts/ember/server-form'
+import { createComment } from 'my-app/server-functions'
+
+<template>
+  <ServerForm @fn={{createComment}} as |form|>
+    <input type="hidden" name="post-id" value={{@post.id}}>
+    <textarea name="body">{{form.values.body}}</textarea>
+    {{#if form.error}}<p>{{form.error.fields.body}}</p>{{/if}}
+    <button type="submit" disabled={{form.isPending}}>Post comment</button>
+  </ServerForm>
+</template>
+```
+
+- It renders `<form method="post" action="/_veneer/fn/<name>" ...attributes>`, the hidden field
+  `_veneer_return` (the URL of the page) and the CSRF field of the host when it has one (Rails
+  `authenticity_token`, Django `csrfmiddlewaretoken`, Laravel `_token`). The server render
+  writes them, so the form works before the app boots.
+- The name of a field is the key of the args in kebab case (`post-id`), with a dot for a nested
+  object (`author.name`). A repeated field gives a list. The host converts the text of a field to
+  the type of the args schema.
+- With no JavaScript, the browser posts the form. The host answers 303 to the page. After a 422
+  or a 500, the host keeps the error and the text of the fields in the `veneer-form` cookie, and
+  the next render shows them: `form.error` and `form.values`.
+- With JavaScript, a submit posts the same body with `fetch`, with `Veneer-Function: 1` and
+  `X-CSRF-Token` when the page has a token. The block shows `isPending`, then `value` or
+  `error`. A success loads the props of the page again (see below), as the page after a post with
+  no JavaScript does.
+- `form.error` is a `ServerFunctionError` after both posts: its `fields` have the paths in camel
+  case (`postId`). `form.values` is `{}` after a post with JavaScript: the fields keep their text.
+- The `veneer` service gives the parts of the state that the component reads: `url`, `csrf`
+  (`{ field, token }`) and `form`. On the server they come from the render request, in the
+  browser from the state script.
+- The component uses `template()` of `@ember/template-compiler`
+  ([RFC 931](https://github.com/emberjs/rfcs/blob/main/text/0931-template-compiler-api.md)). A
+  build that compiles `template()` in the code of an addon compiles it ahead of time. Without
+  that, ember-source (6.8 and 7.4) compiles the template in the browser: the bundle then has the
+  template compiler, and the compile uses `new Function`, which a Content Security Policy with no
+  `unsafe-eval` refuses. So `<ServerForm>` has its own entry, `@veneer-ts/ember/server-form`: an
+  app that does not use it does not load it. The app tree of the addon also has it at
+  `component:server-form`, for the classic resolver.
+- On a page with `Referrer-Policy: no-referrer`, a browser sends `Origin: null` with a form post,
+  and a host that checks the Origin refuses it.
+- `tests/browser/server-functions.test.mjs` posts a form in Chromium against a Node host, with
+  JavaScript and with JavaScript off.
+
 ### The refresh of the props
 
 A server function can ask the page to load its data again (`refresh()` in the function on the

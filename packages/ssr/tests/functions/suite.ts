@@ -13,6 +13,7 @@ import {
 } from '@veneer-ts/ssr'
 import * as fixtureFunctions from './fixture-functions'
 import { callFixture, caseBody } from './reference-host'
+import { formCaseRequest, formFixture } from './form-host'
 
 /** The answer of the app of the adapter. */
 export interface FunctionResponse {
@@ -129,6 +130,44 @@ export function functionSuite(
           )
           expect([origin, answer.status]).toEqual([origin, status])
         }
+      } finally {
+        await app.close()
+      }
+    })
+  })
+  // The same app gets the form post cases.
+  formSuite(name, mount)
+}
+
+/**
+ * The form post cases of fixtures/form-calls.json for an origin host (kind `all` and `origin`),
+ * through the app of the adapter. The status, the body bytes and each header of the case must be
+ * the same. A case with no `set-cookie` must give no `set-cookie`.
+ */
+export function formSuite(
+  name: string,
+  mount: (options: FunctionMount) => Promise<FunctionApp>,
+): void {
+  describe(`form posts (${name})`, () => {
+    const cases = formFixture.cases.filter(c => c.hosts !== 'csrf')
+
+    it.each(cases.map(c => [c.name, c] as const))('%s', async (_name, fixtureCase) => {
+      const logger = { warn: vi.fn(), error: vi.fn() }
+      const app = await mount({ functions: call(fixtureFunctions), logger })
+      try {
+        const { request, response } = fixtureCase
+        const { headers, body } = formCaseRequest(request, 'origin')
+        const answer = await app.post(`${formFixture.origin}${request.path}`, headers, body)
+        expect({ status: answer.status, body: answer.body }).toEqual({
+          status: response.status,
+          body: response.body,
+        })
+        for (const [header, value] of Object.entries(response.headers))
+          if (header === 'content-type')
+            expect(answer.headers[header]).toMatch(/^application\/json(;|$)/)
+          else expect([header, answer.headers[header]]).toEqual([header, value])
+        if (!('set-cookie' in response.headers))
+          expect(answer.headers['set-cookie']).toBeUndefined()
       } finally {
         await app.close()
       }

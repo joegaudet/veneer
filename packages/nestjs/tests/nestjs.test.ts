@@ -20,7 +20,12 @@ import {
 } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
-import { createSidecarClient, fallbackPageHtml, type VeneerHostOptions } from '@veneer-ts/ssr'
+import {
+  createSidecarClient,
+  fallbackPageHtml,
+  FORM_COOKIE_DELETE,
+  type VeneerHostOptions,
+} from '@veneer-ts/ssr'
 import {
   ANSWER_CASE,
   hostPage,
@@ -49,6 +54,8 @@ class HostController {
   }
 
   page(req: NestRequest, res: ServerResponse): Promise<void> {
+    // A cookie of the app, set before the render.
+    if (req.headers['x-app-cookie']) res.setHeader('set-cookie', 'sid=1')
     const page = hostPage(String(req.headers[ANSWER_CASE] ?? ''), PAGE_PROPS)
     return this.veneer.render(req, res, page.props, { status: page.status })
   }
@@ -126,6 +133,18 @@ async function down(): Promise<VeneerHostOptions> {
 }
 
 describe('VeneerModule (NestJS)', () => {
+  it('keeps a cookie of the app when it deletes the veneer-form cookie', async () => {
+    const app = await start(VeneerModule.forRoot({ ...(await down()), logger: { warn: () => {} } }))
+    try {
+      const response = await fetch(`${app.url}/`, {
+        headers: { cookie: 'veneer-form=bad', 'x-app-cookie': '1' },
+      })
+      expect(response.headers.getSetCookie()).toEqual(['sid=1', FORM_COOKIE_DELETE])
+    } finally {
+      await app.close()
+    }
+  })
+
   it('logs the warning of a fallback with the Nest logger, in the context "Veneer"', async () => {
     const warnings: unknown[][] = []
     const logger: LoggerService = {
