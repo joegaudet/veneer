@@ -15,6 +15,7 @@ import {
   parseFunctionBody,
   parseFunctionCall,
   parseManifest,
+  renameKeys,
   shapeResult,
   snakeToKebab,
   type FunctionSchema,
@@ -222,6 +223,35 @@ describe('checkFunctionArgs and shapeResult', () => {
     // JSON, because the literal `{ __proto__: … }` sets a prototype and has no key.
     expect(JSON.stringify(checked)).toBe('{"ok":false,"fields":{"__proto__":["is not allowed"]}}')
     expect(Object.getPrototypeOf(checked.ok ? {} : checked.fields)).toBe(Object.prototype)
+  })
+
+  it('does not read a key of Object.prototype as a key of the value', () => {
+    const properties: Record<string, FunctionSchema> = { 'to-string': { type: 'string' } }
+    properties['constructor'] = { type: 'string' }
+    const optional: FunctionSchema = {
+      type: 'object',
+      properties,
+      required: [],
+      additionalProperties: false,
+    }
+    expect(renameKeys(optional, {}, kebabToCamel)).toEqual({})
+    expect(shapeResult(optional, {}, kebabToCamel)).toEqual({})
+    expect(shapeResult(optional, { constructor: 'a' }, kebabToCamel)).toEqual({ constructor: 'a' })
+  })
+
+  it('reads a getter of a class instance, as an ORM model has', () => {
+    class Comment {
+      get id(): number {
+        return 3
+      }
+    }
+    const result: FunctionSchema = {
+      type: 'object',
+      properties: { id: { type: 'integer' } },
+      required: ['id'],
+      additionalProperties: false,
+    }
+    expect(shapeResult(result, new Comment(), kebabToCamel)).toEqual({ id: 3 })
   })
 
   it('refuses a value that the result schema does not permit', () => {

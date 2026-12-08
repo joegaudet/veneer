@@ -402,6 +402,15 @@ export function checkFunctionArgs(
 }
 
 /**
+ * True when `object` has the key `key`: an own key, or a getter of a class (an ORM model). A key
+ * of `Object.prototype`, such as `constructor`, is not a key of the value.
+ */
+function hasKey(object: object, key: string): boolean {
+  if (Object.hasOwn(object, key)) return true
+  return key in object && !(key in Object.prototype)
+}
+
+/**
  * Copies a value and gives each declared key of each object a new name. `read` gives the name
  * of a key in `value`, and `write` the name in the copy. A key that the schema does not declare
  * is not copied. A value that does not have the form of the schema is copied as it is.
@@ -419,7 +428,7 @@ function walk(
   const out: Record<string, unknown> = {}
   for (const key of Object.keys(schema.properties)) {
     const from = read(key)
-    if (from in object && object[from] !== undefined)
+    if (hasKey(object, from) && object[from] !== undefined)
       out[write(key)] = walk(schema.properties[key]!, object[from], read, write)
   }
   return out
