@@ -105,6 +105,37 @@ class RackPropsTest < Minitest::Test
     assert_equal Veneer::Form::COOKIE_DELETE, response.headers["set-cookie"]
   end
 
+  # On HTTPS the page reads only __Host-veneer-form, and deletes it with Secure.
+  def test_a_page_on_https_reads_the_host_cookie
+    form = PAGE_CASES.find { |item| item.fetch("page").fetch("state").key?("form") }.fetch("page").fetch("state").fetch("form")
+    cookie = Veneer::Form.cookie(form, secure: true).split(";").first
+
+    response = get("https://app.test/posts/1", { "HTTP_COOKIE" => cookie }, props: {})
+
+    assert_equal form, @sidecar.requests.last.json.fetch("form")
+    assert_equal Veneer::Form::SECURE_COOKIE_DELETE, response.headers["set-cookie"]
+  end
+
+  def test_a_page_on_https_ignores_a_plain_cookie
+    form = PAGE_CASES.find { |item| item.fetch("page").fetch("state").key?("form") }.fetch("page").fetch("state").fetch("form")
+    cookie = Veneer::Form.cookie(form, secure: false).split(";").first
+
+    response = get("https://app.test/posts/1", { "HTTP_COOKIE" => cookie }, props: {})
+
+    refute @sidecar.requests.last.json.key?("form")
+    assert_nil response.headers["set-cookie"]
+  end
+
+  def test_a_page_on_http_ignores_the_host_cookie
+    form = PAGE_CASES.find { |item| item.fetch("page").fetch("state").key?("form") }.fetch("page").fetch("state").fetch("form")
+    cookie = Veneer::Form.cookie(form, secure: true).split(";").first
+
+    response = get("/posts/1", { "HTTP_COOKIE" => cookie, "HTTP_ACCEPT" => FIXTURE.fetch("mediaType") }, props: {})
+
+    refute_includes response.body, '"form"'
+    assert_nil response.headers["set-cookie"]
+  end
+
   def test_a_page_with_no_cookie_sends_no_form_and_sets_no_cookie
     response = get("/posts/1", {}, props: {})
 

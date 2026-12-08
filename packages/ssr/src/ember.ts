@@ -59,7 +59,10 @@ export interface VeneerRequest {
   readonly props: Readonly<Record<string, unknown>>
   /** The CSRF field of the host (Rails, Django, Laravel), when it has one. */
   readonly csrf?: Readonly<{ field: string; token: string }>
-  /** The state of the last form post that failed, from the `veneer-form` cookie. */
+  /**
+   * The state of the last form post that failed, from the form cookie (`__Host-veneer-form` on
+   * HTTPS).
+   */
   readonly form?: Readonly<FormState>
   /** The HTTP status of the page. A route sets it, for example 404. */
   status: number

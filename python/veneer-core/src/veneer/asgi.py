@@ -23,7 +23,7 @@ from typing import Any
 from urllib.parse import quote
 
 from .config import Config, forwarded_headers
-from .functions.form import FORM_COOKIE_DELETE, has_form_cookie, is_form, read_form_cookie
+from .functions.form import form_cookie_delete, has_form_cookie, is_form, read_form_cookie
 from .pages import (
     _props,
     is_path,
@@ -75,12 +75,15 @@ def request_cookie(scope: Scope) -> str:
 
 
 def form_state(scope: Scope) -> tuple[Any, list[tuple[str, str]]]:
-    """The form state of the `veneer-form` cookie of the request (or None), and the header that
-    deletes the cookie when the request has one (also a bad one).
+    """The form state of the form cookie of the request (or None), and the header that deletes
+    the cookie when the request has one (also a bad one). On HTTPS the cookie is
+    `__Host-veneer-form`, else `veneer-form`.
     """
     cookie = request_cookie(scope)
-    delete = [("set-cookie", FORM_COOKIE_DELETE)] if has_form_cookie(cookie) else []
-    return read_form_cookie(cookie), delete
+    secure = scope.get("scheme") == "https"
+    has = has_form_cookie(cookie, secure=secure)
+    delete = [("set-cookie", form_cookie_delete(secure=secure))] if has else []
+    return read_form_cookie(cookie, secure=secure), delete
 
 
 async def _send(send: Send, status: int, headers: list[tuple[str, str]], body: bytes) -> None:

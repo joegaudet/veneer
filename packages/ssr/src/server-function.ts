@@ -383,7 +383,7 @@ export function createFunctionHandler(options: FunctionHandlerOptions): Function
    * The rest of a form post, after the Origin, in the order of fixtures/form-calls.json: the size
    * (413), the form body (400), the name (404), the args (422), then the function (500). With
    * `Veneer-Function: 1` (the JavaScript path), the answer is the JSON of a call. Else it is a 303
-   * to the return path, with the `veneer-form` cookie on a 422 or a 500.
+   * to the return path, with the form cookie on a 422 or a 500 (`__Host-veneer-form` on HTTPS).
    */
   const formPost: FunctionHandler = async (request, name, context) => {
     let fields: FormFields

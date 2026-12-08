@@ -324,6 +324,9 @@ session carries the CSRF token, and the client sends it in the `X-CSRF-Token` he
 CSRF check gets the 403 answer of the contract, not the 419 page. An `Origin` header, when the
 call has one, must be the site or an origin of `veneer.functions.allowed_origins`.
 
+An origin in `allowed_origins` can send a form post with no CORS preflight: a form body does
+not need the `Veneer-Function` header. Add only the origins that you trust.
+
 ### Forms with no JavaScript
 
 A `<ServerForm>` of the Ember app posts `application/x-www-form-urlencoded` to the same
@@ -337,15 +340,20 @@ so the server render writes the hidden field. The state script has `csrf` and `c
   schema check runs. The `_veneer_` fields and `_token` are not args.
 - With `Veneer-Function: 1` (the JavaScript path), the answer is the JSON of the contract.
 - With no JavaScript, the answer is a 303 to the `_veneer_return` field (a path on this site,
-  else `/`). After a 422 or a 500, the answer also sets the `veneer-form` cookie with the error
-  and the texts. The cookie has `Secure` on HTTPS.
+  else `/`). After a 422 or a 500, the answer also sets the form cookie with the error and the
+  texts. On HTTP, the cookie is `veneer-form`. On HTTPS, it is `__Host-veneer-form` with
+  `Secure`, so a subdomain cannot set it.
+- The texts in the cookie do not include a password field: a field whose name, at its last
+  dot-separated part, matches `(^|-)password(-|$)` (`password`, `current-password`,
+  `user.password`). The args of the function keep these fields.
 - `multipart/form-data` gets 415.
-- The next page render, or props-only answer, reads the cookie, puts it in the state as `form`,
-  sends it to the sidecar, and deletes it.
+- The next page render, or props-only answer, reads the cookie of its scheme, puts it in the
+  state as `form`, sends it to the sidecar, and deletes it. It ignores the cookie of the other
+  scheme.
 
-`VeneerServiceProvider` adds `veneer-form` to the cookies that `EncryptCookies` does not encrypt,
-so the cookie has the bytes of the contract. Symfony writes each `Set-Cookie` header in its own
-form, with the same name, value and attributes.
+`VeneerServiceProvider` adds `veneer-form` and `__Host-veneer-form` to the cookies that
+`EncryptCookies` does not encrypt, so the cookie has the bytes of the contract. Symfony writes
+each `Set-Cookie` header in its own form, with the same name, value and attributes.
 
 A form post from a page with `Referrer-Policy: no-referrer` sends `Origin: null`
 (https://fetch.spec.whatwg.org/#serializing-a-request-origin). The adapter refuses it with 403.

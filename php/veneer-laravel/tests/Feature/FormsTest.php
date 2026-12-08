@@ -52,11 +52,11 @@ function laravelFormRequest(object $request): object
     return $request;
 }
 
-/** The veneer-form cookie of an answer, or null. */
+/** The form cookie of an answer (veneer-form or __Host-veneer-form), or null. */
 function formCookieOf(TestResponse $answer): ?Cookie
 {
     foreach ($answer->headers->getCookies() as $cookie) {
-        if ($cookie->getName() === Form::COOKIE) {
+        if (in_array($cookie->getName(), [Form::COOKIE, Form::SECURE_COOKIE], true)) {
             return $cookie;
         }
     }
@@ -94,36 +94,50 @@ it('answers each shared form case of a csrf host', function (object $request, ob
     }
 })->with(fn () => csrfFormCases());
 
-it('adds Secure to the cookie on HTTPS', function () {
-    $case = collect(sharedFixture('form-calls.json')->cases)->firstWhere('name', 'an exception, with no Veneer-Function: 303 with the cookie of the kind failed');
-    $request = laravelFormRequest($case->request);
-    $request->headers = (object) [...(array) $request->headers, 'origin' => 'https://app.test'];
-
-    $answer = test()->withSession(['_token' => CSRF_TOKEN])->call('POST', 'https://app.test'.$request->path, ['_token' => CSRF_TOKEN], [], [], test()->transformHeadersToServerVars([
-        'origin' => 'https://app.test', 'content-type' => Form::CONTENT_TYPE,
-    ]), $request->body);
-
-    expect($answer->getStatusCode())->toBe(303);
-    expectSameCookie(formCookieOf($answer), $case->response->headers->{'set-cookie'}.'; Secure');
-});
-
 it('does not encrypt the veneer-form cookie', function () {
     $case = collect(sharedFixture('form-calls.json')->cases)->firstWhere('name', 'an exception, with no Veneer-Function: 303 with the cookie of the kind failed');
 
     $value = formCookieOf(sendCase(laravelFormRequest($case->request)))->getValue();
 
-    expect(Form::readCookie(Form::COOKIE.'='.$value)?->name)->toBe('fail');
+    expect(Form::readCookie(Form::COOKIE.'='.$value, false)?->name)->toBe('fail');
 });
 
-it('reads the form state of each pageCookie case', function (string $cookie, ?object $form) {
-    $state = Form::readCookie($cookie);
+it('does not encrypt the __Host-veneer-form cookie on HTTPS', function () {
+    $case = collect(sharedFixture('form-calls.json')->cases)->firstWhere('name', 'an exception, with no Veneer-Function: 303 with the cookie of the kind failed');
+    $request = laravelFormRequest($case->request);
+    $request->secure = true;
+    $request->headers = (object) [...(array) $request->headers, 'origin' => 'https://app.test'];
+
+    $cookie = formCookieOf(sendCase($request));
+
+    expect($cookie->getName())->toBe(Form::SECURE_COOKIE)
+        ->and(Form::readCookie(Form::SECURE_COOKIE.'='.$cookie->getValue(), true)?->name)->toBe('fail');
+});
+
+it('keeps a field name that starts with a NUL byte in the cookie, as an unknown key', function () {
+    $request = (object) [
+        'method' => 'POST',
+        'path' => '/_veneer/fn/create-comment',
+        'headers' => (object) ['host' => 'app.test', 'origin' => 'http://app.test', 'content-type' => Form::CONTENT_TYPE],
+        'body' => '{csrfField}_veneer_return=%2F&%00x=1&post-id=1&body=x',
+    ];
+
+    $answer = sendCase(laravelFormRequest($request));
+
+    $json = '{"name":"create-comment","error":{"kind":"invalid","fields":{"\\u0000x":["is not allowed"]}},"values":{"\\u0000x":"1","post-id":"1","body":"x"}}';
+    expect($answer->getStatusCode())->toBe(303);
+    expectSameCookie(formCookieOf($answer), Form::COOKIE.'='.rtrim(strtr(base64_encode($json), '+/', '-_'), '=').'; Path=/; Max-Age=60; SameSite=Lax; HttpOnly');
+});
+
+it('reads the form state of each pageCookie case', function (string $cookie, ?object $form, bool $secure) {
+    $state = Form::readCookie($cookie, $secure);
 
     expect($state === null ? null : Veneer\Laravel\Json::stringify($state))
         ->toBe($form === null ? null : Veneer\Laravel\Json::stringify($form));
 })->with(function () {
     $cases = [];
     foreach (sharedFixture('form-calls.json')->pageCookie as $case) {
-        $cases[$case->name] = [$case->cookie, $case->form];
+        $cases[$case->name] = [$case->cookie, $case->form, $case->secure ?? false];
     }
 
     return $cases;
@@ -159,4 +173,23 @@ it('does not delete a cookie that the request does not have', function () {
     Http::fake([TestCase::SIDECAR.'/render' => Http::response(['status' => 200, 'headers' => (object) [], 'head' => '', 'body' => '', 'state' => ['url' => '/posts/1', 'props' => []]])]);
 
     expect(formCookieOf(test()->get('/posts/1')))->toBeNull();
+});
+
+it('reads and deletes the __Host-veneer-form cookie on HTTPS', function () {
+    Http::fake([TestCase::SIDECAR.'/render' => Http::response(['status' => 200, 'headers' => (object) [], 'head' => '', 'body' => '', 'state' => ['url' => '/posts/1', 'props' => []]])]);
+    $case = collect(sharedFixture('form-calls.json')->pageCookie)->firstWhere('name', 'on HTTPS, the __Host-veneer-form cookie, after a plain veneer-form cookie');
+
+    $response = test()->withHeader('Cookie', $case->cookie)->get('https://app.test/posts/1');
+
+    expect(Veneer\Laravel\Json::stringify(json_decode(Http::recorded()->last()[0]->body())->form))->toBe(Veneer\Laravel\Json::stringify($case->form));
+    expectSameCookie(formCookieOf($response), sharedFixture('form-calls.json')->deleteCookieSecure);
+});
+
+it('does not read or delete a plain veneer-form cookie on HTTPS', function () {
+    Http::fake([TestCase::SIDECAR.'/render' => Http::response(['status' => 200, 'headers' => (object) [], 'head' => '', 'body' => '', 'state' => ['url' => '/posts/1', 'props' => []]])]);
+
+    $response = test()->withHeader('Cookie', sharedFixture('form-calls.json')->pageCookie[0]->cookie)->get('https://app.test/posts/1');
+
+    expect(json_decode(Http::recorded()->last()[0]->body()))->not->toHaveProperty('form')
+        ->and(formCookieOf($response))->toBeNull();
 });

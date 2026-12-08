@@ -63,9 +63,15 @@ const nothing = (origin: string, extra: Record<string, string> = {}) => ({
 })
 const empty = new TextEncoder().encode('{"args":{}}')
 
+/** What the app of the adapter can do. `https`: it reads the scheme of the URL of `post`. */
+export interface SuiteOptions {
+  https?: boolean
+}
+
 export function functionSuite(
   name: string,
   mount: (options: FunctionMount) => Promise<FunctionApp>,
+  options: SuiteOptions = {},
 ): void {
   describe(`server functions (${name})`, () => {
     const cases = callFixture.cases.filter(c => c.hosts !== 'csrf')
@@ -136,7 +142,7 @@ export function functionSuite(
     })
   })
   // The same app gets the form post cases.
-  formSuite(name, mount)
+  formSuite(name, mount, options)
 }
 
 /**
@@ -147,9 +153,11 @@ export function functionSuite(
 export function formSuite(
   name: string,
   mount: (options: FunctionMount) => Promise<FunctionApp>,
+  { https = false }: SuiteOptions = {},
 ): void {
   describe(`form posts (${name})`, () => {
-    const cases = formFixture.cases.filter(c => c.hosts !== 'csrf')
+    // An HTTPS case (`secure`) runs only on an app that reads the scheme of the URL.
+    const cases = formFixture.cases.filter(c => c.hosts !== 'csrf' && (https || !c.request.secure))
 
     it.each(cases.map(c => [c.name, c] as const))('%s', async (_name, fixtureCase) => {
       const logger = { warn: vi.fn(), error: vi.fn() }
@@ -157,7 +165,8 @@ export function formSuite(
       try {
         const { request, response } = fixtureCase
         const { headers, body } = formCaseRequest(request, 'origin')
-        const answer = await app.post(`${formFixture.origin}${request.path}`, headers, body)
+        const site = request.secure ? headers['origin']! : formFixture.origin
+        const answer = await app.post(`${site}${request.path}`, headers, body)
         expect({ status: answer.status, body: answer.body }).toEqual({
           status: response.status,
           body: response.body,

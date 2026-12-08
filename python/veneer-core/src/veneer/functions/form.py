@@ -23,10 +23,17 @@ from .wire import _type_of, is_function_name, js_number, to_json
 
 #: The content type of a form post. A parameter, such as `charset=UTF-8`, is permitted.
 FORM_CONTENT_TYPE = "application/x-www-form-urlencoded"
-#: The name of the cookie of a failed form post.
+#: The name of the cookie of a failed form post on HTTP.
 FORM_COOKIE = "veneer-form"
-#: The Set-Cookie value that deletes the `veneer-form` cookie.
+#: The name of the cookie on HTTPS. A `__Host-` cookie is `Secure`, has `Path=/` and no `Domain`,
+#: so a subdomain cannot set it.
+FORM_COOKIE_HTTPS = f"__Host-{FORM_COOKIE}"
+#: The Set-Cookie value that deletes the `veneer-form` cookie on HTTP.
 FORM_COOKIE_DELETE = f"{FORM_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly"
+#: The Set-Cookie value that deletes the `__Host-veneer-form` cookie on HTTPS.
+FORM_COOKIE_DELETE_HTTPS = (
+    f"{FORM_COOKIE_HTTPS}=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly; Secure"
+)
 #: The most bytes of the JSON of the cookie with the values. Above it, the values are left out.
 MAX_FORM_COOKIE_JSON_BYTES = 3000
 
@@ -103,6 +110,9 @@ def _field_schema(
 
 
 _INTEGER = re.compile(r"-?(0|[1-9][0-9]*)")
+#: The most characters of an integer text that converts, as in the reference. A longer text stays
+#: text (`int()` of Python raises above 4300 digits).
+_MAX_INTEGER_TEXT = 17
 _NUMBER = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?")
 
 
@@ -121,7 +131,8 @@ def _from_text(schema: Mapping[str, Any], text: str) -> Any:
     if text == "" and (nullable or name == "null"):
         return None
     if name == "integer":
-        return int(text) if _INTEGER.fullmatch(text) else text
+        convert = len(text) <= _MAX_INTEGER_TEXT and _INTEGER.fullmatch(text)
+        return int(text) if convert else text
     if name == "number":
         return float(text) if _NUMBER.fullmatch(text) else text
     if name == "boolean":
@@ -197,16 +208,24 @@ def form_args(
     return args
 
 
+_PASSWORD = re.compile(r"(^|-)password(-|$)")
+
+
+def _is_password(name: str) -> bool:
+    """True for a field whose name, at its last dot-separated part, is a password name."""
+    return _PASSWORD.search(name.rsplit(".", 1)[-1]) is not None
+
+
 def form_values(
     schema: Mapping[str, Any], fields: FormFields, csrf_field: str | None = None
 ) -> dict[str, str | list[str]]:
     """The texts of a form post for the `values` of the cookie, by field name: a list of texts
-    for a list of the schema, else the last text. It drops the `_veneer_` fields and the CSRF
-    field.
+    for a list of the schema, else the last text. It drops the `_veneer_` fields, the CSRF field
+    and each password field (`password`, `current-password`, `user.password`; not `passwords`).
     """
     values: dict[str, str | list[str]] = {}
     for name, text in fields:
-        if _dropped(name, csrf_field):
+        if _dropped(name, csrf_field) or _is_password(name):
             continue
         found = _field_schema(schema, name)
         if found is None or "items" not in found[1]:
@@ -287,8 +306,8 @@ def _error(error: Mapping[str, Any]) -> dict[str, Any]:
 def form_cookie(state: Mapping[str, Any], *, secure: bool) -> str:
     """The Set-Cookie value of a failed form post: the JSON of the state (keys in the order
     `name`, `error`, `values`, as `JSON.stringify` writes them) in base64url with no padding,
-    `Path=/; Max-Age=60; SameSite=Lax; HttpOnly`, and `Secure` on HTTPS. When the JSON has more
-    than 3000 UTF-8 bytes, it leaves out `values`.
+    `Path=/; Max-Age=60; SameSite=Lax; HttpOnly`. On HTTPS, the name is `__Host-veneer-form` and
+    the cookie has `Secure`. When the JSON has more than 3000 UTF-8 bytes, it leaves out `values`.
     """
     short = {"name": state["name"], "error": _error(state["error"])}
     values = state.get("values")
@@ -297,9 +316,14 @@ def form_cookie(state: Mapping[str, Any], *, secure: bool) -> str:
     if len(data) > MAX_FORM_COOKIE_JSON_BYTES:
         data = to_json(short).encode("utf-8")
     value = base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
-    return f"{FORM_COOKIE}={value}; Path=/; Max-Age=60; SameSite=Lax; HttpOnly" + (
-        "; Secure" if secure else ""
-    )
+    if secure:
+        return f"{FORM_COOKIE_HTTPS}={value}; Path=/; Max-Age=60; SameSite=Lax; HttpOnly; Secure"
+    return f"{FORM_COOKIE}={value}; Path=/; Max-Age=60; SameSite=Lax; HttpOnly"
+
+
+def form_cookie_delete(*, secure: bool) -> str:
+    """The Set-Cookie value that deletes the form cookie of the scheme of the request."""
+    return FORM_COOKIE_DELETE_HTTPS if secure else FORM_COOKIE_DELETE
 
 
 _BASE64URL = re.compile(r"[A-Za-z0-9_-]+")
@@ -309,28 +333,30 @@ def _refuse_constant(name: str) -> Any:
     raise ValueError(f"{name} is not JSON")
 
 
-def _cookie_value(header: str | None) -> str | None:
-    """The value of the first `veneer-form` cookie of a Cookie header, or None."""
+def _cookie_value(header: str | None, secure: bool) -> str | None:
+    """The value of the first form cookie of the scheme in a Cookie header, or None."""
+    wanted = FORM_COOKIE_HTTPS if secure else FORM_COOKIE
     for part in (header or "").split(";"):
         name, equals, value = part.partition("=")
-        if equals and name.strip() == FORM_COOKIE:
+        if equals and name.strip() == wanted:
             return value.strip()
     return None
 
 
-def has_form_cookie(header: str | None) -> bool:
-    """True when a Cookie header has a `veneer-form` cookie, also with a bad value."""
-    return _cookie_value(header) is not None
+def has_form_cookie(header: str | None, *, secure: bool) -> bool:
+    """True when a Cookie header has the form cookie of the scheme, also with a bad value."""
+    return _cookie_value(header, secure) is not None
 
 
-def read_form_cookie(header: str | None) -> FormState | None:
-    """The form state of the first `veneer-form` cookie of a Cookie header, or None when there
-    is none or its value is bad. The cookie comes from the client, so it checks the value as
+def read_form_cookie(header: str | None, *, secure: bool) -> FormState | None:
+    """The form state of the first form cookie of a Cookie header, or None when there is none or
+    its value is bad. On HTTPS (`secure`) it reads only `__Host-veneer-form`, else only
+    `veneer-form`. The cookie comes from the client, so it checks the value as
     strictly as `parseRenderRequest`: base64url with no padding, UTF-8, JSON,
     `parse_form_state()`. Give it the raw header: a parsed cookie jar keeps the last cookie of a
     name.
     """
-    value = _cookie_value(header)
+    value = _cookie_value(header, secure)
     if value is None or not _BASE64URL.fullmatch(value) or len(value) % 4 == 1:
         return None
     try:

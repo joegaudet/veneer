@@ -42,6 +42,11 @@ export interface HostResponse {
 export interface HostApp {
   /** Sends `GET path` with the headers, with the test tool of the framework. */
   get(path: string, headers: Record<string, string>): Promise<HostResponse>
+  /**
+   * Sends `GET path` as an HTTPS request: an `https:` URL, or `X-Forwarded-Proto: https` to an app
+   * that trusts the proxy. The props suite needs it.
+   */
+  getHttps?(path: string, headers: Record<string, string>): Promise<HostResponse>
   /** Stops the app. */
   close(): Promise<void>
 }

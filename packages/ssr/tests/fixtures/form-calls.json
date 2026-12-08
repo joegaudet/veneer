@@ -1,13 +1,13 @@
 {
   "about": [
-    "The form post cases of the server functions. A server form posts application/x-www-form-urlencoded to the endpoint of the function. Each host adapter declares the functions of function-manifest.json, as function-calls.json tells, runs each case for its kind of host (\"all\", \"csrf\" or \"origin\"), and compares the status, the headers of \"headers\" and the bytes of the body.",
+    "The form post cases of the server functions. A server form posts application/x-www-form-urlencoded to the endpoint of the function. Each host adapter declares the functions of function-manifest.json, as function-calls.json tells, runs each case for its kind of host (\"all\", \"csrf\" or \"origin\"), and compares the status, the headers of \"headers\" and the bytes of the body. A case with \"secure\": true is an HTTPS request: its Origin is https://app.test, and each host sends it through its real stack as HTTPS.",
     "Placeholders. A host replaces each \"{csrf}\" (in a header or in the body) with a correct CSRF token of the session, with percent escapes in the body. A host that checks the CSRF token replaces \"{csrfField}\" in the body with \"<csrfField>=<token>&\", with its own field name; a host that checks the Origin removes \"{csrfField}\". \"padTo\" adds spaces at the end of the body until the body has that count of bytes.",
     "The checks, in this order: the Origin (403: a host that checks the Origin needs it; a host that checks the CSRF token refuses only an Origin that is there and is not the site), the content type (multipart/form-data gets 415), the size (413), the form body (400: bad UTF-8, also after the percent escapes, or a % that is not an escape), the CSRF token on a host that checks it (403: the x-csrf-token header or the last value of the CSRF field), the name (404), the args (422), then the function (500). A host that checks the Origin does not need the Veneer-Function header for a form body. Each case fails one check only, so a host whose framework checks the CSRF token first gives the same answer.",
-    "The args. The host drops each field whose name starts with _veneer_, and the CSRF field. A name is a kebab key path, with a dot for each nested object (author.name). A list gets the texts of its repeated fields, in order; each other key gets the last text. integer: the text must match ^-?(0|[1-9][0-9]*)$, number: ^-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?$, boolean: true or on is true and false is false, an integer value of an enum: the integer; else the value stays text and the schema check refuses it. An empty text of a nullable type is null (this rule is first). An empty text of an optional key gives no key. A boolean key that is not in the form is false, in each object that the form has. A name that is not a declared path is a key of the args with its full name, so the schema check says \"is not allowed\".",
-    "The answer. With the header Veneer-Function: 1 (the JavaScript path), the host answers the JSON of the contract, as for a JSON call: the content type application/json (a charset parameter is permitted) and Cache-Control: no-store. With no Veneer-Function header, a 200 is a 303 to the return path with no Set-Cookie header, and a 422 or a 500 is a 303 to the return path with the Set-Cookie header of the veneer-form cookie. A 303 has an empty body. 400, 403, 404, 413 and 415 are always the JSON of the contract.",
+    "The args. The host drops each field whose name starts with _veneer_, and the CSRF field. A name is a kebab key path, with a dot for each nested object (author.name). A list gets the texts of its repeated fields, in order; each other key gets the last text. integer: the text must match ^-?(0|[1-9][0-9]*)$ and have 17 characters or fewer (with the sign), so a longer text stays text and does not crash the host, number: ^-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?$ (a number text whose value is not finite, for example 400 digits, gets \"must be a number\"), boolean: true or on is true and false is false, an integer value of an enum: the integer; else the value stays text and the schema check refuses it. An empty text of a nullable type is null (this rule is first). An empty text of an optional key gives no key. A boolean key that is not in the form is false, in each object that the form has. A name that is not a declared path is a key of the args with its full name, so the schema check says \"is not allowed\". This is also true for a name with a NUL byte (%00x).",
+    "The answer. With the header Veneer-Function: 1 (the JavaScript path), the host answers the JSON of the contract, as for a JSON call: the content type application/json (a charset parameter is permitted) and Cache-Control: no-store. With no Veneer-Function header, a 200 is a 303 to the return path with no Set-Cookie header, and a 422 or a 500 is a 303 to the return path with the Set-Cookie header of the form cookie. A 303 has an empty body. 400, 403, 404, 413 and 415 are always the JSON of the contract.",
     "The return path is the last value of the _veneer_return field when it matches ^/(?![/\\\\])[\\x21-\\x7e]*$, else /.",
-    "The veneer-form cookie: the JSON {\"name\",\"error\":{\"kind\",\"fields\"},\"values\"} with no spaces, with the characters as they are (no \\u escapes, no escape of /), in base64url with no padding, then \"; Path=/; Max-Age=60; SameSite=Lax; HttpOnly\". The request is http, so the cookie has no Secure; on HTTPS it ends in \"; Secure\". values has the text of each field, less the _veneer_ fields and the CSRF field: a list of texts for a list of the schema, else the last text. When the JSON has more than 3000 UTF-8 bytes, the cookie leaves out values. The next render of a page deletes the cookie with \"deleteCookie\".",
-    "pageCookie: each host reads the Cookie header \"cookie\" and gets the form state \"form\", or no state (null) for a bad value. It reads the first veneer-form cookie only, and checks it as strictly as a render request: base64url with no padding, UTF-8, JSON, and the keys and types of the contract."
+    "The form cookie: the JSON {\"name\",\"error\":{\"kind\",\"fields\"},\"values\"} with no spaces, with the characters as they are (no \\u escapes, no escape of /), in base64url with no padding. On HTTP, the cookie is veneer-form=<value>; Path=/; Max-Age=60; SameSite=Lax; HttpOnly. On HTTPS, the cookie is __Host-veneer-form=<value>; Path=/; Max-Age=60; SameSite=Lax; HttpOnly; Secure (a __Host- cookie has Secure, Path=/ and no Domain, so a subdomain cannot set it). values has the text of each field, less the _veneer_ fields, the CSRF field and each password field: a field whose name, at its last dot-separated part, matches (^|-)password(-|$) (password, current-password, user.password; not passwords). values has a list of texts for a list of the schema, else the last text. When the JSON has more than 3000 UTF-8 bytes, the cookie leaves out values. The args of the function keep the password fields. The next render of a page deletes the cookie of its own scheme when that cookie is there: with \"deleteCookie\" on HTTP and with \"deleteCookieSecure\" on HTTPS.",
+    "pageCookie: each host reads the Cookie header \"cookie\" and gets the form state \"form\", or no state (null) for a bad value. On HTTP (\"secure\": false or no \"secure\"), it reads the first veneer-form cookie only. On HTTPS (\"secure\": true), it reads the first __Host-veneer-form cookie only. It ignores the cookie of the other scheme. It checks the value as strictly as a render request: base64url with no padding, UTF-8, JSON, and the keys and types of the contract."
   ],
   "origin": "http://app.test",
   "csrfField": "authenticity_token",
@@ -913,6 +913,125 @@
         },
         "body": "{\"ok\":false,\"error\":{\"kind\":\"not-found\"}}"
       }
+    },
+    {
+      "name": "on HTTPS, the cookie is __Host-veneer-form with Secure",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "secure": true,
+        "headers": {
+          "host": "app.test",
+          "content-type": "application/x-www-form-urlencoded",
+          "origin": "https://app.test"
+        },
+        "body": "{csrfField}_veneer_return=%2Fposts%2F1&post-id=1x&body=x"
+      },
+      "response": {
+        "status": 303,
+        "headers": {
+          "location": "/posts/1",
+          "cache-control": "no-store",
+          "set-cookie": "__Host-veneer-form=eyJuYW1lIjoiY3JlYXRlLWNvbW1lbnQiLCJlcnJvciI6eyJraW5kIjoiaW52YWxpZCIsImZpZWxkcyI6eyJwb3N0LWlkIjpbIm11c3QgYmUgYW4gaW50ZWdlciJdfX0sInZhbHVlcyI6eyJwb3N0LWlkIjoiMXgiLCJib2R5IjoieCJ9fQ; Path=/; Max-Age=60; SameSite=Lax; HttpOnly; Secure"
+        },
+        "body": ""
+      }
+    },
+    {
+      "name": "the values of the cookie leave out each password field",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "content-type": "application/x-www-form-urlencoded",
+          "origin": "http://app.test"
+        },
+        "body": "{csrfField}_veneer_return=%2F&post-id=1&body=x&password=a&current-password=b&user.password=c&passwords=d"
+      },
+      "response": {
+        "status": 303,
+        "headers": {
+          "location": "/",
+          "cache-control": "no-store",
+          "set-cookie": "veneer-form=eyJuYW1lIjoiY3JlYXRlLWNvbW1lbnQiLCJlcnJvciI6eyJraW5kIjoiaW52YWxpZCIsImZpZWxkcyI6eyJwYXNzd29yZCI6WyJpcyBub3QgYWxsb3dlZCJdLCJjdXJyZW50LXBhc3N3b3JkIjpbImlzIG5vdCBhbGxvd2VkIl0sInVzZXIucGFzc3dvcmQiOlsiaXMgbm90IGFsbG93ZWQiXSwicGFzc3dvcmRzIjpbImlzIG5vdCBhbGxvd2VkIl19fSwidmFsdWVzIjp7InBvc3QtaWQiOiIxIiwiYm9keSI6IngiLCJwYXNzd29yZHMiOiJkIn19; Path=/; Max-Age=60; SameSite=Lax; HttpOnly"
+        },
+        "body": ""
+      }
+    },
+    {
+      "name": "an integer text of 5000 digits stays text",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "content-type": "application/x-www-form-urlencoded",
+          "origin": "http://app.test",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "post-id=99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999&body=x"
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json",
+          "cache-control": "no-store"
+        },
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"post-id\":[\"must be an integer\"]}}}"
+      }
+    },
+    {
+      "name": "a number text of 400 digits is not a finite number",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/echo",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/x-www-form-urlencoded",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "ratio=9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999&text=a&tags=x&color=red&author.name=A"
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json",
+          "cache-control": "no-store"
+        },
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"ratio\":[\"must be a number\"]}}}"
+      }
+    },
+    {
+      "name": "a field name with a NUL byte is an unknown key",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "content-type": "application/x-www-form-urlencoded",
+          "origin": "http://app.test",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "%00x=1&post-id=1&body=x"
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "content-type": "application/json",
+          "cache-control": "no-store"
+        },
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"\\u0000x\":[\"is not allowed\"]}}}"
+      }
     }
   ],
   "pageCookie": [
@@ -1031,6 +1150,30 @@
       "name": "a value that is not a text",
       "cookie": "veneer-form=eyJuYW1lIjoiZmFpbCIsImVycm9yIjp7ImtpbmQiOiJmYWlsZWQifSwidmFsdWVzIjp7ImEiOjF9fQ",
       "form": null
+    },
+    {
+      "name": "on HTTPS, a plain veneer-form cookie: no state",
+      "secure": true,
+      "cookie": "veneer-form=eyJuYW1lIjoiY3JlYXRlLWNvbW1lbnQiLCJlcnJvciI6eyJraW5kIjoiaW52YWxpZCIsImZpZWxkcyI6eyJwb3N0LWlkIjpbIm11c3QgYmUgYW4gaW50ZWdlciJdfX0sInZhbHVlcyI6eyJwb3N0LWlkIjoiMXgiLCJib2R5IjoieCJ9fQ",
+      "form": null
+    },
+    {
+      "name": "on HTTPS, the __Host-veneer-form cookie, after a plain veneer-form cookie",
+      "secure": true,
+      "cookie": "veneer-form=eyJuYW1lIjoiY3JlYXRlLWNvbW1lbnQiLCJlcnJvciI6eyJraW5kIjoiaW52YWxpZCIsImZpZWxkcyI6eyJwb3N0LWlkIjpbIm11c3QgYmUgYW4gaW50ZWdlciJdfX0sInZhbHVlcyI6eyJwb3N0LWlkIjoiMXgiLCJib2R5IjoieCJ9fQ; __Host-veneer-form=eyJuYW1lIjoiZmFpbCIsImVycm9yIjp7ImtpbmQiOiJmYWlsZWQifX0",
+      "form": {
+        "name": "fail",
+        "error": {
+          "kind": "failed"
+        }
+      }
+    },
+    {
+      "name": "on HTTP, a __Host-veneer-form cookie: no state",
+      "secure": false,
+      "cookie": "__Host-veneer-form=eyJuYW1lIjoiZmFpbCIsImVycm9yIjp7ImtpbmQiOiJmYWlsZWQifX0",
+      "form": null
     }
-  ]
+  ],
+  "deleteCookieSecure": "__Host-veneer-form=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly; Secure"
 }

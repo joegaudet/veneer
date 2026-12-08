@@ -16,10 +16,19 @@ module Veneer
   module Form
     # The content type of a form post. A parameter, such as charset=UTF-8, is permitted.
     CONTENT_TYPE = "application/x-www-form-urlencoded"
-    # The name of the cookie of a failed form post.
+    # The name of the cookie of a failed form post, on HTTP.
     COOKIE = "veneer-form"
-    # The Set-Cookie value that deletes the cookie.
+    # The name of the cookie on HTTPS: a __Host- cookie is Secure, has Path=/ and no Domain, so a
+    # subdomain cannot set it.
+    SECURE_COOKIE = "__Host-#{COOKIE}".freeze
+    # The Set-Cookie value that deletes the cookie, on HTTP.
     COOKIE_DELETE = "#{COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly".freeze
+    # The Set-Cookie value that deletes the cookie, on HTTPS.
+    SECURE_COOKIE_DELETE = "#{SECURE_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly; Secure".freeze
+    # A field that the values of the cookie leave out: its last dot-separated part is a password.
+    PASSWORD = /(?:\A|-)password(?:-|\z)/
+    # The most characters of an integer text that converts. A longer text stays text, as in JS.
+    MAX_INTEGER_TEXT = 17
     # The most bytes of the JSON of the cookie with the values. Above it, the values are left out.
     MAX_COOKIE_JSON_BYTES = 3000
 
@@ -93,8 +102,10 @@ module Veneer
       return nil if text == "" && (nullable || name == "null")
 
       case name
-      when "integer" then text.match?(INTEGER) ? JSON.parse(text) : text
-      when "number" then text.match?(NUMBER) ? JSON.parse(text) : text
+      when "integer" then text.length <= MAX_INTEGER_TEXT && text.match?(INTEGER) ? JSON.parse(text) : text
+      # A Float, as Number() of JS gives: a text past the range of a double is not finite, and
+      # keeps its text, so the check says "must be a number" as on the other hosts.
+      when "number" then text.match?(NUMBER) && Float(text).finite? ? Float(text) : text
       when "boolean" then { "true" => true, "on" => true, "false" => false }.fetch(text, text)
       else text
       end
@@ -153,10 +164,11 @@ module Veneer
     end
 
     # The texts of a form post for the values of the cookie, by field name: a list of texts for
-    # a list of the schema, else the last text. It drops the _veneer_ fields and the CSRF field.
+    # a list of the schema, else the last text. It drops the _veneer_ fields, the CSRF field and
+    # each password field (PASSWORD).
     def values(schema, fields, csrf_field = nil)
       fields.each_with_object({}) do |(name, text), values|
-        next if dropped?(name, csrf_field)
+        next if dropped?(name, csrf_field) || name.split(".", -1).last.to_s.match?(PASSWORD)
 
         leaf = field_schema(schema, name)&.[](1)
         if leaf&.key?("items")
@@ -175,25 +187,44 @@ module Veneer
 
     # The Set-Cookie value of a failed form post: the compact JSON of the state (keys in the
     # order name, error, values; no \u escapes, no escape of "/") in base64url with no padding,
-    # "; Path=/; Max-Age=60; SameSite=Lax; HttpOnly", and "; Secure" on HTTPS. When the JSON has
+    # "; Path=/; Max-Age=60; SameSite=Lax; HttpOnly", and "; Secure" on HTTPS, where the name is
+    # SECURE_COOKIE. When the JSON has
     # more than MAX_COOKIE_JSON_BYTES bytes, it leaves out values.
     def cookie(state, secure:)
       error = state.fetch("error").slice("kind", "fields")
       json = JSON.generate({ "name" => state.fetch("name"), "error" => error, "values" => state["values"] })
       json = JSON.generate({ "name" => state.fetch("name"), "error" => error }) if json.bytesize > MAX_COOKIE_JSON_BYTES
       value = [json].pack("m0").tr("+/", "-_").delete("=")
-      "#{COOKIE}=#{value}; Path=/; Max-Age=60; SameSite=Lax; HttpOnly#{"; Secure" if secure}"
+      "#{cookie_name(secure)}=#{value}; Path=/; Max-Age=60; SameSite=Lax; HttpOnly#{"; Secure" if secure}"
     end
 
-    # True when a Cookie header has a veneer-form cookie, with any value.
-    def cookie?(header)
-      header.to_s.split(";").any? { |part| part.split("=", 2).first.strip == COOKIE && part.include?("=") }
+    # The name of the cookie of the scheme: SECURE_COOKIE on HTTPS, else COOKIE.
+    def cookie_name(secure)
+      secure ? SECURE_COOKIE : COOKIE
     end
 
-    # The form state of the first veneer-form cookie of a Cookie header, or nil when there is none
-    # or its value is bad: base64url with no padding, UTF-8, JSON, then Form.parse_state.
-    def read_cookie(header)
-      part = header.to_s.split(";").find { |item| item.include?("=") && item.split("=", 2).first.strip == COOKIE }
+    # The Set-Cookie value that deletes the cookie of the scheme.
+    def delete_cookie(secure:)
+      secure ? SECURE_COOKIE_DELETE : COOKIE_DELETE
+    end
+
+    # The first part of a Cookie header with the cookie of the scheme, or nil.
+    def cookie_part(header, secure)
+      name = cookie_name(secure)
+      header.to_s.split(";").find { |item| item.include?("=") && item.split("=", 2).first.strip == name }
+    end
+    private_class_method :cookie_part
+
+    # True when a Cookie header has the cookie of the scheme, with any value.
+    def cookie?(header, secure:)
+      !cookie_part(header, secure).nil?
+    end
+
+    # The form state of the first cookie of the scheme (SECURE_COOKIE on HTTPS, else COOKIE) of a
+    # Cookie header, or nil when there is none or its value is bad: base64url with no padding,
+    # UTF-8, JSON, then Form.parse_state. The cookie of the other scheme does not count.
+    def read_cookie(header, secure:)
+      part = cookie_part(header, secure)
       return nil unless part
 
       value = part.split("=", 2).last.strip

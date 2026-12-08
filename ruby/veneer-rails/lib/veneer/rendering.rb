@@ -52,7 +52,9 @@ module Veneer
     #
     # When the request has the veneer-form cookie of a form post that failed, the sidecar gets its
     # form state (Veneer::Form.read_cookie) as form, the state gets it, and the response deletes
-    # the cookie. With forgery protection, the sidecar gets the CSRF field as csrf.
+    # the cookie. On HTTPS (request.ssl?), the cookie is __Host-veneer-form, and a plain
+    # veneer-form does not count; on HTTP, only veneer-form counts. With forgery protection, the
+    # sidecar gets the CSRF field as csrf.
     #
     # When the Accept header asks for the props-only answer (Veneer.wants_props?), no request goes
     # to the sidecar: the action answers Veneer.props_answer with the state of the page (the URL,
@@ -71,7 +73,7 @@ module Veneer
       return render(plain: "Not Found", status: :not_found) unless Veneer.site_path?(request.original_fullpath)
 
       csrf = veneer_csrf
-      form = Veneer::Form.read_cookie(request.get_header("HTTP_COOKIE"))
+      form = Veneer::Form.read_cookie(request.get_header("HTTP_COOKIE"), secure: request.ssl?)
       veneer_delete_form_cookie
       if Veneer.wants_props?(request.headers["Accept"])
         return veneer_render_props(veneer_state({ "url" => request.fullpath, "props" => props }, csrf, form), status || 200)
@@ -113,14 +115,14 @@ module Veneer
       form ? state.merge("form" => form) : state
     end
 
-    # Deletes the veneer-form cookie of a form post that failed, when the request has it (also
-    # with a bad value). The Set-Cookie value has the bytes of Veneer::Form::COOKIE_DELETE.
+    # Deletes the veneer-form cookie of the scheme of a form post that failed, when the request has
+    # it (also with a bad value). The Set-Cookie value has the bytes of Veneer::Form.delete_cookie.
     def veneer_delete_form_cookie
-      return unless Veneer::Form.cookie?(request.get_header("HTTP_COOKIE"))
+      return unless Veneer::Form.cookie?(request.get_header("HTTP_COOKIE"), secure: request.ssl?)
 
       # shortcut: add_header appends a list on Rack 3; Rack 2 joins with a comma. Change it if a
       # Rails app on Rack 2 must delete the cookie.
-      response.add_header("set-cookie", Veneer::Form::COOKIE_DELETE)
+      response.add_header("set-cookie", Veneer::Form.delete_cookie(secure: request.ssl?))
     end
 
     # The page of render_veneer, for the layout helpers. nil before render_veneer.

@@ -35,8 +35,11 @@ import {
 /** The injection token of the options of `VeneerModule`. */
 export const VENEER_OPTIONS: InjectionToken = Symbol('VENEER_OPTIONS')
 
-/** The request of the Express platform (`@Req()`): Nest gives an Express request. */
-export type NestRequest = IncomingMessage & { originalUrl?: string }
+/**
+ * The request of the Express platform (`@Req()`): Nest gives an Express request, and Express adds
+ * `originalUrl` and `protocol`.
+ */
+export type NestRequest = IncomingMessage & { originalUrl?: string; protocol?: string }
 
 /**
  * The options of `VeneerModule`: the pages, and the server functions. With `functions`, the
@@ -80,6 +83,8 @@ export class VeneerService {
     const answer = await this.#host.page({
       url: req.originalUrl ?? req.url ?? '/',
       headers: req.headers,
+      // The scheme picks the name of the form cookie. Behind a TLS proxy, set `trust proxy`.
+      secure: req.protocol === 'https',
       props,
       status: options.status,
     })

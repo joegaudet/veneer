@@ -22,11 +22,20 @@ final class Form
     /** The content type of a form post. A parameter, such as charset=UTF-8, is permitted. */
     public const CONTENT_TYPE = 'application/x-www-form-urlencoded';
 
-    /** The name of the cookie of a failed form post. */
+    /** The name of the cookie of a failed form post on HTTP. */
     public const COOKIE = 'veneer-form';
 
-    /** The Set-Cookie value that deletes the cookie. */
-    public const COOKIE_DELETE = self::COOKIE.'=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly';
+    /** The name of the cookie on HTTPS. A __Host- cookie has Secure, Path=/ and no Domain, so a subdomain cannot set it. */
+    public const SECURE_COOKIE = '__Host-veneer-form';
+
+    /** The attributes of the cookie on HTTP. On HTTPS, "; Secure" follows them. */
+    private const ATTRIBUTES = 'Path=/; Max-Age=60; SameSite=Lax; HttpOnly';
+
+    /** The prefix of an args or values key for a field name that starts with a NUL byte (see masked()). */
+    private const NUL_MASK = "\xFF";
+
+    /** A password field, by the last dot-separated part of its name: its text is not in `values`. */
+    private const PASSWORD = '/(?:^|-)password(?:-|$)/';
 
     /** The most bytes of the JSON of the cookie with the values. Above it, the values are left out. */
     public const MAX_COOKIE_JSON_BYTES = 3000;
@@ -34,6 +43,9 @@ final class Form
     private const KINDS = ['invalid', 'forbidden', 'not-found', 'failed'];
 
     private const INTEGER = '/\A-?(0|[1-9][0-9]*)\z/';
+
+    /** The most characters of an integer text, with the sign. A longer text stays text. */
+    private const MAX_INTEGER_LENGTH = 17;
 
     private const NUMBER = '/\A-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?\z/';
 
@@ -110,7 +122,7 @@ final class Form
             // An unknown name, a path through a text (author=x&author.name=y), or a key that an
             // earlier field set.
             if ($object === null || property_exists($object, $key)) {
-                $args->{$name} = $all[count($all) - 1];
+                $args->{self::masked($name)} = $all[count($all) - 1];
 
                 continue;
             }
@@ -134,7 +146,8 @@ final class Form
 
     /**
      * The texts of a form post for the `values` of the cookie, by field name: a list of texts for
-     * a list of the schema, else the last text. It drops the `_veneer_` fields and the CSRF field.
+     * a list of the schema, else the last text. It drops the `_veneer_` fields, the CSRF field and
+     * each password field. Give the result to unmasked() before the JSON.
      *
      * @param  list<array{0: string, 1: string}>  $fields
      */
@@ -142,10 +155,11 @@ final class Form
     {
         $values = new stdClass;
         foreach ($fields as [$name, $text]) {
-            if (self::dropped($name, $csrfField)) {
+            if (self::dropped($name, $csrfField) || preg_match(self::PASSWORD, substr((string) strrchr(".{$name}", '.'), 1)) === 1) {
                 continue;
             }
             $leaf = self::fieldSchema($schema, $name)['leaf'] ?? null;
+            $name = self::masked($name);
             if ($leaf === null || ! array_key_exists('items', $leaf)) {
                 $values->{$name} = $text;
             } elseif (is_array($values->{$name} ?? null)) {
@@ -156,6 +170,34 @@ final class Form
         }
 
         return $values;
+    }
+
+    /**
+     * PHP cannot have an object property that starts with a NUL byte, so args() and values() put
+     * NUL_MASK before such a name. parseBody() refuses bad UTF-8, so a real name never starts with it.
+     */
+    private static function masked(string $name): string
+    {
+        return str_starts_with($name, "\0") ? self::NUL_MASK.$name : $name;
+    }
+
+    /**
+     * The object for the JSON, with the true name of each masked key (see masked()): the same
+     * object when it has no masked key, else an array with the keys in the same order.
+     */
+    public static function unmasked(stdClass $object): array|stdClass
+    {
+        $entries = get_object_vars($object);
+        $masked = array_filter(array_keys($entries), fn (int|string $key) => str_starts_with((string) $key, self::NUL_MASK));
+        if ($masked === []) {
+            return $object;
+        }
+        $out = [];
+        foreach ($entries as $key => $item) {
+            $out[str_starts_with((string) $key, self::NUL_MASK) ? substr((string) $key, strlen(self::NUL_MASK)) : $key] = $item;
+        }
+
+        return $out;
     }
 
     /**
@@ -182,32 +224,45 @@ final class Form
 
     /**
      * The Set-Cookie value of a failed form post: the JSON of the state (name, error, values) in
-     * base64url with no padding, "Path=/; Max-Age=60; SameSite=Lax; HttpOnly", and "Secure" on
-     * HTTPS. When the JSON has more than 3000 bytes, it leaves out the values.
+     * base64url with no padding, then the attributes. On HTTPS, the name is __Host-veneer-form and
+     * the attributes end in "; Secure". When the JSON has more than 3000 bytes, it leaves out the values.
      *
-     * @param  array{kind: string, fields?: stdClass}  $error
+     * @param  array{kind: string, fields?: array|stdClass}  $error
      */
     public static function cookie(string $name, array $error, stdClass $values, bool $secure): string
     {
-        $json = Json::stringify(['name' => $name, 'error' => $error, 'values' => $values]);
+        $json = Json::stringify(['name' => $name, 'error' => $error, 'values' => self::unmasked($values)]);
         if (strlen($json) > self::MAX_COOKIE_JSON_BYTES) {
             $json = Json::stringify(['name' => $name, 'error' => $error]);
         }
         $value = rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
 
-        return self::COOKIE."={$value}; Path=/; Max-Age=60; SameSite=Lax; HttpOnly".($secure ? '; Secure' : '');
+        return self::cookieName($secure)."={$value}; ".self::ATTRIBUTES.($secure ? '; Secure' : '');
+    }
+
+    /** The Set-Cookie value that deletes the cookie of the scheme. */
+    public static function deleteCookie(bool $secure): string
+    {
+        return self::cookieName($secure).'=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly'.($secure ? '; Secure' : '');
+    }
+
+    /** The name of the cookie: __Host-veneer-form on HTTPS, else veneer-form. */
+    public static function cookieName(bool $secure): string
+    {
+        return $secure ? self::SECURE_COOKIE : self::COOKIE;
     }
 
     /**
-     * The form state of the first veneer-form cookie of a Cookie header, or null when there is
-     * none or its value is bad. The cookie comes from the client, so the check is as strict as
-     * the check of a render request: base64url with no padding, UTF-8, JSON, parseState().
+     * The form state of the first cookie of the scheme (cookieName()) of a Cookie header, or null
+     * when there is none or its value is bad. It ignores the cookie of the other scheme. The cookie
+     * comes from the client, so the check is as strict as the check of a render request: base64url
+     * with no padding, UTF-8, JSON, parseState().
      */
-    public static function readCookie(?string $header): ?stdClass
+    public static function readCookie(?string $header, bool $secure): ?stdClass
     {
         foreach (explode(';', (string) $header) as $part) {
             $at = strpos($part, '=');
-            if ($at === false || trim(substr($part, 0, $at)) !== self::COOKIE) {
+            if ($at === false || trim(substr($part, 0, $at)) !== self::cookieName($secure)) {
                 continue;
             }
             $value = trim(substr($part, $at + 1));
@@ -228,10 +283,10 @@ final class Form
         return null;
     }
 
-    /** True when a Cookie header has a veneer-form cookie, also with a bad value. */
-    public static function hasCookie(?string $header): bool
+    /** True when a Cookie header has the cookie of the scheme (cookieName()), also with a bad value. */
+    public static function hasCookie(?string $header, bool $secure): bool
     {
-        return preg_match('/(?:\A|;)\s*'.preg_quote(self::COOKIE, '/').'\s*=/', (string) $header) === 1;
+        return preg_match('/(?:\A|;)\s*'.preg_quote(self::cookieName($secure), '/').'\s*=/', (string) $header) === 1;
     }
 
     /**
@@ -349,7 +404,7 @@ final class Form
 
         // json_decode() gives a float for an integer beyond PHP_INT_MAX, as Number() does in JavaScript.
         return match ($type) {
-            'integer' => preg_match(self::INTEGER, $text) === 1 ? json_decode($text) : $text,
+            'integer' => strlen($text) <= self::MAX_INTEGER_LENGTH && preg_match(self::INTEGER, $text) === 1 ? json_decode($text) : $text,
             'number' => preg_match(self::NUMBER, $text) === 1 ? json_decode($text) : $text,
             'boolean' => match ($text) {
                 'true', 'on' => true,

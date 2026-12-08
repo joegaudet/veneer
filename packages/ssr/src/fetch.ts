@@ -30,6 +30,8 @@ export {
   FORM_CONTENT_TYPE,
   FORM_COOKIE,
   FORM_COOKIE_DELETE,
+  FORM_COOKIE_DELETE_SECURE,
+  FORM_COOKIE_SECURE,
   formArgs,
   formCookie,
   formValues,

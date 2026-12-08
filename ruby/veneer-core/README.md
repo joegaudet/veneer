@@ -384,13 +384,19 @@ is a kebab key path (`post-id`, `author.name`). Repeated fields make a list. The
 
 - With `Veneer-Function: 1` (the JavaScript path of the form), the answer is the JSON of a call.
 - With no `Veneer-Function` header, the answer is `303 See Other` to the path of the
-  `_veneer_return` field (else `/`). On a 422 or a 500, the answer also sets the cookie
-  `veneer-form` for 60 seconds, with the error and the text of the fields (`Secure` on HTTPS).
+  `_veneer_return` field (else `/`). On a 422 or a 500, the answer also sets a cookie for 60
+  seconds, with the error and the text of the fields. On HTTP, the cookie is `veneer-form`. On
+  HTTPS, the cookie is `__Host-veneer-form` with `Secure`, so a subdomain cannot set it. The
+  cookie does not keep the text of a password field (`password`, `current-password`,
+  `user.password`; not `passwords`). The function gets all the fields.
 - 400, 403, 404, 413 and 415 are always the JSON of a call.
 
-The next page render (`Veneer::Rack.page`) reads the cookie, sends its state to the sidecar as
+The next page render (`Veneer::Rack.page`) reads the cookie of its scheme only, sends its state to the sidecar as
 `form`, puts it in the state script after the props, and deletes the cookie. The props-only
 answer does the same. The page then shows the errors and the values with no JavaScript.
+
+An origin in `allowed_origins` can send a form post with no CORS preflight: a form body does not
+need `Veneer-Function: 1`. Put only origins that you trust in `allowed_origins`.
 
 A page with `Referrer-Policy: no-referrer` makes the browser send `Origin: null` with a form post
 (https://fetch.spec.whatwg.org/#serializing-a-request-origin). The middleware refuses it with 403. Use a different policy, for example `strict-origin-when-cross-origin` (the default of the

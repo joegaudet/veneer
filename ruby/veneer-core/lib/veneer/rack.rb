@@ -52,7 +52,9 @@ module Veneer
     #
     # When the request has the veneer-form cookie of a form post that failed, the sidecar gets
     # its form state as form (Veneer::Form.read_cookie), the state gets it after the props, and
-    # the response deletes the cookie (Veneer::Form::COOKIE_DELETE), also when its value is bad.
+    # the response deletes the cookie (Veneer::Form.delete_cookie), also when its value is bad.
+    # On HTTPS (rack.url_scheme), the cookie is __Host-veneer-form, and a plain veneer-form does
+    # not count; on HTTP, only veneer-form counts.
     #
     # When the URL of the request is not a path on this site (for example "//host/x"), the
     # response is 404 and no request goes to the sidecar. The response to a HEAD request has no
@@ -64,7 +66,7 @@ module Veneer
       url = fullpath(env)
       return not_found(env) unless Veneer.site_path?(url)
 
-      form = Veneer::Form.read_cookie(env["HTTP_COOKIE"])
+      form = Veneer::Form.read_cookie(env["HTTP_COOKIE"], secure: secure?(env))
       if Veneer.wants_props?(env["HTTP_ACCEPT"])
         state = { "url" => url, "props" => props, "form" => form }.compact
         answer_status, headers, json = Veneer.props_answer(state, status || 200)
@@ -85,15 +87,22 @@ module Veneer
       [status || result.status, headers, body(env) { Veneer.page_html(result, assets:, lang:, root_id:) }]
     end
 
-    # The headers with the Set-Cookie value that deletes the veneer-form cookie, when the request
-    # has the cookie (also with a bad value).
+    # True for an HTTPS request, as Veneer::Rack::Functions tells it.
+    def self.secure?(env)
+      env["rack.url_scheme"] == "https"
+    end
+    private_class_method :secure?
+
+    # The headers with the Set-Cookie value that deletes the veneer-form cookie of the scheme, when
+    # the request has that cookie (also with a bad value).
     def self.delete_form_cookie(env, headers)
-      return headers unless Veneer::Form.cookie?(env["HTTP_COOKIE"])
+      return headers unless Veneer::Form.cookie?(env["HTTP_COOKIE"], secure: secure?(env))
 
       existing = headers["set-cookie"]
       # shortcut: a Set-Cookie of the sidecar too gives an Array (Rack 3); Rack 2 needs a String
       # with a newline. Change it if a Rack 2 app sets cookies from the Ember app.
-      headers.merge("set-cookie" => existing ? [*existing, Veneer::Form::COOKIE_DELETE] : Veneer::Form::COOKIE_DELETE)
+      delete = Veneer::Form.delete_cookie(secure: secure?(env))
+      headers.merge("set-cookie" => existing ? [*existing, delete] : delete)
     end
     private_class_method :delete_form_cookie
 

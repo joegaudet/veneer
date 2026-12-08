@@ -59,6 +59,8 @@ export const veneer: FastifyPluginAsync<VeneerOptions> = async (app, options) =>
       const answer = await host.page({
         url: this.request.url,
         headers: this.request.headers,
+        // The scheme picks the name of the form cookie. Behind a TLS proxy, set `trustProxy`.
+        secure: this.request.protocol === 'https',
         props,
         status: render?.status,
         logger: options.logger ?? this.log,

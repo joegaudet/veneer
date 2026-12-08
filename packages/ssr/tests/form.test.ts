@@ -3,6 +3,8 @@ import {
   checkFunctionArgs,
   FORM_CONTENT_TYPE,
   FORM_COOKIE_DELETE,
+  FORM_COOKIE_DELETE_SECURE,
+  FORM_COOKIE_SECURE,
   formArgs,
   formCookie,
   formValues,
@@ -47,6 +49,23 @@ describe('parseFormBody', () => {
 })
 
 describe('formArgs', () => {
+  it('keeps the text of an integer with more than 17 characters', () => {
+    expect(formArgs(echo, fields('count=12345678901234567'))['count']).toBe(
+      Number('12345678901234567'),
+    )
+    expect(formArgs(echo, fields('count=-1234567890123456'))['count']).toBe(-1234567890123456)
+    expect(formArgs(echo, fields('count=123456789012345678'))['count']).toBe('123456789012345678')
+    expect(formArgs(echo, fields('count=-12345678901234567'))['count']).toBe('-12345678901234567')
+    expect(formArgs(echo, fields(`count=${'9'.repeat(5000)}`))['count']).toBe('9'.repeat(5000))
+  })
+
+  it('reads many fields of one name in linear time', () => {
+    const many = Array.from({ length: 30_000 }, () => ['tags', 'x'] as [string, string])
+    const start = performance.now()
+    expect((formArgs(echo, many)['tags'] as string[]).length).toBe(30_000)
+    expect(performance.now() - start).toBeLessThan(200)
+  })
+
   it('converts each type of the schema', () => {
     const args = formArgs(
       echo,
@@ -158,6 +177,17 @@ describe('formValues', () => {
     expect(Object.keys(values)).toEqual(['tags', 'text', 'zeta', 'author.name'])
   })
 
+  it('leaves out each password field, at the last part of its name', () => {
+    const values = formValues(
+      echo,
+      fields(
+        'password=a&password-confirmation=b&current-password=c&new-password=d&user.password=e&text=1&passwords=f&passwordx=g&a.passwords=h',
+      ),
+    )
+    expect(values).toEqual({ text: '1', passwords: 'f', passwordx: 'g', 'a.passwords': 'h' })
+    expect(formArgs(echo, fields('password=a'))['password']).toBe('a')
+  })
+
   it('keeps the field __proto__ as a key', () => {
     const values = formValues(echo, fields('__proto__=x'))
     expect(Object.getPrototypeOf(values)).toBe(Object.prototype)
@@ -204,7 +234,7 @@ describe('the veneer-form cookie', () => {
       `veneer-form=${b64(json)}; Path=/; Max-Age=60; SameSite=Lax; HttpOnly`,
     )
     expect(formCookie(state, { secure: true })).toBe(
-      `veneer-form=${b64(json)}; Path=/; Max-Age=60; SameSite=Lax; HttpOnly; Secure`,
+      `__Host-veneer-form=${b64(json)}; Path=/; Max-Age=60; SameSite=Lax; HttpOnly; Secure`,
     )
     expect(formCookie(state, { secure: false })).not.toContain('=;')
   })
@@ -224,10 +254,20 @@ describe('the veneer-form cookie', () => {
   })
 
   it('reads the state back from a Cookie header', () => {
-    const value = formCookie(state, { secure: false }).split(';')[0]!
-    expect(readFormCookie(value)).toEqual(state)
-    expect(readFormCookie(`a=1; ${value}; b=2`)).toEqual(state)
-    expect(readFormCookie(`${value}; veneer-form=x`)).toEqual(state)
+    const http = { secure: false }
+    const value = formCookie(state, http).split(';')[0]!
+    expect(readFormCookie(value, http)).toEqual(state)
+    expect(readFormCookie(`a=1; ${value}; b=2`, http)).toEqual(state)
+    expect(readFormCookie(`${value}; veneer-form=x`, http)).toEqual(state)
+  })
+
+  it('reads only the cookie of the scheme of the request', () => {
+    const plain = formCookie(state, { secure: false }).split(';')[0]!
+    const host = formCookie(state, { secure: true }).split(';')[0]!
+    expect(readFormCookie(host, { secure: true })).toEqual(state)
+    expect(readFormCookie(`${plain}; ${host}`, { secure: true })).toEqual(state)
+    expect(readFormCookie(plain, { secure: true })).toBeUndefined()
+    expect(readFormCookie(host, { secure: false })).toBeUndefined()
   })
 
   it('gives undefined for a missing or bad cookie', () => {
@@ -248,11 +288,15 @@ describe('the veneer-form cookie', () => {
       json({ name: 'nothing', error: { kind: 'invalid', fields: { a: [1] } } }),
       json({ name: 'nothing', error: { kind: 'failed' }, values: { a: 1 } }),
     ])
-      expect(readFormCookie(header), String(header)).toBeUndefined()
+      expect(readFormCookie(header, { secure: false }), String(header)).toBeUndefined()
   })
 
   it('has the value that deletes the cookie', () => {
     expect(FORM_COOKIE_DELETE).toBe('veneer-form=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly')
+    expect(FORM_COOKIE_SECURE).toBe('__Host-veneer-form')
+    expect(FORM_COOKIE_DELETE_SECURE).toBe(
+      '__Host-veneer-form=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly; Secure',
+    )
   })
 
   it('is in the fetch entry too', () => {
@@ -264,5 +308,6 @@ describe('the veneer-form cookie', () => {
     expect(fetchEntry.returnPath).toBe(returnPath)
     expect(fetchEntry.FORM_CONTENT_TYPE).toBe(FORM_CONTENT_TYPE)
     expect(fetchEntry.FORM_COOKIE_DELETE).toBe(FORM_COOKIE_DELETE)
+    expect(fetchEntry.FORM_COOKIE_DELETE_SECURE).toBe(FORM_COOKIE_DELETE_SECURE)
   })
 })

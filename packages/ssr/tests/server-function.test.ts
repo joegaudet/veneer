@@ -149,12 +149,12 @@ describe('a form post on a Node host', () => {
   it('gives the cookie Secure on HTTPS', async () => {
     const response = await post('https://app.test/_veneer/fn/fail')
     expect(response.status).toBe(303)
-    expect(response.headers.get('set-cookie')).toMatch(/; HttpOnly; Secure$/)
+    expect(response.headers.get('set-cookie')).toMatch(/^__Host-veneer-form=.*; HttpOnly; Secure$/)
   })
 
   it('gives no Secure on HTTP', async () => {
     const response = await post('http://app.test/_veneer/fn/fail')
-    expect(response.headers.get('set-cookie')).toMatch(/; HttpOnly$/)
+    expect(response.headers.get('set-cookie')).toMatch(/^veneer-form=.*; HttpOnly$/)
   })
 
   it('refuses a multipart form with no Veneer-Function header (415)', async () => {
@@ -254,19 +254,23 @@ describe('the body of a refused call', () => {
 })
 
 // The handler with no framework: each case as a Web Request.
-functionSuite('fetch handler', async ({ functions, logger, allowedOrigins }) => {
-  const handler = createFunctionHandler({ functions, logger, allowedOrigins })
-  return {
-    async post(url, headers, body) {
-      const request = new Request(url, { method: 'POST', headers, body })
-      const name = new URL(url).pathname.slice(FUNCTION_PREFIX.length)
-      const response = await handler(request, name, () => ({ user: headers['x-user'] }))
-      return {
-        status: response.status,
-        headers: Object.fromEntries(response.headers),
-        body: await response.text(),
-      }
-    },
-    close: async () => {},
-  }
-})
+functionSuite(
+  'fetch handler',
+  async ({ functions, logger, allowedOrigins }) => {
+    const handler = createFunctionHandler({ functions, logger, allowedOrigins })
+    return {
+      async post(url, headers, body) {
+        const request = new Request(url, { method: 'POST', headers, body })
+        const name = new URL(url).pathname.slice(FUNCTION_PREFIX.length)
+        const response = await handler(request, name, () => ({ user: headers['x-user'] }))
+        return {
+          status: response.status,
+          headers: Object.fromEntries(response.headers),
+          body: await response.text(),
+        }
+      },
+      close: async () => {},
+    }
+  },
+  { https: true },
+)

@@ -31,7 +31,10 @@ export interface VeneerRequest {
   props: Record<string, unknown>
   /** The CSRF field of the host (Rails, Django, Laravel), when it has one. */
   csrf?: { field: string; token: string }
-  /** The state of the last form post that failed, from the `veneer-form` cookie. */
+  /**
+   * The state of the last form post that failed, from the form cookie (`__Host-veneer-form` on
+   * HTTPS).
+   */
   form?: FormState
   status: number
 }

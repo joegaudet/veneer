@@ -16,7 +16,10 @@ export interface VeneerState {
    * `csrfmiddlewaretoken` (Django) or `_token` (Laravel). `<ServerForm>` writes the hidden field.
    */
   csrfField?: string
-  /** The state of the last form post that failed (the `veneer-form` cookie of the host). */
+  /**
+   * The state of the last form post that failed (the form cookie of the host: `veneer-form`, or
+   * `__Host-veneer-form` on HTTPS).
+   */
   form?: FormState
 }
 

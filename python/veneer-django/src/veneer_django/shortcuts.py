@@ -19,7 +19,7 @@ from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.middleware.csrf import get_token
 from django.utils.cache import patch_vary_headers
 from django.utils.safestring import SafeString, mark_safe
-from veneer.functions.form import FORM_COOKIE_DELETE, has_form_cookie, read_form_cookie
+from veneer.functions.form import form_cookie_delete, has_form_cookie, read_form_cookie
 
 from . import client
 from .conf import veneer_settings
@@ -74,14 +74,15 @@ def render(
     # One token for the render request and the state: each `get_token()` gives a new mask.
     csrf = {"field": CSRF_FIELD, "token": get_token(request)}
     cookie = request.META.get("HTTP_COOKIE")
-    form = read_form_cookie(cookie)
+    secure = request.is_secure()
+    form = read_form_cookie(cookie, secure=secure)
     if veneer.wants_props(request.headers.get("Accept")):
         state = veneer.page_state({"url": url, "props": dict(props)}, csrf, form)
         answer = veneer.props_answer(state, status, DjangoJSONEncoder)
         response = HttpResponse(answer.body, status=answer.status)
         for name, value in answer.headers.items():
             response[name] = value
-        return _delete_form_cookie(response, cookie)
+        return _delete_form_cookie(response, cookie, secure)
 
     try:
         page = veneer.render_page(
@@ -107,14 +108,14 @@ def render(
     if page.location is None:
         # https://docs.djangoproject.com/en/stable/ref/utils/#django.utils.cache.patch_vary_headers
         patch_vary_headers(response, ("Accept",))
-        _delete_form_cookie(response, cookie)
+        _delete_form_cookie(response, cookie, secure)
     return response
 
 
-def _delete_form_cookie(response: HttpResponse, cookie: str | None) -> HttpResponse:
+def _delete_form_cookie(response: HttpResponse, cookie: str | None, secure: bool) -> HttpResponse:
     # A raw Set-Cookie header: `delete_cookie()` adds `expires` and changes the order.
-    if has_form_cookie(cookie):
-        response["Set-Cookie"] = FORM_COOKIE_DELETE
+    if has_form_cookie(cookie, secure=secure):
+        response["Set-Cookie"] = form_cookie_delete(secure=secure)
     return response
 
 

@@ -17,7 +17,7 @@ module Veneer
   # parse of the body, in the header or in the
   # field request_forgery_protection_token. Then the checks of Veneer::Functions.form_answer:
   # with Veneer-Function: 1 the answer is JSON, else a 303 to the return path (the veneer-form
-  # cookie on a 422 or a 500, Secure on HTTPS).
+  # cookie on a 422 or a 500: __Host-veneer-form with Secure on HTTPS).
   #
   # A function of Veneer.config.js_functions_manifest goes to the sidecar after the same checks,
   # with the context of Veneer.config.function_context (see Veneer::JsFunctions.forward).

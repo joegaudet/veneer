@@ -18,7 +18,8 @@ async function start(
   options: VeneerHostOptions,
   server: FastifyServerOptions = {},
 ): Promise<HostApp> {
-  const app = Fastify(server)
+  // `request.protocol` reads X-Forwarded-Proto from a trusted proxy: `getHttps` uses it.
+  const app = Fastify({ trustProxy: true, ...server })
   await app.register(veneer, options)
   app.get<{ Params: { name: string } }>('/islands/:name', async (request, reply) => {
     const island = await reply.veneerIsland(request.params.name, ISLAND_PROPS)
@@ -33,17 +34,19 @@ async function start(
     reply.code(500).type('text/plain').send(`caught ${error.name}: ${error.message}`),
   )
   await app.ready()
+  const get = async (url: string, headers: Record<string, string>) => {
+    const response = await app.inject({ method: 'GET', url, headers })
+    return {
+      status: response.statusCode,
+      headers: Object.fromEntries(
+        Object.entries(response.headers).map(([name, value]) => [name, String(value)]),
+      ),
+      body: response.body,
+    }
+  }
   return {
-    async get(url, headers) {
-      const response = await app.inject({ method: 'GET', url, headers })
-      return {
-        status: response.statusCode,
-        headers: Object.fromEntries(
-          Object.entries(response.headers).map(([name, value]) => [name, String(value)]),
-        ),
-        body: response.body,
-      }
-    },
+    get,
+    getHttps: (url, headers) => get(url, { ...headers, 'x-forwarded-proto': 'https' }),
     close: () => app.close(),
   }
 }

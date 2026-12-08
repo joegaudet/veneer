@@ -269,8 +269,10 @@ import { createComment } from 'my-app/server-functions'
   object (`author.name`). A repeated field gives a list. The host converts the text of a field to
   the type of the args schema.
 - With no JavaScript, the browser posts the form. The host answers 303 to the page. After a 422
-  or a 500, the host keeps the error and the text of the fields in the `veneer-form` cookie, and
-  the next render shows them: `form.error` and `form.values`.
+  or a 500, the host keeps the error and the text of the fields in the `veneer-form` cookie
+  (`__Host-veneer-form` on HTTPS), and the next render shows them: `form.error` and
+  `form.values`. The cookie does not keep the text of a password field, so `form.values` has no
+  password.
 - With JavaScript, a submit posts the same body with `fetch`, with `Veneer-Function: 1` and
   `X-CSRF-Token` when the page has a token. The block shows `isPending`, then `value` or
   `error`. A success loads the props of the page again (see below), as the page after a post with

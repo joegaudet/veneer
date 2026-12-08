@@ -44,7 +44,7 @@ class FunctionsTest < Minitest::Test
     [response.headers["set-cookie"].split(";").first, token]
   end
 
-  def call(request, cookie:, token:, scheme: "http")
+  def call(request, cookie:, token:, scheme: request["secure"] ? "https" : "http")
     env = Rack::MockRequest.env_for("#{scheme}://app.test#{request.fetch("path")}", method: request.fetch("method"),
                                                                               input: FunctionFixtures.body(request))
     env["HTTP_COOKIE"] = cookie if cookie
@@ -138,6 +138,40 @@ class FunctionsTest < Minitest::Test
     assert_includes set_cookies(response.headers), FormFixtures::FIXTURE.fetch("deleteCookie")
   end
 
+  # On HTTPS the page reads only __Host-veneer-form, and deletes it with Secure.
+  def test_a_page_on_https_reads_the_host_cookie
+    form = FormFixtures::FIXTURE.fetch("pageCookie").first.fetch("form")
+    @sidecar.answer_json(200, PAGE)
+    cookie = Veneer::Form.cookie(form, secure: true).split(";").first
+
+    response = Rack::MockRequest.new(Rails.application).get("https://app.test/posts/1", "HTTP_COOKIE" => cookie)
+
+    assert_equal form, @sidecar.requests.last.json.fetch("form")
+    assert_includes set_cookies(response.headers), Veneer::Form::SECURE_COOKIE_DELETE
+    assert_empty set_cookies(response.headers).grep(/\Aveneer-form=/)
+  end
+
+  def test_a_page_on_https_ignores_a_plain_cookie
+    @sidecar.answer_json(200, PAGE)
+    cookie = FormFixtures::FIXTURE.fetch("pageCookie").first.fetch("cookie")
+
+    response = Rack::MockRequest.new(Rails.application).get("https://app.test/posts/1", "HTTP_COOKIE" => cookie)
+
+    refute @sidecar.requests.last.json.key?("form")
+    assert_empty set_cookies(response.headers).grep(/veneer-form=/)
+  end
+
+  def test_a_page_on_http_ignores_the_host_cookie
+    form = FormFixtures::FIXTURE.fetch("pageCookie").first.fetch("form")
+    @sidecar.answer_json(200, PAGE)
+    cookie = Veneer::Form.cookie(form, secure: true).split(";").first
+
+    response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1", "HTTP_COOKIE" => cookie)
+
+    refute @sidecar.requests.last.json.key?("form")
+    assert_empty set_cookies(response.headers).grep(/veneer-form=/)
+  end
+
   def test_a_page_with_no_cookie_sets_no_form_cookie
     @sidecar.answer_json(200, PAGE)
 
@@ -164,7 +198,7 @@ class FunctionsTest < Minitest::Test
       assert_equal expected.fetch("location"), headers["location"]
     end
     assert_equal "no-store", headers["cache-control"]
-    assert_equal [expected["set-cookie"]].compact, set_cookies(headers).grep(/\Aveneer-form=/)
+    assert_equal [expected["set-cookie"]].compact, set_cookies(headers).grep(/\A(__Host-)?veneer-form=/)
   end
 
   FormFixtures.cases("csrf").each do |entry|
@@ -195,7 +229,8 @@ class FunctionsTest < Minitest::Test
 
     assert_equal 303, status
     assert_equal "/posts", headers["location"]
-    assert set_cookies(headers).grep(/\Aveneer-form=/).first.end_with?("; HttpOnly; Secure")
+    assert_empty set_cookies(headers).grep(/\Aveneer-form=/)
+    assert set_cookies(headers).grep(/\A__Host-veneer-form=/).first.end_with?("; HttpOnly; Secure")
   end
 
   def test_the_state_script_has_no_csrf_token_when_the_app_has_no_forgery_protection

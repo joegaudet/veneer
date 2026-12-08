@@ -18,13 +18,17 @@ export interface RenderRequest {
    * server form writes it as a hidden field.
    */
   csrf?: { field: string; token: string }
-  /** The state of the last form post that failed, from the `veneer-form` cookie. */
+  /**
+   * The state of the last form post that failed, from the form cookie (`__Host-veneer-form` on
+   * HTTPS).
+   */
   form?: FormState
 }
 
 /**
- * The state of a form post that failed (422 or 500). The host keeps it in the `veneer-form`
- * cookie for the next render, so the page can show the errors and the values with no JavaScript.
+ * The state of a form post that failed (422 or 500). The host keeps it in the form cookie
+ * (`veneer-form`, or `__Host-veneer-form` on HTTPS) for the next render, so the page can show the
+ * errors and the values with no JavaScript.
  */
 export interface FormState {
   /** The name of the function, in kebab case. */

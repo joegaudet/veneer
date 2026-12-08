@@ -19,7 +19,7 @@ import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from test_functions import app as functions_app
-from veneer.functions.form import FORM_COOKIE_DELETE
+from veneer.functions.form import FORM_COOKIE_DELETE, FORM_COOKIE_DELETE_HTTPS
 
 import veneer_fastapi
 from veneer_fastapi import Config
@@ -57,7 +57,8 @@ def post(request: dict[str, Any], base_url: str = "http://app.test", **headers: 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["name"])
 def test_each_case(case):
-    response = post(case["request"])
+    request = case["request"]
+    response = post(request, "https://app.test" if request.get("secure") else "http://app.test")
     expected = case["response"]
     assert response.status_code == expected["status"]
     assert response.content == expected["body"].encode("utf-8")
@@ -65,12 +66,6 @@ def test_each_case(case):
         assert response.headers[name] == value
     if "set-cookie" not in expected["headers"]:
         assert "set-cookie" not in response.headers
-
-
-def test_the_cookie_has_secure_on_https():
-    case = next(case for case in CASES if case["request"]["path"].endswith("/fail"))
-    response = post(case["request"], "https://app.test", origin="https://app.test")
-    assert response.headers["set-cookie"] == case["response"]["headers"]["set-cookie"] + "; Secure"
 
 
 # ---------- the form state in a page render ----------
@@ -121,3 +116,22 @@ def test_the_props_answer_has_the_form_and_deletes_the_cookie(sidecar):
     assert response.json() == {"url": "/posts/1", "props": {"a": 1}, "form": FORM}
     assert response.headers["set-cookie"] == FORM_COOKIE_DELETE
     assert sidecar.requests == []
+
+
+@pytest.mark.parametrize(
+    ("cookie", "base_url", "form", "delete"),
+    [
+        (f"__Host-{COOKIE}", "https://app.test", FORM, FORM_COOKIE_DELETE_HTTPS),
+        (COOKIE, "https://app.test", None, None),
+        (f"__Host-{COOKIE}", "http://app.test", None, None),
+    ],
+)
+def test_a_page_reads_and_deletes_only_the_cookie_of_its_scheme(
+    sidecar, cookie, base_url, form, delete
+):
+    app = page_app(Config(sidecar_url=sidecar.url, timeout=1))
+    headers = {"cookie": cookie, "accept": "application/vnd.veneer.props+json"}
+    with TestClient(app, base_url=base_url) as client:
+        response = client.get("/posts/1", headers=headers)
+    assert response.json().get("form") == form
+    assert response.headers.get("set-cookie") == delete

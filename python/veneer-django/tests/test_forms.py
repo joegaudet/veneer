@@ -22,7 +22,7 @@ from django.middleware.csrf import get_token
 from django.test import Client
 from django.urls import path
 from test_functions import urlpatterns as function_urls
-from veneer.functions.form import FORM_COOKIE_DELETE
+from veneer.functions.form import FORM_COOKIE_DELETE, FORM_COOKIE_DELETE_HTTPS
 
 import veneer_django
 
@@ -88,7 +88,7 @@ def post(client: Client, request: dict[str, Any], **extra: Any) -> Any:
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["name"])
 def test_each_case(client, case):
-    response = post(client, case["request"])
+    response = post(client, case["request"], secure=case["request"].get("secure", False))
     expected = case["response"]
     assert response.status_code == expected["status"]
     assert response.content == expected["body"].encode("utf-8")
@@ -96,14 +96,6 @@ def test_each_case(client, case):
         assert response[name] == value
     if "set-cookie" not in expected["headers"]:
         assert not response.has_header("set-cookie")
-
-
-def test_the_cookie_has_secure_on_https(client):
-    case = next(case for case in CASES if case["request"]["path"].endswith("/fail"))
-    request = {**case["request"], "headers": {**case["request"]["headers"]}}
-    request["headers"]["origin"] = "https://app.test"
-    response = post(client, request, secure=True)
-    assert response["set-cookie"] == case["response"]["headers"]["set-cookie"] + "; Secure"
 
 
 # ---------- the form state in a page render ----------
@@ -145,3 +137,24 @@ def test_the_props_answer_has_the_form_and_deletes_the_cookie(client, veneer, si
     assert json.loads(response.content)["form"] == FORM
     assert response["set-cookie"] == FORM_COOKIE_DELETE
     assert sidecar.requests == []
+
+
+ACCEPT = "application/vnd.veneer.props+json"
+
+
+@pytest.mark.parametrize(
+    ("name", "secure", "form", "delete"),
+    [
+        ("__Host-veneer-form", True, FORM, FORM_COOKIE_DELETE_HTTPS),
+        ("veneer-form", True, None, None),
+        ("__Host-veneer-form", False, None, None),
+    ],
+)
+def test_a_page_reads_and_deletes_only_the_cookie_of_its_scheme(
+    client, veneer, sidecar, name, secure, form, delete
+):
+    client.cookies[name] = COOKIE.partition("=")[2]
+    headers = {"accept": ACCEPT}
+    response = client.get("/posts/1", HTTP_HOST="app.test", headers=headers, secure=secure)
+    assert json.loads(response.content).get("form") == form
+    assert response.get("set-cookie") == delete

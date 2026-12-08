@@ -317,18 +317,28 @@ token in `X-CSRF-Token` or in the field `request_forgery_protection_token`. It r
 after the size check of the body. With no forgery protection, the `Origin` must be there, and
 `Veneer-Function: 1` is not necessary. A `multipart/form-data` body gets 415.
 
+The filters of your app run before the check of the form token. For a form post with no `Origin`
+(permitted with forgery protection), no check of the controller runs before your filters. Do not
+let a filter change data on such a request.
+
 The controller makes the args from the fields with the args schema of the function (see the
 README of veneer-core for the rules).
 
 - With `Veneer-Function: 1` (the JavaScript path of the form), the answer is the JSON of a call.
 - With no `Veneer-Function` header, the answer is `303 See Other` to the path of the
-  `_veneer_return` field (else `/`). On a 422 or a 500, the answer also sets the cookie
-  `veneer-form` for 60 seconds, with the error and the text of the fields (`Secure` on HTTPS).
+  `_veneer_return` field (else `/`). On a 422 or a 500, the answer also sets a cookie for 60
+  seconds, with the error and the text of the fields. On HTTP, the cookie is `veneer-form`. On
+  HTTPS, the cookie is `__Host-veneer-form` with `Secure`, so a subdomain cannot set it. The
+  cookie does not keep the text of a password field (`password`, `current-password`,
+  `user.password`; not `passwords`). The function gets all the fields.
 - 400, 403, 404, 413 and 415 are always the JSON of a call.
 
-The next `render_veneer` reads the cookie, sends its state to the sidecar as `form`, puts it in
+The next `render_veneer` reads the cookie of its scheme only, sends its state to the sidecar as `form`, puts it in
 the state script after `csrf` and `csrfField`, and deletes the cookie. The props-only answer does
 the same.
+
+An origin in `Veneer.config.allowed_origins` can send a form post with no CORS preflight: a form body does not
+need `Veneer-Function: 1`. Put only origins that you trust in `allowed_origins`.
 
 A page with `Referrer-Policy: no-referrer` makes the browser send `Origin: null` with a form post
 (https://fetch.spec.whatwg.org/#serializing-a-request-origin). The controller refuses it with 403. The default policy of Rails (`strict-origin-when-cross-origin`) sends the `Origin`.

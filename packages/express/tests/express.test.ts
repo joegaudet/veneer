@@ -18,6 +18,8 @@ import { createVeneer, type ExpressVeneer } from '@veneer-ts/express'
 /** The host app of the suite on a real Express server on port 0. Fetch sends the requests. */
 async function start(veneer: ExpressVeneer): Promise<HostApp & { url: string }> {
   const app = express()
+  // `req.protocol` reads X-Forwarded-Proto from a trusted proxy: `getHttps` uses it.
+  app.set('trust proxy', 'loopback')
   app.get('/islands/:name', async (req, res) => {
     const island = await veneer.island(req, req.params.name, ISLAND_PROPS)
     res.type('html').send(`<section>${island}</section>`)
@@ -41,14 +43,8 @@ async function start(veneer: ExpressVeneer): Promise<HostApp & { url: string }> 
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   return {
     url,
-    async get(path, headers) {
-      const response = await fetch(`${url}${path}`, { headers, redirect: 'manual' })
-      return {
-        status: response.status,
-        headers: Object.fromEntries(response.headers),
-        body: await response.text(),
-      }
-    },
+    get: (path, headers) => fetchPage(url, path, headers),
+    getHttps: (path, headers) => fetchPage(url, path, { ...headers, 'x-forwarded-proto': 'https' }),
     close: () =>
       new Promise<void>(done => {
         server.closeAllConnections()
@@ -214,3 +210,12 @@ describe('veneer.functions() (Express)', () => {
     expect(() => veneer.functions()).toThrow('give the functions option to createVeneer')
   })
 })
+
+async function fetchPage(url: string, path: string, headers: Record<string, string>) {
+  const response = await fetch(`${url}${path}`, { headers, redirect: 'manual' })
+  return {
+    status: response.status,
+    headers: Object.fromEntries(response.headers),
+    body: await response.text(),
+  }
+}

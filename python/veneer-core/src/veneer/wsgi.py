@@ -23,7 +23,7 @@ from typing import Any
 from urllib.parse import quote
 
 from .config import Config, forwarded_headers
-from .functions.form import FORM_COOKIE_DELETE, has_form_cookie, is_form, read_form_cookie
+from .functions.form import form_cookie_delete, has_form_cookie, is_form, read_form_cookie
 from .pages import (
     _props,
     is_path,
@@ -122,8 +122,10 @@ def render(
         start_response(status_line(404), [("content-type", "text/plain; charset=utf-8")])
         return [b"Not Found"]
     cookie = environ.get("HTTP_COOKIE")
-    form = read_form_cookie(cookie)
-    delete = [("set-cookie", FORM_COOKIE_DELETE)] if has_form_cookie(cookie) else []
+    secure = environ.get("wsgi.url_scheme") == "https"
+    form = read_form_cookie(cookie, secure=secure)
+    has = has_form_cookie(cookie, secure=secure)
+    delete = [("set-cookie", form_cookie_delete(secure=secure))] if has else []
     if wants_props(environ.get("HTTP_ACCEPT")):
         state = page_state({"url": url, "props": _props(props)}, form=form)
         answer = props_answer(state, status, config.encoder)

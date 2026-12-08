@@ -114,7 +114,7 @@ function sendCase(object $request): Illuminate\Testing\TestResponse
     }
 
     return test()->withSession(['_token' => CSRF_TOKEN])
-        ->call($request->method, 'http://'.$request->headers->host.$request->path, $parameters, [], [], $server, $body);
+        ->call($request->method, (($request->secure ?? false) ? 'https://' : 'http://').$request->headers->host.$request->path, $parameters, [], [], $server, $body);
 }
 
 /** A port with no server: a connection to it is refused. */

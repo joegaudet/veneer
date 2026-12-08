@@ -43,28 +43,30 @@ hostSuite('Next.js', async options => {
     return veneer.render(request, props, { status })
   }
 
+  const send = async (url: string, headers: Record<string, string>) => {
+    const request = new NextRequest(url, { headers })
+    const name = /^\/islands\/([^/]+)$/.exec(request.nextUrl.pathname)?.[1]
+    const [handler, params]: [Handler, Record<string, string>] = name
+      ? [island, { name: decodeURIComponent(name) }]
+      : request.nextUrl.pathname === '/form'
+        ? [form, {}]
+        : [page, {}]
+    let response: Response
+    try {
+      response = await handler(request, { params: Promise.resolve(params) })
+    } catch (error) {
+      const { name: type, message } = error as Error
+      response = new Response(`caught ${type}: ${message}`, { status: 500 })
+    }
+    return {
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: await response.text(),
+    }
+  }
   return {
-    async get(path, headers) {
-      const request = new NextRequest(`http://next.test${path}`, { headers })
-      const name = /^\/islands\/([^/]+)$/.exec(request.nextUrl.pathname)?.[1]
-      const [handler, params]: [Handler, Record<string, string>] = name
-        ? [island, { name: decodeURIComponent(name) }]
-        : request.nextUrl.pathname === '/form'
-          ? [form, {}]
-          : [page, {}]
-      let response: Response
-      try {
-        response = await handler(request, { params: Promise.resolve(params) })
-      } catch (error) {
-        const { name: type, message } = error as Error
-        response = new Response(`caught ${type}: ${message}`, { status: 500 })
-      }
-      return {
-        status: response.status,
-        headers: Object.fromEntries(response.headers),
-        body: await response.text(),
-      }
-    },
+    get: (path, headers) => send(`http://next.test${path}`, headers),
+    getHttps: (path, headers) => send(`https://next.test${path}`, headers),
     close: async () => {},
   }
 })

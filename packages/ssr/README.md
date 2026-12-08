@@ -434,10 +434,13 @@ It gives `page(request)` and `island(call)`. Each adapter takes the same options
   no CSRF token. The client of `@veneer-ts/ember` sends this request after a server function
   asks for a refresh. `tests/fixtures/props-answers.json` has the cases, and each Node adapter
   runs them (`tests/host/props-suite.ts`).
-- When the request has the `veneer-form` cookie of a form post that failed (see
+- When the request has the form cookie of a form post that failed (see
   [Form posts](#form-posts)), the render request gets its `form`, the state of the page and the
   props-only answer get it after `props`, and each answer deletes the cookie with
-  `FORM_COOKIE_DELETE`. A bad cookie gives no `form`, and the answer deletes it too.
+  `FORM_COOKIE_DELETE`. A bad cookie gives no `form`, and the answer deletes it too. Give
+  `secure: true` to `page()` for an HTTPS request: the page then reads only the
+  `__Host-veneer-form` cookie and deletes it with `FORM_COOKIE_DELETE_SECURE`. On HTTP, the page
+  reads only the `veneer-form` cookie.
 - A result with a 3xx status and a `location` is a redirect. It gives
   `{ redirect: true, status, headers, location }`. `status` does not apply to a redirect. A
   location that is not a path on this site (`https://host/`, `//host`, `/\host`) throws an
@@ -463,7 +466,9 @@ an origin host (`tests/functions/suite.ts`).
 
 - A Node host has no CSRF token, so the Origin protects a form post. The Origin must be the
   site or an origin of `allowedOrigins`. A request with no Origin gets 403. A plain HTML form
-  cannot send `Veneer-Function`, so a form body does not need it.
+  cannot send `Veneer-Function`, so a form body does not need it. So an origin of
+  `allowedOrigins` can send a form post with no CORS preflight. Add only the origins that you
+  trust.
 - The host makes the args from the fields with the args schema (`formArgs`): a field name is a
   key in kebab case (`post-id`), with a dot for a nested object (`author.name`). It drops each
   field whose name starts with `_veneer_`.
@@ -471,8 +476,12 @@ an origin host (`tests/functions/suite.ts`).
   (200, 422 or 500).
 - With no `Veneer-Function` header (a form with no JavaScript), the answer is a 303 to the path
   of the `_veneer_return` field (`returnPath`: a path on this site, else `/`). After a 422 or a
-  500, the 303 sets the `veneer-form` cookie (`formCookie`) with the error and the text of the
-  fields, for 60 seconds, with `Secure` on HTTPS. The next page reads it (see `page()` above).
+  500, the 303 sets the form cookie (`formCookie`) with the error and the text of the fields,
+  for 60 seconds. On HTTP, the cookie is `veneer-form`. On HTTPS, the cookie is
+  `__Host-veneer-form` with `Secure`, so a subdomain cannot set it. The text of a password field
+  (`password`, `current-password`, `user.password`) is not in the cookie. The next page reads the
+  cookie (see `page()` above).
+- An integer text of more than 17 characters stays text, so the schema check refuses it.
 - `multipart/form-data` gets 415: there are no file uploads.
 - A page with `Referrer-Policy: no-referrer` makes the browser send `Origin: null` with a form
   post ([the Fetch standard](https://fetch.spec.whatwg.org/#serializing-a-request-origin)). The

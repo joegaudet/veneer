@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { FORM_COOKIE_DELETE, MAX_FUNCTION_BODY_BYTES, readFormCookie } from '@veneer-ts/ssr'
+import {
+  FORM_COOKIE_DELETE,
+  FORM_COOKIE_DELETE_SECURE,
+  MAX_FUNCTION_BODY_BYTES,
+  readFormCookie,
+} from '@veneer-ts/ssr'
 import { formCall, formFixture } from './functions/form-host'
 
 // The TS reference of fixtures/form-calls.json. Each host adapter runs the same cases.
@@ -7,6 +12,7 @@ describe('the form post cases of form-calls.json', () => {
   it('has the limits and the delete cookie of the contract', () => {
     expect(formFixture.maxBodyBytes).toBe(MAX_FUNCTION_BODY_BYTES)
     expect(formFixture.deleteCookie).toBe(FORM_COOKIE_DELETE)
+    expect(formFixture.deleteCookieSecure).toBe(FORM_COOKIE_DELETE_SECURE)
   })
 
   for (const kind of ['csrf', 'origin'] as const) {
@@ -18,8 +24,8 @@ describe('the form post cases of form-calls.json', () => {
 
   it.each(formFixture.pageCookie.map(c => [c.name, c] as const))(
     'the page reads the cookie: %s',
-    (_name, { cookie, form }) => {
-      expect(readFormCookie(cookie) ?? null).toEqual(form)
+    (_name, { cookie, form, secure = false }) => {
+      expect(readFormCookie(cookie, { secure }) ?? null).toEqual(form)
     },
   )
 })

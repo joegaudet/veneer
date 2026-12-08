@@ -27,7 +27,14 @@ from test_wsgi import call
 import veneer.asgi
 import veneer.wsgi
 from veneer import Config
-from veneer.functions.form import FORM_COOKIE_DELETE, form_cookie, read_form_cookie
+from veneer.functions.form import (
+    FORM_COOKIE_DELETE,
+    FORM_COOKIE_DELETE_HTTPS,
+    form_args,
+    form_cookie,
+    form_values,
+    read_form_cookie,
+)
 
 TESTS = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("VENEER_ROOT") or TESTS.parents[2])
@@ -48,6 +55,7 @@ def test_the_fixture_has_cases_of_each_kind():
     assert len(CASES) == len(FIXTURE["cases"]) - 4
     assert {case["hosts"] for case in CASES} == {"all", "origin"}
     assert FIXTURE["deleteCookie"] == FORM_COOKIE_DELETE
+    assert FIXTURE["deleteCookieSecure"] == FORM_COOKIE_DELETE_HTTPS
 
 
 def body_of(request: dict[str, Any]) -> bytes:
@@ -86,6 +94,8 @@ def wsgi_post(app: Any, request: dict[str, Any], **environ: Any) -> tuple[int, d
         **{"wsgi.input": io.BytesIO(body)},
     )
     values.pop("HTTP_HOST", None)
+    if request.get("secure"):
+        values["wsgi.url_scheme"] = "https"
     for name, value in headers_of(request).items():
         key = name.upper().replace("-", "_")
         values[key if key == "CONTENT_TYPE" else f"HTTP_{key}"] = value
@@ -112,7 +122,8 @@ def test_each_case_on_wsgi(case):
 async def test_each_case_on_asgi(case):
     request = case["request"]
     transport = httpx.ASGITransport(app=veneer.asgi.functions(functions, not_found))
-    async with httpx.AsyncClient(transport=transport, base_url="http://app.test") as client:
+    base_url = "https://app.test" if request.get("secure") else "http://app.test"
+    async with httpx.AsyncClient(transport=transport, base_url=base_url) as client:
         response = await client.request(
             request["method"],
             request["path"],
@@ -122,41 +133,53 @@ async def test_each_case_on_asgi(case):
     assert_answer(case, response.status_code, response.headers, response.content)
 
 
-FAILED_FORM = next(case for case in CASES if case["request"]["path"].endswith("/fail"))
-
-
-def test_the_cookie_has_secure_on_https_on_wsgi():
-    app = veneer.wsgi.functions(functions, not_found)
-    request = {**FAILED_FORM["request"], "headers": {**FAILED_FORM["request"]["headers"]}}
-    request["headers"]["origin"] = "https://app.test"
-    _, headers, _ = wsgi_post(app, request, **{"wsgi.url_scheme": "https"})
-    assert headers["set-cookie"] == FAILED_FORM["response"]["headers"]["set-cookie"] + "; Secure"
-
-
-@pytest.mark.anyio
-async def test_the_cookie_has_secure_on_https_on_asgi():
-    request = FAILED_FORM["request"]
-    transport = httpx.ASGITransport(app=veneer.asgi.functions(functions, not_found))
-    async with httpx.AsyncClient(transport=transport, base_url="https://app.test") as client:
-        response = await client.post(
-            request["path"],
-            content=body_of(request),
-            headers={**request["headers"], "origin": "https://app.test"},
-        )
-    assert response.headers["set-cookie"].endswith("; HttpOnly; Secure")
-
-
 # ---------- the cookie ----------
 
 
 @pytest.mark.parametrize("case", FIXTURE["pageCookie"], ids=lambda case: case["name"])
 def test_each_page_cookie(case):
-    assert read_form_cookie(case["cookie"]) == case["form"]
+    secure = case.get("secure", False)
+    assert read_form_cookie(case["cookie"], secure=secure) == case["form"]
 
 
-def test_the_cookie_writer_and_the_reader_agree():
-    cookie = form_cookie(FORM, secure=False)
-    assert read_form_cookie(cookie.split(";")[0]) == FORM
+@pytest.mark.parametrize("secure", [False, True])
+def test_the_cookie_writer_and_the_reader_agree(secure):
+    cookie = form_cookie(FORM, secure=secure)
+    assert read_form_cookie(cookie.split(";")[0], secure=secure) == FORM
+
+
+def test_on_https_the_cookie_is_a_host_cookie_and_the_reader_ignores_the_plain_name():
+    value = form_cookie(FORM, secure=False).split(";")[0].partition("=")[2]
+    assert form_cookie(FORM, secure=True).startswith(f"__Host-veneer-form={value}; Path=/;")
+    assert FORM_COOKIE_DELETE_HTTPS == (
+        "__Host-veneer-form=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly; Secure"
+    )
+    assert read_form_cookie(f"veneer-form={value}", secure=True) is None
+    assert read_form_cookie(f"__Host-veneer-form={value}", secure=False) is None
+    both = f"veneer-form=bad; __Host-veneer-form={value}; __Host-veneer-form=bad"
+    assert read_form_cookie(both, secure=True) == FORM
+
+
+# ---------- the security rules of the form args and values ----------
+
+EMPTY = {"type": "object", "properties": {}, "required": []}
+INTEGER = {"type": "object", "properties": {"n": {"type": "integer"}}, "required": ["n"]}
+
+
+def test_the_values_leave_out_each_password_field():
+    names = ["password", "password-confirmation", "current-password", "new-password"]
+    fields = [(name, "s3cret") for name in [*names, "user.password", "passwords", "body"]]
+    assert form_values(EMPTY, fields) == {"passwords": "s3cret", "body": "s3cret"}
+
+
+def test_the_args_keep_each_password_field():
+    assert form_args(EMPTY, [("password", "s3cret")]) == {"password": "s3cret"}
+
+
+def test_a_long_integer_text_stays_text():
+    assert form_args(INTEGER, [("n", "9" * 5000)]) == {"n": "9" * 5000}
+    assert form_args(INTEGER, [("n", "-" + "9" * 17)]) == {"n": "-" + "9" * 17}
+    assert form_args(INTEGER, [("n", "9" * 17)]) == {"n": int("9" * 17)}
 
 
 # ---------- the form state in a page render ----------
@@ -248,6 +271,46 @@ async def test_asgi_props_answer_has_the_form_and_deletes_the_cookie(config, sid
         response = await client.get("/posts/1", headers=headers)
     assert response.json() == {"url": "/posts/1", "props": {"a": 1}, "form": FORM}
     assert response.headers["set-cookie"] == FORM_COOKIE_DELETE
+
+
+HTTPS_COOKIE = f"__Host-{COOKIE}"
+
+
+def test_wsgi_on_https_reads_the_host_cookie_and_deletes_it(config, sidecar):
+    accept = "application/vnd.veneer.props+json"
+    https = {"wsgi.url_scheme": "https", "HTTP_ACCEPT": accept}
+    answer = call(wsgi_page(config), "/posts/1", HTTP_COOKIE=HTTPS_COOKIE, **https)
+    assert json.loads(answer.body)["form"] == FORM
+    assert answer.headers["set-cookie"] == FORM_COOKIE_DELETE_HTTPS
+
+
+def test_wsgi_on_https_ignores_a_plain_cookie(config, sidecar):
+    accept = "application/vnd.veneer.props+json"
+    https = {"wsgi.url_scheme": "https", "HTTP_ACCEPT": accept}
+    answer = call(wsgi_page(config), "/posts/1", HTTP_COOKIE=COOKIE, **https)
+    assert "form" not in json.loads(answer.body)
+    assert "set-cookie" not in answer.headers
+
+
+def test_wsgi_on_http_ignores_a_host_cookie(config, sidecar):
+    accept = "application/vnd.veneer.props+json"
+    answer = call(wsgi_page(config), "/posts/1", HTTP_COOKIE=HTTPS_COOKIE, HTTP_ACCEPT=accept)
+    assert "form" not in json.loads(answer.body)
+    assert "set-cookie" not in answer.headers
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("cookie", "form", "delete"),
+    [(HTTPS_COOKIE, FORM, FORM_COOKIE_DELETE_HTTPS), (COOKIE, None, None)],
+)
+async def test_asgi_on_https_reads_only_the_host_cookie(config, sidecar, cookie, form, delete):
+    transport = httpx.ASGITransport(app=asgi_page(config))
+    headers = {"cookie": cookie, "accept": "application/vnd.veneer.props+json"}
+    async with httpx.AsyncClient(transport=transport, base_url="https://app.test") as client:
+        response = await client.get("/posts/1", headers=headers)
+    assert response.json().get("form") == form
+    assert response.headers.get("set-cookie") == delete
 
 
 def test_asgi_reads_the_cookie_of_each_cookie_header():

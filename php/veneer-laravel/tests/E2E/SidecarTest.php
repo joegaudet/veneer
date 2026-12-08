@@ -46,7 +46,7 @@ it('renders a post with the props of Laravel', function () {
 });
 
 it('sends the CSRF field and the form state, and the sidecar accepts them', function () {
-    $form = Form::readCookie(sharedFixture('form-calls.json')->pageCookie[0]->cookie);
+    $form = Form::readCookie(sharedFixture('form-calls.json')->pageCookie[0]->cookie, false);
 
     $result = $this->client->render('/posts/3', [], E2E_PROPS, ['field' => '_token', 'token' => 'k9+/Zx=='], $form);
 

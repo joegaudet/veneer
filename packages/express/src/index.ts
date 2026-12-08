@@ -65,6 +65,8 @@ export function createVeneer(options: VeneerOptions): ExpressVeneer {
       const answer = await host.page({
         url: req.originalUrl,
         headers: req.headers,
+        // The scheme picks the name of the form cookie. Behind a TLS proxy, set `trust proxy`.
+        secure: req.protocol === 'https',
         props,
         status: renderOptions.status,
       })

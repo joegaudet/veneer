@@ -100,6 +100,8 @@ describe('@veneer-ts/ssr/fetch', () => {
       'FORM_CONTENT_TYPE',
       'FORM_COOKIE',
       'FORM_COOKIE_DELETE',
+      'FORM_COOKIE_DELETE_SECURE',
+      'FORM_COOKIE_SECURE',
       'FUNCTION_PREFIX',
       'FunctionCallError',
       'FunctionResultError',

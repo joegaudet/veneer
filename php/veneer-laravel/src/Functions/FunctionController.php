@@ -60,15 +60,16 @@ final class FunctionController
             return self::refuse(400, 'invalid');
         }
         [$checked, $fields] = Schema::checkArgs($function->args, $args);
-        $answer = $fields !== null
-            ? self::answer(422, ['ok' => false, 'error' => ['kind' => 'invalid', 'fields' => $fields]])
+        $invalid = $fields === null ? null : ['kind' => 'invalid', 'fields' => Form::unmasked($fields)];
+        $answer = $invalid !== null
+            ? self::answer(422, ['ok' => false, 'error' => $invalid])
             : self::call($veneer, $request, $function, $checked);
         // The JavaScript path of a server form sends Veneer-Function: 1 and gets the JSON answer.
         if (! $form || $request->headers->get('Veneer-Function') === '1') {
             return $answer;
         }
 
-        return self::back($request, $function, $formFields, $answer);
+        return self::back($request, $function, $formFields, $answer, $invalid);
     }
 
     /** Runs the function with the checked args: the JSON answer 200, or 500. */
@@ -94,17 +95,19 @@ final class FunctionController
 
     /**
      * The answer of a form post with no JavaScript: 303 to the return path. A 422 or a 500 also
-     * sets the veneer-form cookie (Form::cookie()), so the next render shows the error and the
-     * values. A 422 keeps its fields (also a 422 of the sidecar); each other status is "failed".
+     * sets the form cookie (Form::cookie()), so the next render shows the error and the values. A
+     * 422 keeps its fields: $invalid, the error of the args check, else the error of a 422 of the
+     * sidecar. Each other status is "failed".
      *
      * @param  list<array{0: string, 1: string}>  $fields
      */
-    private static function back(Request $request, ServerFunction $function, array $fields, Response $answer): Response
+    private static function back(Request $request, ServerFunction $function, array $fields, Response $answer, ?array $invalid): Response
     {
         $response = new Response('', 303, ['Location' => Form::returnPath(Form::last($fields, '_veneer_return')), 'Cache-Control' => 'no-store']);
         $status = $answer->getStatusCode();
         if ($status !== 200) {
-            $error = $status === 422 ? (array) json_decode((string) $answer->getContent())->error : ['kind' => 'failed'];
+            // The error of the args check, not its JSON again: json_decode() refuses a key that starts with a NUL byte.
+            $error = $invalid ?? ($status === 422 ? (array) json_decode((string) $answer->getContent())->error : ['kind' => 'failed']);
             $values = Form::values($function->args, $fields, Veneer::CSRF_FIELD);
             // Symfony writes the cookie again in its own form; the name, the value and the attributes stay.
             $response->headers->setCookie(Cookie::fromString(Form::cookie($function->name, $error, $values, $request->isSecure())));

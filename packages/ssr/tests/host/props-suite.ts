@@ -10,6 +10,7 @@ import {
   createSidecar,
   createSidecarClient,
   FORM_COOKIE_DELETE,
+  FORM_COOKIE_DELETE_SECURE,
   formCookie,
   propsAnswer,
   type Render,
@@ -147,6 +148,22 @@ export function propsSuite(
       const response = await app.get('/posts/1', { cookie, accept: fixture.mediaType })
       expect(response.body).toBe(propsAnswer({ url: '/posts/1', props: pageProps, form }).body)
       expect(response.headers['set-cookie']).toBe(FORM_COOKIE_DELETE)
+    })
+
+    // On HTTPS the cookie is __Host-veneer-form. The adapter must tell the host the scheme of the
+    // request, else the page reads the plain cookie and the state of the form post is lost.
+    it('reads and deletes __Host-veneer-form on HTTPS, and ignores a plain veneer-form', async () => {
+      const app = await open(options)
+      if (!app.getHttps) throw new Error('the adapter test must give getHttps')
+      const secure = `theme=dark; ${formCookie(form, { secure: true }).split(';')[0]}`
+      seen.length = 0
+      const response = await app.getHttps('/posts/1', { cookie: secure })
+      expect(seen.map(request => request.form)).toEqual([form])
+      expect(response.headers['set-cookie']).toBe(FORM_COOKIE_DELETE_SECURE)
+      seen.length = 0
+      const plain = await app.getHttps('/posts/1', { cookie })
+      expect(seen.map(request => request.form)).toEqual([undefined])
+      expect(plain.headers['set-cookie']).toBeUndefined()
     })
 
     it('gives the props when the sidecar does not run, with fallback: false', async () => {

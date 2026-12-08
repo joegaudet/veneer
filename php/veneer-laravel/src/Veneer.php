@@ -181,7 +181,7 @@ final class Veneer
      *
      * The sidecar gets the path and the query of the request, the request headers of the config
      * "veneer.forward_headers" and the props, the CSRF field and token when the request has a
-     * session, and the form state of the veneer-form cookie (Form::readCookie()). The page and the
+     * session, and the form state of the form cookie of the scheme (Form::readCookie()). The page and the
      * props-only answer put them in the state, and delete the cookie. When the app redirects, the response is a
      * redirect to the same path. When the sidecar is not available and the config
      * "veneer.fallback" is true, the page has an empty body and the state script, and a warning
@@ -209,8 +209,8 @@ final class Veneer
         // The client of the server functions sends the token in the X-CSRF-Token header, and a
         // server form in the field CSRF_FIELD.
         $csrf = $request->hasSession() ? $request->session()->token() : null;
-        // The raw Cookie header: the first veneer-form cookie, as the contract reads it.
-        $form = Form::readCookie($request->headers->get('Cookie'));
+        // The raw Cookie header: the first cookie of the scheme, as the contract reads it.
+        $form = Form::readCookie($request->headers->get('Cookie'), $request->isSecure());
         $state = self::state((object) ['url' => $url, 'props' => $props], $csrf, $form);
         if (self::wantsProps($request->headers->get('Accept'))) {
             return self::shown($request, new Response(Markup::scriptJson($state), $status ?? 200, [
@@ -396,13 +396,13 @@ final class Veneer
     }
 
     /**
-     * A page or a props-only answer shows the form state, so it deletes the veneer-form cookie
-     * of the request, also a cookie with a bad value.
+     * A page or a props-only answer shows the form state, so it deletes the form cookie of the
+     * scheme of the request, also a cookie with a bad value.
      */
     private static function shown(Request $request, Response $response): Response
     {
-        if (Form::hasCookie($request->headers->get('Cookie'))) {
-            $response->headers->setCookie(Cookie::fromString(Form::COOKIE_DELETE));
+        if (Form::hasCookie($request->headers->get('Cookie'), $request->isSecure())) {
+            $response->headers->setCookie(Cookie::fromString(Form::deleteCookie($request->isSecure())));
         }
 
         return $response;

@@ -101,18 +101,14 @@ async function start(
     abortOnError: false,
   })
   app.useGlobalFilters(new CaughtFilter())
+  // `req.protocol` reads X-Forwarded-Proto from a trusted proxy: `getHttps` uses it.
+  app.set('trust proxy', 'loopback')
   await app.listen(0, '127.0.0.1')
   const url = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`
   return {
     url,
-    async get(path, headers) {
-      const response = await fetch(`${url}${path}`, { headers, redirect: 'manual' })
-      return {
-        status: response.status,
-        headers: Object.fromEntries(response.headers),
-        body: await response.text(),
-      }
-    },
+    get: (path, headers) => fetchPage(url, path, headers),
+    getHttps: (path, headers) => fetchPage(url, path, { ...headers, 'x-forwarded-proto': 'https' }),
     close: async () => {
       app.getHttpServer().closeAllConnections()
       await app.close()
@@ -325,3 +321,12 @@ describe('the functions option (NestJS)', () => {
     }
   })
 })
+
+async function fetchPage(url: string, path: string, headers: Record<string, string>) {
+  const response = await fetch(`${url}${path}`, { headers, redirect: 'manual' })
+  return {
+    status: response.status,
+    headers: Object.fromEntries(response.headers),
+    body: await response.text(),
+  }
+}

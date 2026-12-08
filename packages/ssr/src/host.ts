@@ -1,6 +1,11 @@
 import type { Render, RenderIsland, RenderRequest, RenderResult } from './contract.js'
 import { isRendererUnavailable, UnsafeRedirectError } from './errors.js'
-import { FORM_COOKIE, FORM_COOKIE_DELETE, readFormCookie } from './functions.js'
+import {
+  FORM_COOKIE_DELETE,
+  FORM_COOKIE_DELETE_SECURE,
+  formCookieName,
+  readFormCookie,
+} from './functions.js'
 import { DEFAULT_FORWARD_HEADERS, forwardedHeaders, type HeaderSource } from './headers.js'
 import { badIslandName, ISLAND_NAME, islandMarkup, isPlainObject } from './island.js'
 import { fallbackPageHtml, pageHtml, type PageHtmlOptions } from './page.js'
@@ -49,6 +54,11 @@ export interface PageRequest {
   status?: number
   /** The logger of this request, for example `request.log` of Fastify. */
   logger?: VeneerLogger
+  /**
+   * True for an HTTPS request. The page then reads and deletes the `__Host-veneer-form` cookie,
+   * the cookie that `createFunctionHandler` sets on HTTPS. The default is false.
+   */
+  secure?: boolean
 }
 
 /** One island to render. */
@@ -143,9 +153,11 @@ function varyAccept(result: RenderResult): string {
  * - When the Accept header of the request asks for the props (`wantsProps()`), `page()` sends
  *   no request to the renderer: it gives `propsAnswer()` of the state of the page (the url and
  *   the props) with the status of the request, or 200. A Node host has no CSRF token.
- * - When the request has the `veneer-form` cookie of a form post that failed, the render request,
- *   the state of the page and the props-only answer get its `form`, and the answer deletes the
- *   cookie (`FORM_COOKIE_DELETE`). A bad cookie gives no `form`, and the answer deletes it too.
+ * - When the request has the form cookie of a form post that failed, the render request, the
+ *   state of the page and the props-only answer get its `form`, and the answer deletes the cookie
+ *   (`FORM_COOKIE_DELETE`). A bad cookie gives no `form`, and the answer deletes it too. On HTTPS
+ *   (`secure`), the cookie is `__Host-veneer-form` and the delete is `FORM_COOKIE_DELETE_SECURE`.
+ *   The page reads and deletes only the cookie of its own scheme.
  * - Each HTML document has the header `vary: Accept`, so a cache keeps the HTML and the JSON
  *   apart.
  * - When the renderer throws a `RendererUnavailableError` and `fallback` is on, `page()` gives
@@ -182,13 +194,13 @@ export function createVeneerHost(options: VeneerHostOptions): VeneerHost {
       const props = jsonProps(request.props)
       const { accept, cookie } = forwardedHeaders(request.headers, ['accept', 'cookie'])
       // The state of a form post that failed. The answer deletes the cookie, also a bad one.
-      const form = readFormCookie(cookie)
+      const scheme = { secure: request.secure === true }
+      const form = readFormCookie(cookie, scheme)
       const formState = form ? { form } : {}
-      const hadCookie = (cookie ?? '')
-        .split(';')
-        .some(part => part.split('=')[0]!.trim() === FORM_COOKIE)
+      const name = formCookieName(scheme)
+      const hadCookie = (cookie ?? '').split(';').some(part => part.split('=')[0]!.trim() === name)
       const deleteCookie: Record<string, string> = hadCookie
-        ? { 'set-cookie': FORM_COOKIE_DELETE }
+        ? { 'set-cookie': scheme.secure ? FORM_COOKIE_DELETE_SECURE : FORM_COOKIE_DELETE }
         : {}
       if (wantsProps(accept)) {
         const answer = propsAnswer({ url, props, ...formState }, request.status)

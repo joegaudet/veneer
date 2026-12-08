@@ -83,10 +83,12 @@ export function createVeneer(options: VeneerOptions): NextVeneer {
   const handler = functions && createFunctionHandler({ functions, allowedOrigins, logger })
 
   async function render(request: Request, props?: Props, render: RenderOptions = {}) {
-    const { pathname, search } = new URL(request.url)
+    const { pathname, search, protocol } = new URL(request.url)
     const answer = await host.page({
       url: `${pathname}${search}`,
       headers: request.headers,
+      // The scheme picks the name of the form cookie.
+      secure: protocol === 'https:',
       props,
       status: render.status,
     })

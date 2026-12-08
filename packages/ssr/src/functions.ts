@@ -512,15 +512,27 @@ export function functionResultJson(result: FunctionResult): string {
 // A server form posts `application/x-www-form-urlencoded` to the same endpoint. The host makes
 // the args from the fields with the args schema (`formArgs`), and then does the schema check. On
 // a 422 or a 500 with no `Veneer-Function: 1`, it answers 303 to `returnPath` with the
-// `veneer-form` cookie (`formCookie`). The next render reads the cookie (`readFormCookie`).
+// form cookie (`formCookie`: `veneer-form`, or `__Host-veneer-form` on HTTPS). The next render
+// reads the cookie (`readFormCookie`).
 // The fixture `tests/fixtures/form-calls.json` is the reference for each host.
 
 /** The content type of a form post. A parameter, such as `charset=UTF-8`, is permitted. */
 export const FORM_CONTENT_TYPE = 'application/x-www-form-urlencoded'
-/** The name of the cookie of a failed form post. */
+/** The name of the cookie of a failed form post on HTTP. */
 export const FORM_COOKIE = 'veneer-form'
-/** The Set-Cookie value that deletes the `veneer-form` cookie. */
+/**
+ * The name of the cookie of a failed form post on HTTPS. A `__Host-` cookie must be `Secure`,
+ * have `Path=/` and have no `Domain`, so a subdomain cannot set it.
+ */
+export const FORM_COOKIE_SECURE = '__Host-veneer-form'
+/** The Set-Cookie value that deletes the `veneer-form` cookie (HTTP). */
 export const FORM_COOKIE_DELETE = `${FORM_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly`
+/** The Set-Cookie value that deletes the `__Host-veneer-form` cookie (HTTPS). */
+export const FORM_COOKIE_DELETE_SECURE = `${FORM_COOKIE_SECURE}=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly; Secure`
+
+/** The name of the form cookie for the scheme of the request. */
+export const formCookieName = (options: { secure: boolean }): string =>
+  options.secure ? FORM_COOKIE_SECURE : FORM_COOKIE
 /** The most bytes of the JSON of the cookie with the values. Above it, the values are left out. */
 export const MAX_FORM_COOKIE_JSON_BYTES = 3000
 
@@ -586,6 +598,8 @@ function fieldSchema(
 }
 
 const INTEGER = /^-?(0|[1-9][0-9]*)$/
+/** The most characters of an integer text that converts (with the sign). It stays text above. */
+const MAX_INTEGER_TEXT = 17
 const NUMBER = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$/
 
 /** The value of the text of one field for its schema. A text that does not convert stays text. */
@@ -594,7 +608,8 @@ function fromText(schema: FunctionSchema, text: string): unknown {
     return schema.enum.find(item => typeof item === 'number' && String(item) === text) ?? text
   const type = typeOf(schema)!
   if (text === '' && (type.nullable || type.name === 'null')) return null
-  if (type.name === 'integer') return INTEGER.test(text) ? Number(text) : text
+  if (type.name === 'integer')
+    return text.length <= MAX_INTEGER_TEXT && INTEGER.test(text) ? Number(text) : text
   if (type.name === 'number') return NUMBER.test(text) ? Number(text) : text
   if (type.name === 'boolean')
     return text === 'true' || text === 'on' ? true : text === 'false' ? false : text
@@ -632,7 +647,8 @@ function parentOf(
  *   with its full name and its last text, so the check says "is not allowed".
  * - A list of the schema gets each text of its repeated fields, in order. Each other key gets the
  *   last text of its field.
- * - `integer` and `number`: the number of a text in the JSON form, else the text. `boolean`:
+ * - `integer` and `number`: the number of a text in the JSON form, else the text. An integer text
+ *   of more than 17 characters stays text. `boolean`:
  *   `true` or `on` is true, `false` is false. An integer value of an enum: the integer.
  * - An empty text of a nullable type is null. An empty text of an optional key gives no key.
  * - A boolean key that is not in the form is false (an unchecked box), in each object that the
@@ -644,8 +660,12 @@ export function formArgs(
   csrfField?: string,
 ): Record<string, unknown> {
   const texts = new Map<string, string[]>()
-  for (const [name, text] of fields)
-    if (!dropped(name, csrfField)) texts.set(name, [...(texts.get(name) ?? []), text])
+  for (const [name, text] of fields) {
+    if (dropped(name, csrfField)) continue
+    const list = texts.get(name)
+    if (list) list.push(text)
+    else texts.set(name, [text])
+  }
   const args: Record<string, unknown> = {}
   for (const [name, all] of texts) {
     const found = fieldSchema(schema, name)
@@ -675,9 +695,15 @@ export function formArgs(
   return args
 }
 
+/** A password field: the last dot-separated part of its name matches `(^|-)password(-|$)`. */
+const PASSWORD = /(^|-)password(-|$)/
+const isPassword = (name: string): boolean => PASSWORD.test(name.slice(name.lastIndexOf('.') + 1))
+
 /**
  * The texts of a form post for the `values` of the cookie, by field name: a list of texts for a
- * list of the schema, else the last text. It drops the `_veneer_` fields and the CSRF field.
+ * list of the schema, else the last text. It drops the `_veneer_` fields, the CSRF field and each
+ * password field (`password`, `current-password`, `user.password`; not `passwords`), so the
+ * cookie never holds a password. The args of the function keep them.
  */
 export function formValues(
   schema: FunctionObjectSchema,
@@ -686,7 +712,7 @@ export function formValues(
 ): Record<string, string | string[]> {
   const values: Record<string, string | string[]> = {}
   for (const [name, text] of fields) {
-    if (dropped(name, csrfField)) continue
+    if (dropped(name, csrfField) || isPassword(name)) continue
     const leaf = fieldSchema(schema, name)?.leaf
     if (leaf === undefined || !('items' in leaf)) define(values, name, text)
     else {
@@ -760,8 +786,9 @@ function base64Url(bytes: Uint8Array): string {
 
 /**
  * The Set-Cookie value of a failed form post: the JSON of the state (keys in the order `name`,
- * `error`, `values`) in base64url with no padding, `Path=/; Max-Age=60; SameSite=Lax; HttpOnly`,
- * and `Secure` on HTTPS. When the JSON has more than 3000 UTF-8 bytes, it leaves out `values`.
+ * `error`, `values`) in base64url with no padding, `Path=/; Max-Age=60; SameSite=Lax; HttpOnly`.
+ * On HTTPS, the name is `__Host-veneer-form` and the cookie has `Secure`. When the JSON has more
+ * than 3000 UTF-8 bytes, it leaves out `values`.
  */
 export function formCookie(state: FormState, options: { secure: boolean }): string {
   const { kind, fields } = state.error
@@ -772,18 +799,22 @@ export function formCookie(state: FormState, options: { secure: boolean }): stri
   if (json.byteLength > MAX_FORM_COOKIE_JSON_BYTES)
     json = new TextEncoder().encode(JSON.stringify({ name: state.name, error }))
   const secure = options.secure ? '; Secure' : ''
-  return `${FORM_COOKIE}=${base64Url(json)}; Path=/; Max-Age=60; SameSite=Lax; HttpOnly${secure}`
+  return `${formCookieName(options)}=${base64Url(json)}; Path=/; Max-Age=60; SameSite=Lax; HttpOnly${secure}`
 }
 
 /**
- * The form state of the first `veneer-form` cookie of a Cookie header, or `undefined` when there
- * is none or its value is bad. The cookie comes from the client, so it checks the value as
+ * The form state of the first form cookie of a Cookie header, or `undefined` when there is none or
+ * its value is bad. On HTTP it reads `veneer-form` only, and on HTTPS `__Host-veneer-form` only. The cookie comes from the client, so it checks the value as
  * strictly as `parseRenderRequest`: base64url with no padding, UTF-8, JSON, `parseFormState`.
  */
-export function readFormCookie(header: string | null | undefined): FormState | undefined {
+export function readFormCookie(
+  header: string | null | undefined,
+  options: { secure: boolean },
+): FormState | undefined {
+  const name = formCookieName(options)
   for (const part of (header ?? '').split(';')) {
     const at = part.indexOf('=')
-    if (at < 0 || part.slice(0, at).trim() !== FORM_COOKIE) continue
+    if (at < 0 || part.slice(0, at).trim() !== name) continue
     const value = part.slice(at + 1).trim()
     if (!/^[A-Za-z0-9_-]+$/.test(value) || value.length % 4 === 1) return undefined
     try {

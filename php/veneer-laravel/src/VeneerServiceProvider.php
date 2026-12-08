@@ -46,10 +46,10 @@ final class VeneerServiceProvider extends ServiceProvider
         $app = $this->app;
         ResponseFactory::macro('veneer', fn (mixed $props = [], ?int $status = null, ?string $view = null, array $data = []) => $app->make(Veneer::class)->render($app->make(Request::class), $props, $status, $view, $data));
 
-        // The veneer-form cookie keeps the contract bytes (base64url JSON), so EncryptCookies of
+        // The form cookie (veneer-form, or __Host-veneer-form on HTTPS) keeps the contract bytes (base64url JSON), so EncryptCookies of
         // the "web" group must not encrypt it. It holds only the error and the texts of a form.
         // https://laravel.com/docs/12.x/responses#cookies-and-encryption
-        EncryptCookies::except(Form::COOKIE);
+        EncryptCookies::except([Form::COOKIE, Form::SECURE_COOKIE]);
 
         $this->bootFunctions();
     }

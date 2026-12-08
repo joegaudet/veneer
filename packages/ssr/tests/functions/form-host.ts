@@ -26,10 +26,13 @@ export interface FormAnswer {
   body: string
 }
 
+/** The request of a form case. `secure`: an HTTPS request, with the Origin `https://app.test`. */
+export type FormRequest = CallCase['request'] & { secure?: boolean }
+
 export interface FormCase {
   name: string
   hosts: 'all' | 'csrf' | 'origin'
-  request: CallCase['request']
+  request: FormRequest
   response: FormAnswer
 }
 
@@ -38,8 +41,9 @@ export interface FormFixture {
   csrfField: string
   maxBodyBytes: number
   deleteCookie: string
+  deleteCookieSecure: string
   cases: FormCase[]
-  pageCookie: { name: string; cookie: string; form: FormState | null }[]
+  pageCookie: { name: string; secure?: boolean; cookie: string; form: FormState | null }[]
 }
 
 export const formFixture = JSON.parse(
@@ -74,13 +78,14 @@ export function formCaseRequest(
 }
 
 /** Runs one form case on a host of the kind `kind`, in the order of the `about` of the fixture. */
-export function formCall(request: CallCase['request'], kind: 'csrf' | 'origin'): FormAnswer {
+export function formCall(request: FormRequest, kind: 'csrf' | 'origin'): FormAnswer {
   const field = kind === 'csrf' ? formFixture.csrfField : undefined
   const { headers, body: bytes } = formCaseRequest(request, kind)
-  // 1. The Origin.
+  // 1. The Origin: the site, in the scheme of the request.
+  const secure = request.secure === true
+  const site = secure ? formFixture.origin.replace(/^http:/, 'https:') : formFixture.origin
   const origin = headers['origin']
-  if (origin === undefined ? kind === 'origin' : origin !== formFixture.origin)
-    return refuse(403, 'forbidden')
+  if (origin === undefined ? kind === 'origin' : origin !== site) return refuse(403, 'forbidden')
   // 2. The content type, the size and the form body.
   const type = (headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase()
   if (type !== FORM_CONTENT_TYPE) return refuse(415, 'invalid')
@@ -104,7 +109,7 @@ export function formCall(request: CallCase['request'], kind: 'csrf' | 'origin'):
   const back = (error?: FunctionError): FormAnswer => {
     const values = formValues(entry.args, fields, field)
     const cookie: Record<string, string> = error
-      ? { 'set-cookie': formCookie({ name, error, values }, { secure: false }) }
+      ? { 'set-cookie': formCookie({ name, error, values }, { secure }) }
       : {}
     const location = returnPath(last(fields, '_veneer_return'))
     return { status: 303, headers: { location, 'cache-control': 'no-store', ...cookie }, body: '' }

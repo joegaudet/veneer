@@ -31,15 +31,17 @@ function hostApp(veneer: HonoVeneer): Hono {
 // `app.request()` sends a Web Request to the app, with no network.
 hostSuite('Hono', async options => {
   const app = hostApp(createVeneer(options))
+  const send = async (url: string, headers: Record<string, string>) => {
+    const response = await app.request(url, { headers })
+    return {
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: await response.text(),
+    }
+  }
   return {
-    async get(path, headers) {
-      const response = await app.request(path, { headers })
-      return {
-        status: response.status,
-        headers: Object.fromEntries(response.headers),
-        body: await response.text(),
-      }
-    },
+    get: (path, headers) => send(path, headers),
+    getHttps: (path, headers) => send(`https://hono.test${path}`, headers),
     close: async () => {},
   }
 })

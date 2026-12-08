@@ -51,10 +51,12 @@ export function createVeneer(options: VeneerOptions): HonoVeneer {
   const handler = functions && createFunctionHandler({ functions, allowedOrigins, logger })
   return {
     async render(c, props, render = {}) {
-      const { pathname, search } = new URL(c.req.url)
+      const { pathname, search, protocol } = new URL(c.req.url)
       const answer = await host.page({
         url: `${pathname}${search}`,
         headers: c.req.raw.headers,
+        // The scheme picks the name of the form cookie.
+        secure: protocol === 'https:',
         props,
         status: render.status,
       })
