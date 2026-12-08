@@ -364,8 +364,8 @@
           <p class="lead">
             Write a function on your server, in Ruby, Python, PHP or TypeScript. An Ember component
             calls it with a typed import. The host checks the origin, the CSRF token, the size and
-            the args before the function runs. The wire contract is built. The host adapters come
-            next.
+            the args before the function runs. The wire contract and the adapters of the 12 hosts
+            are built. The Ember client comes next.
           </p>
           <ul class="cards">
             <li class="card">
@@ -382,6 +382,7 @@
 <span class="line"><span style="color:#F0F3F6">      integer </span><span style="color:#91CBFF">:post_id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span></span>
 <span class="line"><span style="color:#F0F3F6">      string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">max:</span><span style="color:#91CBFF"> 2000</span></span>
 <span class="line"><span style="color:#FF9492">    end</span></span>
+<span class="line"><span style="color:#F0F3F6">    returns { integer </span><span style="color:#91CBFF">:id</span><span style="color:#F0F3F6">; string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6"> }</span></span>
 <span class="line"><span style="color:#F0F3F6">    run </span><span style="color:#FF9492">do</span><span style="color:#F0F3F6"> |post_id:, body:|</span></span>
 <span class="line"><span style="color:#FFB757">      comment</span><span style="color:#FF9492"> =</span><span style="color:#91CBFF"> Comment</span><span style="color:#F0F3F6">.</span><span style="color:#DBB7FF">create!</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">post_id:</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">body:</span><span style="color:#F0F3F6">)</span></span>
 <span class="line"><span style="color:#F0F3F6">      refresh!</span></span>
@@ -852,9 +853,9 @@
             <li>Template strings, the typed router and spread args. Built.</li>
             <li>The codemod: <code>veneer adopt</code> and <code>veneer eject</code>. Built.</li>
             <li>
-              Server functions. The wire contract and its fixtures are built. Next: the host
-              adapters, the Ember client, the refresh of the page props, JS functions in the
-              sidecar, forms with no JavaScript, and demo 5.
+              Server functions. The wire contract, its fixtures and the 12 host adapters are built.
+              Next: the Ember client, the refresh of the page props, JS functions in the sidecar,
+              forms with no JavaScript, and demo 5.
               <a href="guide/server-functions/index.html">Read the guide</a>.
             </li>
           </ol>

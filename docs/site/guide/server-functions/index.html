@@ -46,9 +46,9 @@
           before the function runs.
         </p>
         <p class="patch-note">
-          <strong>Status:</strong> the wire contract and its fixtures are built (step 1 of 7). The
-          host APIs on this page are the plan for steps 2 to 6. They can change before the first
-          release.
+          <strong>Status:</strong> steps 1 and 2 of 7 are built: the wire contract, its fixtures and
+          the 12 host adapters. The Ember side and demo 5 are the plan for the next steps. All the
+          APIs can change before the first release.
           <a href="../../docs/one-pagers/2026-12-07-server-functions/index.html"
             >Read the one-pager</a
           >
@@ -185,11 +185,13 @@
           </nav>
 
           <section class="guide-host" id="host-rails" aria-labelledby="host-rails-title">
-            <h3 id="host-rails-title">Rails <span class="tag">Planned</span></h3>
+            <h3 id="host-rails-title">Rails <span class="tag">Built</span></h3>
             <p>
               Ruby, package <code>veneer-rails</code>. Origin, when present, must be the site. The
               CSRF token of the host in X-CSRF-Token is necessary. The state script carries the
-              token.
+              token. In the run block, each method of the controller is available, for example
+              current_user. With no forgery protection (for example an ActionController::API app),
+              the host does the checks of a Rack host: Origin and Veneer-Function: 1.
             </p>
             <h4>Declare <code>app/functions/comment_functions.rb</code></h4>
             <pre
@@ -212,8 +214,8 @@
             <pre
               data-lang="ruby"
             ><code><span class="line"><span style="color:#91CBFF">Rails</span><span style="color:#F0F3F6">.</span><span style="color:#DBB7FF">application</span><span style="color:#F0F3F6">.</span><span style="color:#DBB7FF">routes</span><span style="color:#F0F3F6">.</span><span style="color:#DBB7FF">draw</span><span style="color:#FF9492"> do</span></span>
-<span class="line"><span style="color:#BDC4CC">  # POST /_veneer/fn/:name, through ApplicationController,</span></span>
-<span class="line"><span style="color:#BDC4CC">  # so protect_from_forgery checks the CSRF token.</span></span>
+<span class="line"><span style="color:#BDC4CC">  # POST /_veneer/fn/:name. Veneer::FunctionsController inherits from</span></span>
+<span class="line"><span style="color:#BDC4CC">  # ApplicationController, and checks the CSRF token before your filters.</span></span>
 <span class="line"><span style="color:#F0F3F6">  veneer_functions </span><span style="color:#91CBFF">CommentFunctions</span></span>
 <span class="line"><span style="color:#FF9492">end</span></span></code></pre>
             <h4>Manifest <code>terminal</code></h4>
@@ -223,12 +225,12 @@
           </section>
 
           <section class="guide-host" id="host-rack" aria-labelledby="host-rack-title">
-            <h3 id="host-rack-title">Rack <span class="tag">Planned</span></h3>
+            <h3 id="host-rack-title">Rack <span class="tag">Built</span></h3>
             <p>
               Ruby, package <code>veneer-core</code>. Origin must be the site (or a configured
               origin). A call with no Origin is refused. The header Veneer-Function: 1 is necessary.
-              For Sinatra, Roda and Hanami too. current_user here is a method of the app, from the
-              Rack env.
+              For Sinatra, Roda and Hanami too. In the run block, env is the Rack env. User.from_env
+              is a method of your app.
             </p>
             <h4>Declare <code>functions/comment_functions.rb</code></h4>
             <pre
@@ -259,18 +261,22 @@
 <span class="line"></span>
 <span class="line"><span style="color:#F0F3F6">use </span><span style="color:#91CBFF">Veneer</span><span style="color:#F0F3F6">::</span><span style="color:#91CBFF">Rack</span><span style="color:#F0F3F6">::</span><span style="color:#91CBFF">Functions</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">CommentFunctions</span><span style="color:#BDC4CC">   # POST /_veneer/fn/&#x3C;name></span></span>
 <span class="line"><span style="color:#F0F3F6">run </span><span style="color:#91CBFF">App</span></span></code></pre>
-            <h4>Manifest <code>terminal</code></h4>
+            <h4>Manifest <code>Rakefile</code></h4>
+            <pre
+              data-lang="ruby"
+            ><code><span class="line"><span style="color:#FF9492">require</span><span style="color:#ADDCFF"> "veneer/tasks"</span></span>
+<span class="line"><span style="color:#FF9492">require_relative</span><span style="color:#ADDCFF"> "functions/comment_functions"</span></span></code></pre>
             <pre
               data-lang="bash"
             ><code><span class="line"><span style="color:#FFB757">bundle</span><span style="color:#ADDCFF"> exec</span><span style="color:#ADDCFF"> rake</span><span style="color:#ADDCFF"> veneer:functions</span><span style="color:#ADDCFF"> OUT=frontend/server-functions.json</span></span></code></pre>
           </section>
 
           <section class="guide-host" id="host-django" aria-labelledby="host-django-title">
-            <h3 id="host-django-title">Django <span class="tag">Planned</span></h3>
+            <h3 id="host-django-title">Django <span class="tag">Built</span></h3>
             <p>
               Python, package <code>veneer-django</code>. Origin, when present, must be the site.
               The CSRF token of the host in X-CSRF-Token is necessary. The state script carries the
-              token.
+              token. Add veneer_django to INSTALLED_APPS: it imports the functions.py of each app.
             </p>
             <h4>Declare <code>blog/functions.py</code></h4>
             <pre
@@ -298,7 +304,8 @@
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> veneer_django</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#F0F3F6">urlpatterns </span><span style="color:#FF9492">=</span><span style="color:#F0F3F6"> [</span></span>
-<span class="line"><span style="color:#BDC4CC">    # The view checks the CSRF token of Django in X-CSRF-Token.</span></span>
+<span class="line"><span style="color:#BDC4CC">    # The view copies X-CSRF-Token to the CSRF header of Django, and runs</span></span>
+<span class="line"><span style="color:#BDC4CC">    # CsrfViewMiddleware itself, so a refusal is the JSON 403 of the contract.</span></span>
 <span class="line"><span style="color:#F0F3F6">    path(</span><span style="color:#ADDCFF">"_veneer/fn/&#x3C;str:name>"</span><span style="color:#F0F3F6">, veneer_django.functions_view),</span></span>
 <span class="line"><span style="color:#F0F3F6">]</span></span></code></pre>
             <h4>Manifest <code>terminal</code></h4>
@@ -308,7 +315,7 @@
           </section>
 
           <section class="guide-host" id="host-wsgi" aria-labelledby="host-wsgi-title">
-            <h3 id="host-wsgi-title">WSGI <span class="tag">Planned</span></h3>
+            <h3 id="host-wsgi-title">WSGI <span class="tag">Built</span></h3>
             <p>
               Python, package <code>veneer-core[functions]</code>. Origin must be the site (or a
               configured origin). A call with no Origin is refused. The header Veneer-Function: 1 is
@@ -351,7 +358,7 @@
           </section>
 
           <section class="guide-host" id="host-asgi" aria-labelledby="host-asgi-title">
-            <h3 id="host-asgi-title">ASGI <span class="tag">Planned</span></h3>
+            <h3 id="host-asgi-title">ASGI <span class="tag">Built</span></h3>
             <p>
               Python, package <code>veneer-core[functions,async]</code>. Origin must be the site (or
               a configured origin). A call with no Origin is refused. The header Veneer-Function: 1
@@ -393,7 +400,7 @@
           </section>
 
           <section class="guide-host" id="host-fastapi" aria-labelledby="host-fastapi-title">
-            <h3 id="host-fastapi-title">FastAPI <span class="tag">Planned</span></h3>
+            <h3 id="host-fastapi-title">FastAPI <span class="tag">Built</span></h3>
             <p>
               Python, package <code>veneer-fastapi</code>. Origin must be the site (or a configured
               origin). A call with no Origin is refused. The header Veneer-Function: 1 is necessary.
@@ -435,12 +442,15 @@
           </section>
 
           <section class="guide-host" id="host-laravel" aria-labelledby="host-laravel-title">
-            <h3 id="host-laravel-title">Laravel <span class="tag">Planned</span></h3>
+            <h3 id="host-laravel-title">Laravel <span class="tag">Built</span></h3>
             <p>
               PHP, package <code>joegaudet/veneer-laravel</code>. Origin, when present, must be the
               site. The CSRF token of the host in X-CSRF-Token is necessary. The state script
               carries the token. VerifyCsrfToken of the web group reads X-CSRF-TOKEN; header names
-              do not use case, so X-CSRF-Token passes.
+              do not use case, so X-CSRF-Token passes. A failed CSRF check gets the 403 of the
+              contract, not the 419 page. The rules of returns() have the same syntax as the rules
+              of the args. With no returns(), the result is null. Each answer has Cache-Control:
+              no-store, private (Laravel adds private).
             </p>
             <h4>Declare <code>routes/veneer.php</code></h4>
             <pre
@@ -468,6 +478,8 @@
 <span class="line"><span style="color:#ADDCFF">    'functions'</span><span style="color:#FF9492"> =></span><span style="color:#F0F3F6"> [</span></span>
 <span class="line"><span style="color:#ADDCFF">        'routes'</span><span style="color:#FF9492"> =></span><span style="color:#DBB7FF"> base_path</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'routes/veneer.php'</span><span style="color:#F0F3F6">),</span></span>
 <span class="line"><span style="color:#ADDCFF">        'prefix'</span><span style="color:#FF9492"> =></span><span style="color:#ADDCFF"> '_veneer/fn'</span><span style="color:#F0F3F6">,</span></span>
+<span class="line"><span style="color:#BDC4CC">        // An Origin header, when present, must be the site or one of these.</span></span>
+<span class="line"><span style="color:#ADDCFF">        'allowed_origins'</span><span style="color:#FF9492"> =></span><span style="color:#F0F3F6"> [</span><span style="color:#ADDCFF">'https://blog.example'</span><span style="color:#F0F3F6">],</span></span>
 <span class="line"><span style="color:#F0F3F6">    ],</span></span>
 <span class="line"><span style="color:#F0F3F6">];</span></span></code></pre>
             <h4>Manifest <code>terminal</code></h4>
@@ -477,7 +489,7 @@
           </section>
 
           <section class="guide-host" id="host-express" aria-labelledby="host-express-title">
-            <h3 id="host-express-title">Express <span class="tag">Planned</span></h3>
+            <h3 id="host-express-title">Express <span class="tag">Built</span></h3>
             <p>
               TypeScript, package <code>@veneer-ts/express</code>. Origin must be the site (or a
               configured origin). A call with no Origin is refused. The header Veneer-Function: 1 is
@@ -487,7 +499,10 @@
             <pre
               data-lang="ts"
             ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
+<span class="line"><span style="color:#FF9492">type</span><span style="color:#FFB757"> Context</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">userId</span><span style="color:#FF9492">:</span><span style="color:#91CBFF"> number</span><span style="color:#F0F3F6"> }</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> const</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> serverFunction</span><span style="color:#F0F3F6">({</span></span>
 <span class="line"><span style="color:#F0F3F6">  args: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({</span></span>
@@ -495,7 +510,7 @@
 <span class="line"><span style="color:#F0F3F6">    body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">).</span><span style="color:#DBB7FF">max</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">),</span></span>
 <span class="line"><span style="color:#F0F3F6">  }),</span></span>
 <span class="line"><span style="color:#F0F3F6">  result: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({ id: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">(), body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">() }),</span></span>
-<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }) {</span></span>
+<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }</span><span style="color:#FF9492">:</span><span style="color:#FFB757"> FunctionTools</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">Context</span><span style="color:#F0F3F6">>) {</span></span>
 <span class="line"><span style="color:#FF9492">    const</span><span style="color:#91CBFF"> comment</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> db.comments.</span><span style="color:#DBB7FF">insert</span><span style="color:#F0F3F6">({ userId: context.userId, postId, body })</span></span>
 <span class="line"><span style="color:#DBB7FF">    refresh</span><span style="color:#F0F3F6">()</span></span>
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
@@ -512,7 +527,7 @@
 <span class="line"><span style="color:#F0F3F6">  render,</span></span>
 <span class="line"><span style="color:#F0F3F6">  functions,</span></span>
 <span class="line"><span style="color:#F0F3F6">  allowedOrigins: [</span><span style="color:#ADDCFF">'https://blog.example'</span><span style="color:#F0F3F6">],</span></span>
-<span class="line"><span style="color:#DBB7FF">  context</span><span style="color:#F0F3F6">: </span><span style="color:#FFB757">req</span><span style="color:#FF9492"> =></span><span style="color:#F0F3F6"> ({ userId: req.session.userId }),</span></span>
+<span class="line"><span style="color:#DBB7FF">  context</span><span style="color:#F0F3F6">: </span><span style="color:#FFB757">req</span><span style="color:#FF9492"> =></span><span style="color:#F0F3F6"> ({ userId: </span><span style="color:#DBB7FF">userIdFrom</span><span style="color:#F0F3F6">(req) }),   </span><span style="color:#BDC4CC">// userIdFrom: a function of your app</span></span>
 <span class="line"><span style="color:#F0F3F6">})</span></span>
 <span class="line"><span style="color:#FF9492">const</span><span style="color:#91CBFF"> app</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> express</span><span style="color:#F0F3F6">()</span></span>
 <span class="line"><span style="color:#BDC4CC">// Before express.json(): the endpoint reads the body with its 64 KB limit.</span></span>
@@ -525,7 +540,7 @@
           </section>
 
           <section class="guide-host" id="host-fastify" aria-labelledby="host-fastify-title">
-            <h3 id="host-fastify-title">Fastify <span class="tag">Planned</span></h3>
+            <h3 id="host-fastify-title">Fastify <span class="tag">Built</span></h3>
             <p>
               TypeScript, package <code>@veneer-ts/fastify</code>. Origin must be the site (or a
               configured origin). A call with no Origin is refused. The header Veneer-Function: 1 is
@@ -535,7 +550,10 @@
             <pre
               data-lang="ts"
             ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
+<span class="line"><span style="color:#FF9492">type</span><span style="color:#FFB757"> Context</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">userId</span><span style="color:#FF9492">:</span><span style="color:#91CBFF"> number</span><span style="color:#F0F3F6"> }</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> const</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> serverFunction</span><span style="color:#F0F3F6">({</span></span>
 <span class="line"><span style="color:#F0F3F6">  args: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({</span></span>
@@ -543,7 +561,7 @@
 <span class="line"><span style="color:#F0F3F6">    body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">).</span><span style="color:#DBB7FF">max</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">),</span></span>
 <span class="line"><span style="color:#F0F3F6">  }),</span></span>
 <span class="line"><span style="color:#F0F3F6">  result: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({ id: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">(), body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">() }),</span></span>
-<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }) {</span></span>
+<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }</span><span style="color:#FF9492">:</span><span style="color:#FFB757"> FunctionTools</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">Context</span><span style="color:#F0F3F6">>) {</span></span>
 <span class="line"><span style="color:#FF9492">    const</span><span style="color:#91CBFF"> comment</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> db.comments.</span><span style="color:#DBB7FF">insert</span><span style="color:#F0F3F6">({ userId: context.userId, postId, body })</span></span>
 <span class="line"><span style="color:#DBB7FF">    refresh</span><span style="color:#F0F3F6">()</span></span>
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
@@ -561,7 +579,7 @@
 <span class="line"><span style="color:#F0F3F6">  render,</span></span>
 <span class="line"><span style="color:#F0F3F6">  functions,          </span><span style="color:#BDC4CC">// adds POST /_veneer/fn/:name</span></span>
 <span class="line"><span style="color:#F0F3F6">  allowedOrigins: [</span><span style="color:#ADDCFF">'https://blog.example'</span><span style="color:#F0F3F6">],</span></span>
-<span class="line"><span style="color:#DBB7FF">  context</span><span style="color:#F0F3F6">: </span><span style="color:#FFB757">request</span><span style="color:#FF9492"> =></span><span style="color:#F0F3F6"> ({ userId: request.session.userId }),</span></span>
+<span class="line"><span style="color:#DBB7FF">  context</span><span style="color:#F0F3F6">: </span><span style="color:#FFB757">request</span><span style="color:#FF9492"> =></span><span style="color:#F0F3F6"> ({ userId: </span><span style="color:#DBB7FF">userIdFrom</span><span style="color:#F0F3F6">(request) }),</span></span>
 <span class="line"><span style="color:#F0F3F6">})</span></span></code></pre>
             <h4>Manifest <code>terminal</code></h4>
             <pre
@@ -571,7 +589,7 @@
           </section>
 
           <section class="guide-host" id="host-hono" aria-labelledby="host-hono-title">
-            <h3 id="host-hono-title">Hono <span class="tag">Planned</span></h3>
+            <h3 id="host-hono-title">Hono <span class="tag">Built</span></h3>
             <p>
               TypeScript, package <code>@veneer-ts/hono</code>. Origin must be the site (or a
               configured origin). A call with no Origin is refused. The header Veneer-Function: 1 is
@@ -582,7 +600,10 @@
             <pre
               data-lang="ts"
             ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
+<span class="line"><span style="color:#FF9492">type</span><span style="color:#FFB757"> Context</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">userId</span><span style="color:#FF9492">:</span><span style="color:#91CBFF"> number</span><span style="color:#F0F3F6"> }</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> const</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> serverFunction</span><span style="color:#F0F3F6">({</span></span>
 <span class="line"><span style="color:#F0F3F6">  args: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({</span></span>
@@ -590,7 +611,7 @@
 <span class="line"><span style="color:#F0F3F6">    body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">).</span><span style="color:#DBB7FF">max</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">),</span></span>
 <span class="line"><span style="color:#F0F3F6">  }),</span></span>
 <span class="line"><span style="color:#F0F3F6">  result: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({ id: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">(), body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">() }),</span></span>
-<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }) {</span></span>
+<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }</span><span style="color:#FF9492">:</span><span style="color:#FFB757"> FunctionTools</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">Context</span><span style="color:#F0F3F6">>) {</span></span>
 <span class="line"><span style="color:#FF9492">    const</span><span style="color:#91CBFF"> comment</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> db.comments.</span><span style="color:#DBB7FF">insert</span><span style="color:#F0F3F6">({ userId: context.userId, postId, body })</span></span>
 <span class="line"><span style="color:#DBB7FF">    refresh</span><span style="color:#F0F3F6">()</span></span>
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
@@ -619,17 +640,22 @@
           </section>
 
           <section class="guide-host" id="host-nestjs" aria-labelledby="host-nestjs-title">
-            <h3 id="host-nestjs-title">NestJS <span class="tag">Planned</span></h3>
+            <h3 id="host-nestjs-title">NestJS <span class="tag">Built</span></h3>
             <p>
               TypeScript, package <code>@veneer-ts/nestjs</code>. Origin must be the site (or a
               configured origin). A call with no Origin is refused. The header Veneer-Function: 1 is
-              necessary.
+              necessary. The module adds a middleware to the Express app, before the body parser of
+              Nest. It is not a controller, so a guard, an interceptor or an exception filter does
+              not apply to a call. Do the authorization in context or in the function.
             </p>
             <h4>Declare <code>src/functions.ts</code></h4>
             <pre
               data-lang="ts"
             ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
+<span class="line"><span style="color:#FF9492">type</span><span style="color:#FFB757"> Context</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">userId</span><span style="color:#FF9492">:</span><span style="color:#91CBFF"> number</span><span style="color:#F0F3F6"> }</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> const</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> serverFunction</span><span style="color:#F0F3F6">({</span></span>
 <span class="line"><span style="color:#F0F3F6">  args: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({</span></span>
@@ -637,7 +663,7 @@
 <span class="line"><span style="color:#F0F3F6">    body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">).</span><span style="color:#DBB7FF">max</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">),</span></span>
 <span class="line"><span style="color:#F0F3F6">  }),</span></span>
 <span class="line"><span style="color:#F0F3F6">  result: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({ id: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">(), body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">() }),</span></span>
-<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }) {</span></span>
+<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }</span><span style="color:#FF9492">:</span><span style="color:#FFB757"> FunctionTools</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">Context</span><span style="color:#F0F3F6">>) {</span></span>
 <span class="line"><span style="color:#FF9492">    const</span><span style="color:#91CBFF"> comment</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> db.comments.</span><span style="color:#DBB7FF">insert</span><span style="color:#F0F3F6">({ userId: context.userId, postId, body })</span></span>
 <span class="line"><span style="color:#DBB7FF">    refresh</span><span style="color:#F0F3F6">()</span></span>
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
@@ -654,9 +680,10 @@
 <span class="line"><span style="color:#F0F3F6">  imports: [</span></span>
 <span class="line"><span style="color:#F0F3F6">    VeneerModule.</span><span style="color:#DBB7FF">forRoot</span><span style="color:#F0F3F6">({</span></span>
 <span class="line"><span style="color:#F0F3F6">      render,</span></span>
-<span class="line"><span style="color:#F0F3F6">      functions,      </span><span style="color:#BDC4CC">// adds a controller for POST /_veneer/fn/:name</span></span>
+<span class="line"><span style="color:#F0F3F6">      functions,      </span><span style="color:#BDC4CC">// adds a middleware for POST /_veneer/fn/:name</span></span>
 <span class="line"><span style="color:#F0F3F6">      allowedOrigins: [</span><span style="color:#ADDCFF">'https://blog.example'</span><span style="color:#F0F3F6">],</span></span>
-<span class="line"><span style="color:#DBB7FF">      context</span><span style="color:#F0F3F6">: </span><span style="color:#FFB757">request</span><span style="color:#FF9492"> =></span><span style="color:#F0F3F6"> ({ userId: request.user.id }),</span></span>
+<span class="line"><span style="color:#BDC4CC">      // The middleware runs before passport: request.user is not set here.</span></span>
+<span class="line"><span style="color:#DBB7FF">      context</span><span style="color:#F0F3F6">: </span><span style="color:#FFB757">request</span><span style="color:#FF9492"> =></span><span style="color:#F0F3F6"> ({ userId: </span><span style="color:#DBB7FF">userIdFrom</span><span style="color:#F0F3F6">(request) }),</span></span>
 <span class="line"><span style="color:#F0F3F6">    }),</span></span>
 <span class="line"><span style="color:#F0F3F6">  ],</span></span>
 <span class="line"><span style="color:#F0F3F6">})</span></span>
@@ -669,7 +696,7 @@
           </section>
 
           <section class="guide-host" id="host-next" aria-labelledby="host-next-title">
-            <h3 id="host-next-title">Next.js <span class="tag">Planned</span></h3>
+            <h3 id="host-next-title">Next.js <span class="tag">Built</span></h3>
             <p>
               TypeScript, package <code>@veneer-ts/next</code>. Origin must be the site (or a
               configured origin). A call with no Origin is refused. The header Veneer-Function: 1 is
@@ -680,7 +707,10 @@
             <pre
               data-lang="ts"
             ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
-<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
+<span class="line"><span style="color:#FF9492">type</span><span style="color:#FFB757"> Context</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">userId</span><span style="color:#FF9492">:</span><span style="color:#91CBFF"> number</span><span style="color:#F0F3F6"> }</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> const</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> serverFunction</span><span style="color:#F0F3F6">({</span></span>
 <span class="line"><span style="color:#F0F3F6">  args: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({</span></span>
@@ -688,7 +718,7 @@
 <span class="line"><span style="color:#F0F3F6">    body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">).</span><span style="color:#DBB7FF">max</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">),</span></span>
 <span class="line"><span style="color:#F0F3F6">  }),</span></span>
 <span class="line"><span style="color:#F0F3F6">  result: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({ id: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">(), body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">() }),</span></span>
-<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }) {</span></span>
+<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }</span><span style="color:#FF9492">:</span><span style="color:#FFB757"> FunctionTools</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">Context</span><span style="color:#F0F3F6">>) {</span></span>
 <span class="line"><span style="color:#FF9492">    const</span><span style="color:#91CBFF"> comment</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> db.comments.</span><span style="color:#DBB7FF">insert</span><span style="color:#F0F3F6">({ userId: context.userId, postId, body })</span></span>
 <span class="line"><span style="color:#DBB7FF">    refresh</span><span style="color:#F0F3F6">()</span></span>
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>

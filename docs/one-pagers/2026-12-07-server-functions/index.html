@@ -361,12 +361,12 @@ img{max-width:100%;height:auto}
       <tr><td>Contract</td><td><code>packages/ssr/src/contract.ts</code>, <code>packages/ssr/src/parse.ts</code>, <code>packages/ssr/tests/fixtures/</code></td><td><code>FunctionCall</code>, <code>FunctionResult</code>, the manifest type, <code>parseFunctionCall</code> (the trust boundary), and the fixtures that each adapter must match byte for byte.</td></tr>
       <tr><td>Sidecar (JS functions)</td><td><code>packages/ssr/src/sidecar.ts</code>, <code>packages/ssr/src/client.ts</code>, <code>packages/ssr/src/fetch.ts</code></td><td><code>serverFunction()</code>, <code>POST /function</code> with the same Bearer token as <code>/render</code>, and the client call that the adapters use.</td></tr>
       <tr><td>Ember client</td><td><code>packages/ember/src/services/veneer.ts</code>, <code>packages/ember/src/</code></td><td>The CSRF value in the state, <code>refresh()</code>, the call function, the <code>serverAction</code> helper and the <code>serverForm</code> modifier.</td></tr>
-      <tr><td>Code generation</td><td><code>packages/codemod/src/cli.ts</code></td><td><code>veneer functions &lt;manifest&gt; --out &lt;file&gt;</code> and <code>--check</code>: JSON Schema to TS types and call stubs.</td></tr>
+      <tr><td>Code generation</td><td><code>packages/codemod/src/cli.ts</code></td><td><code>veneer functions &lt;manifest&gt; --out &lt;file&gt;</code> and <code>--check</code>: JSON Schema to TS types and call stubs. <code>veneer manifest &lt;module&gt; --out &lt;file&gt;</code> (<code>packages/codemod/src/manifest.ts</code>): the manifest of a Node host.</td></tr>
       <tr><td>Ruby</td><td><code>ruby/veneer-core/lib/veneer/</code>, <code>ruby/veneer-rails/lib/veneer/</code></td><td><code>Veneer::Functions</code> and the <code>params</code> DSL, the Rack endpoint, the Rails route and CSRF, the props-only answer in <code>rendering.rb</code>, and <code>rake veneer:functions</code>.</td></tr>
       <tr><td>Python</td><td><code>python/veneer-core/src/veneer/</code>, <code>python/veneer-django/</code>, <code>python/veneer-fastapi/</code></td><td>The decorator, the WSGI and ASGI endpoints, the Django view and CSRF, the FastAPI router with <code>Depends</code>, and the manifest command.</td></tr>
       <tr><td>PHP</td><td><code>php/veneer-laravel/src/</code></td><td><code>Veneer::function()</code> with validation rules, the route in <code>VeneerServiceProvider.php</code>, and <code>artisan veneer:functions</code>.</td></tr>
       <tr><td>Node hosts</td><td><code>packages/express/</code>, <code>packages/fastify/</code>, <code>packages/hono/</code>, <code>packages/nestjs/</code>, <code>packages/next/</code></td><td>The endpoint for each framework. A Node host runs JS functions in the process, so it does not need the sidecar for them.</td></tr>
-      <tr><td>Gate</td><td><code>package.json</code> (<code>test:hosts:e2e</code>), <code>scripts/gate.mjs</code></td><td>Each adapter runs the function fixtures, including the refused CSRF and Origin cases.</td></tr>
+      <tr><td>Gate</td><td><code>package.json</code> (<code>test</code>, <code>test:ruby</code>, <code>test:python</code>, <code>test:laravel</code>), <code>scripts/gate.mjs</code></td><td>Each adapter runs the function fixtures, including the refused CSRF and Origin cases, in the unit test step of its language. The fixtures need no sidecar, so <code>test:hosts:e2e</code> does not run them.</td></tr>
       <tr><td>Demo and site</td><td><code>demos/</code>, <code>docs/site/</code></td><td>Demo 5 and a section on the site and in the guide.</td></tr>
     </tbody>
   </table></div>
@@ -386,7 +386,7 @@ img{max-width:100%;height:auto}
     <li>
       <h3>Host-language functions in each adapter</h3>
       <dl class="parts">
-        <dt>Ships</dt><dd data-part="ships">The declaration API, the endpoint, CSRF or Origin checks, schema checks and the manifest command. They go into Rack, Rails, WSGI, ASGI, Django, FastAPI, Laravel, Express, Fastify, Hono, NestJS and Next.js. <code>test:hosts:e2e</code> runs the fixtures on each one.</dd>
+        <dt>Ships</dt><dd data-part="ships">The declaration API, the endpoint, CSRF or Origin checks, schema checks and the manifest command. They go into Rack, Rails, WSGI, ASGI, Django, FastAPI, Laravel, Express, Fastify, Hono, NestJS and Next.js. The unit test step of each language (<code>test:ruby</code>, <code>test:python</code>, <code>test:laravel</code> and Vitest) runs the fixtures on each one.</dd>
         <dt>Rollback</dt><dd data-part="rollback">Revert the PR of the adapter. An app that declares no function has no new route.</dd>
       </dl>
     </li>
@@ -451,7 +451,7 @@ img{max-width:100%;height:auto}
   <div class="table-wrap"><table>
     <thead><tr><th>Risk</th><th>Effect</th><th>Mitigation</th></tr></thead>
     <tbody>
-      <tr><td>One of 12 adapters has a gap in CSRF, Origin or schema checks.</td><td>A cross-site page can call a function as the user.</td><td>The fixtures include each refused case, and <code>test:hosts:e2e</code> runs them on each adapter. The <code>security-reviewer</code> agent reads each PR of step 2.</td></tr>
+      <tr><td>One of 12 adapters has a gap in CSRF, Origin or schema checks.</td><td>A cross-site page can call a function as the user.</td><td>The fixtures include each refused case, and the unit test step of each language runs them on each adapter. The <code>security-reviewer</code> agent reads each PR of step 2.</td></tr>
       <tr><td>The schemas of the hosts do not map to the same JSON Schema.</td><td>The TS types do not agree with what the host accepts.</td><td>The manifest allows only the subset of step 1. A host command fails on a schema outside it.</td></tr>
       <tr><td>The typed module is older than the host functions.</td><td>A call passes the type check and fails at run time with 422 or 404.</td><td><code>veneer functions --check</code> in the gate of the app, and the guide tells how to add it.</td></tr>
       <tr><td>JS functions make the sidecar do slow work.</td><td>Renders wait behind long function calls.</td><td>A time limit for each call, and a separate limit on the count of running calls. The plan for <code>veneer-sidecar --workers</code> also helps.</td></tr>
@@ -503,6 +503,14 @@ img{max-width:100%;height:auto}
       <tr><td>Which checks does each adapter do against a cross-site call?</td><td>Each adapter checks the Origin header. Rails, Django and Laravel also check their CSRF token (the header <code>X-CSRF-Token</code>), and accept a call with no Origin header. The other hosts need <code>Veneer-Function: 1</code>, and refuse a call with no Origin header.</td><td>User, 2026-12-08</td></tr>
       <tr><td>Which answer does a body over 64 KB get?</td><td>413, with the kind <code>invalid</code> and no fields.</td><td>User, 2026-12-08</td></tr>
       <tr><td>How does a Node host get the JSON Schema of a Standard Schema, for example Zod?</td><td>From the Standard JSON Schema interface (<code>~standard.jsonSchema</code>), which Zod, Valibot and ArkType have. The manifest command refuses a schema without it, or a schema outside the subset.</td><td>User, 2026-12-08</td></tr>
+      <tr><td>Which command writes the manifest of a Node host?</td><td><code>veneer manifest &lt;module&gt; --out &lt;file&gt;</code> in the <code>veneer</code> CLI. It imports the module and takes each export that <code>serverFunction</code> made.</td><td>Code, 2026-12-08: <code>packages/codemod/src/manifest.ts</code></td></tr>
+      <tr><td>In which folder does the Next.js route go?</td><td><code>app/%5Fveneer/fn/[name]/route.ts</code>. A folder that starts with <code>_</code> is private in the App Router, and a folder that starts with <code>%5F</code> gives a URL segment that starts with <code>_</code> (the Next.js docs on private folders).</td><td>Code, 2026-12-08: <code>packages/next/src/index.ts</code></td></tr>
+      <tr><td>How does Laravel declare the result?</td><td><code>-&gt;returns([...])</code>, with the same rule syntax as the args, or one rule for one value. With no <code>returns()</code>, the result is null.</td><td>Code, 2026-12-08: <code>php/veneer-laravel/README.md</code></td></tr>
+      <tr><td>How does Django check the CSRF token of a call?</td><td>The view copies <code>X-CSRF-Token</code> to the CSRF header of Django (<code>CSRF_HEADER_NAME</code>) and runs <code>CsrfViewMiddleware</code> itself, so a refusal is the JSON 403 of the contract.</td><td>Code, 2026-12-08: <code>python/veneer-django/src/veneer_django/functions.py</code></td></tr>
+      <tr><td>How does a Python host get Pydantic?</td><td>From the extra <code>veneer-core[functions]</code>. <code>veneer-django</code> and <code>veneer-fastapi</code> depend on it.</td><td>Code, 2026-12-08: <code>python/veneer-core/pyproject.toml</code></td></tr>
+      <tr><td>Which checks does a Rails app with no forgery protection get?</td><td>The checks of an origin host: the Origin must be there and be the site or an allowed origin, and <code>Veneer-Function: 1</code> is necessary.</td><td>Code, 2026-12-08: <code>ruby/veneer-rails/README.md</code></td></tr>
+      <tr><td>How does NestJS serve the functions?</td><td>With a middleware on the Express app, before the body parser of Nest, not with a controller. So a guard, an interceptor or an exception filter does not apply to a call.</td><td>Code, 2026-12-08: <code>packages/nestjs/src/index.ts</code></td></tr>
+      <tr><td>Which gate step runs the function fixtures?</td><td>The unit test step of each language: <code>test:ruby</code>, <code>test:python</code>, <code>test:laravel</code> and Vitest. Not <code>test:hosts:e2e</code>, because the fixtures need no sidecar.</td><td>Assumption, 2026-12-08: a test with no sidecar belongs in the unit tests.</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -516,6 +524,7 @@ img{max-width:100%;height:auto}
       <tr><td>2026-12-07</td><td>Joe Gaudet (agent)</td><td>In review: the interview answers, 7 steps, and the demo 5 mock-up.</td></tr>
       <tr><td>2026-12-08</td><td>Joe Gaudet (agent)</td><td>Approved by Joe Gaudet. Four answers for step 1 go into the interview record. They are: kebab case on the wire, the Veneer validator, the Origin check on each adapter, and 413 for a large body.</td></tr>
       <tr><td>2026-12-08</td><td>Joe Gaudet (agent)</td><td>One answer for step 2 goes into the interview record: a Node host gets the JSON Schema from the Standard JSON Schema interface.</td></tr>
+      <tr><td>2026-12-08</td><td>Joe Gaudet (agent)</td><td>Step 2 is built: the 12 host adapters declare functions, serve the endpoint and write the manifest. Eight choices of step 2 go into the interview record, and the gate row says which step runs the fixtures.</td></tr>
     </tbody>
   </table></div>
 </section>
