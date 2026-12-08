@@ -30,6 +30,15 @@ DEFAULTS: dict[str, Any] = {
     "FALLBACK": True,
     # The template of the page.
     "TEMPLATE": "veneer/page.html",
+    # The path of the JS manifest (`veneer manifest <module> --runtime js`): the server
+    # functions that the sidecar runs. The app reads it at boot. None: no JS functions.
+    "JS_FUNCTIONS_MANIFEST": None,
+    # The context of a JS function: a callable, or the dotted path of a callable, that gets the
+    # request and gives a JSON object, for example {"user": request.user.pk}. None gives {}.
+    "FUNCTION_CONTEXT": None,
+    # The time, in seconds, to wait for the sidecar for a call of a JS function. The sidecar
+    # stops a function after 10 s, so the default is more.
+    "FUNCTION_TIMEOUT": 12,
 }
 
 

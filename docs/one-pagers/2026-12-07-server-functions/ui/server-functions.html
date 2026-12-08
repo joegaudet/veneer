@@ -1,0 +1,2039 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <!-- skillsaw:style --><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHJlY3Qgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzg1NGQwZSIvPjwvc3ZnPg=="><style>
+:root{--accent:#854d0e;--font-sans:-apple-system, "Segoe UI", system-ui, sans-serif;--font-serif:"Iowan Old Style", Georgia, serif;--font-mono:ui-monospace, "SF Mono", Menlo, monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--accent:#fde047}}
+:root[data-theme="dark"]{--accent:#fde047}
+/* skillsaw base styles. `skillsaw <kind> build` inlines this file into each artifact, after the
+   livery variables (--accent and the three font stacks). Each tint comes from --accent, so one
+   colour themes the page. Layout: a paper canvas, one document sheet, a sticky contents rail. */
+:root{
+  --paper:#f4f3f0;--surface:#ffffff;--surface-2:#faf9f7;--line:#eceae6;--line-strong:#dcdad5;
+  --muted:#5b5b5b;--text:#2e2e2e;--ink:#181818;
+  --accent-soft:color-mix(in oklab,var(--accent) 12%,var(--surface));
+  --accent-line:color-mix(in oklab,var(--accent) 38%,var(--surface));
+  --accent-strong:color-mix(in oklab,var(--accent) 86%,var(--ink));
+  --accent-ink:color-mix(in oklab,var(--accent) 62%,var(--ink));
+  --ok-bg:#e6f4ec;--ok:#157347;--warn-bg:#fbf1dd;--warn:#a05a12;--bad-bg:#fbeae8;--bad:#b42318;--info-bg:#e6eefb;--info:#1f5bb8;
+  --shadow-subtle:0 1px 0 rgba(24,24,24,.04),0 1px 2px rgba(24,24,24,.06);
+  --shadow-pop:0 1px 0 rgba(24,24,24,.06),0 12px 32px rgba(24,24,24,.12);
+  --focus-ring:0 0 0 2px var(--surface),0 0 0 4px var(--accent);
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;--space-10:40px;--space-12:48px;
+  --radius-sm:4px;--radius-md:8px;--radius-pill:9999px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#141416;--surface:#1f1f23;--surface-2:#18181b;--line:#2a2a2f;--line-strong:#3a3a42;
+  --muted:#a0a0a6;--text:#d4d4d8;--ink:#ededee;
+  --ok-bg:#16301f;--ok:#6fcf97;--warn-bg:#33240f;--warn:#e8a65e;--bad-bg:#3a1a18;--bad:#f28b82;--info-bg:#1c2a42;--info:#8db4f5;
+  --shadow-subtle:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 1px 0 rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#141416;--surface:#1f1f23;--surface-2:#18181b;--line:#2a2a2f;--line-strong:#3a3a42;
+  --muted:#a0a0a6;--text:#d4d4d8;--ink:#ededee;
+  --ok-bg:#16301f;--ok:#6fcf97;--warn-bg:#33240f;--warn:#e8a65e;--bad-bg:#3a1a18;--bad:#f28b82;--info-bg:#1c2a42;--info:#8db4f5;
+  --shadow-subtle:0 1px 2px rgba(0,0,0,.4);--shadow-pop:0 1px 0 rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.5);
+  color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--text);font:400 16px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased}
+
+.shell{max-width:1240px;margin:0 auto;padding-block:var(--space-8);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--space-8);align-items:start}
+.shell.single{grid-template-columns:minmax(0,1fr)}
+.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 72px);display:flex;flex-direction:column;gap:var(--space-1);max-height:calc(100vh - 96px);overflow-y:auto}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr);padding-block:var(--space-4)}.toc{display:none}}
+.toc .overline{margin-bottom:var(--space-2)}
+.toc a{font-size:14px;color:var(--text);text-decoration:none;padding:6px var(--space-3);border-radius:var(--radius-sm)}
+.toc a:hover{background:var(--accent-soft);color:var(--accent-strong)}
+.toc a.sub{padding-left:var(--space-6);font-size:13px}
+.toc a.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.toc a:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-subtle);padding:var(--space-12) var(--space-12) var(--space-10);min-width:0}
+@media (max-width:640px){.sheet{padding:var(--space-6) var(--space-4)}}
+.sheet section>*{max-width:740px}
+.sheet section>.wide,.sheet section>figure,.sheet section>.table-wrap,.sheet section>.grid,.sheet section>.tabs,.sheet section>.tab-panel{max-width:none}
+
+/* top bar: the livery logo, the crumbs, the search and the light / dark toggle (base.js) */
+.sk-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:var(--space-4);padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));padding-top:calc(10px + env(safe-area-inset-top,0px));background:var(--surface);border-bottom:1px solid var(--line)}
+.sk-tools{display:flex;align-items:center;gap:var(--space-3);margin-left:auto}
+.sk-tools input{width:min(220px,40vw);height:32px;padding:0 var(--space-3);border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--paper,var(--surface));color:var(--ink);font:inherit;font-size:14px}
+/* a phone: the buttons go on a second row, so the breadcrumb keeps the width of the bar */
+@media (max-width:640px){.sk-tools input{display:none}.sk-top{flex-wrap:wrap;row-gap:var(--space-2)}.sk-id{flex:1 1 0}.sk-tools{flex:1 0 100%;justify-content:flex-end}}
+.brand-logo{display:inline-flex;align-items:center;flex:0 0 auto;text-decoration:none}
+.brand-mark{display:inline-flex}
+.brand-mark svg,.brand-mark img{height:36px;width:auto;display:block}
+.sk-id{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;min-height:36px}
+.sk-wordmark{font-weight:700;font-size:20px;line-height:1.15;letter-spacing:-.02em;color:var(--ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sk-wordmark:hover{color:var(--accent-strong)}
+.sk-top .sk-crumbs{max-width:none;margin:0;padding:0;min-width:0;font-size:13px}
+.brand-name{font-weight:700;font-size:16px;letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
+/* the tree of pages in nav.toc (base.js) */
+.sk-tree,.sk-tree ul{list-style:none;margin:0;padding:0}
+.sk-group{margin:0 0 var(--space-4)}
+.sk-group-title{font:600 12px/1.6 var(--font-mono);color:var(--muted);padding:2px var(--space-3)}
+.toc .sk-tree a{display:block;padding:4px var(--space-3);font-size:14px;overflow-wrap:anywhere}
+.toc .sk-tree a.sk-project-link{font-weight:600}
+.sk-project>ul{margin:2px 0 var(--space-2) var(--space-3);padding-left:var(--space-2);border-left:1px solid var(--line)}
+.toc .sk-doc>a{font-size:13px;color:var(--muted)}
+.sk-doc b{font:500 11px/1.4 var(--font-mono);color:var(--accent-ink);margin-right:6px}
+.toc .sk-tree a[aria-current]{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.sk-sections{margin:2px 0 var(--space-2) var(--space-3);border-left:1px solid var(--line)}
+.toc .sk-sections a{font-size:13px;padding:3px var(--space-3)}
+.theme-toggle,.md-toggle,.md-actions button{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-pill);padding:7px 12px;cursor:pointer;white-space:nowrap}
+.theme-toggle:hover,.md-toggle:hover,.md-actions button:hover{border-color:var(--accent-line);color:var(--accent-strong)}
+.md-toggle[aria-expanded="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink)}
+
+/* Markdown of the page: closed until the reader opens it with the button in the top bar */
+.md-panel{margin:0 0 var(--space-8);border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-2);overflow:hidden}
+.md-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line)}
+.md-bar p{margin:0;font-size:13px;color:var(--muted)}
+.md-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.md-said{font-size:13px;color:var(--muted)}
+.md-text{margin:0;border:0;border-radius:0;background:none;max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.overline{font:500 12px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:32px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--ink);margin:var(--space-2) 0 var(--space-3);text-wrap:balance}
+h2{font-size:24px;line-height:1.3;font-weight:600;color:var(--ink);margin:var(--space-12) 0 var(--space-3);padding-top:var(--space-8);border-top:1px solid var(--line);text-wrap:balance;scroll-margin-top:var(--space-6)}
+h3{font-size:19px;line-height:1.4;font-weight:600;color:var(--ink);margin:var(--space-8) 0 var(--space-2);text-wrap:balance;scroll-margin-top:var(--space-6)}
+h4{font-size:15px;line-height:1.4;font-weight:600;color:var(--ink);margin:var(--space-6) 0 var(--space-2)}
+p,li{margin:0 0 var(--space-4)}
+li{margin-bottom:var(--space-2)}
+strong{color:var(--ink);font-weight:600}
+a{color:var(--accent-strong)}
+a:hover{color:var(--accent-ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:none;box-shadow:var(--focus-ring);border-radius:var(--radius-sm)}
+code{font:400 .86em/1.4 var(--font-mono);background:var(--line);color:var(--ink);padding:1px 5px;border-radius:var(--radius-sm);overflow-wrap:anywhere}
+pre{font:400 13px/1.5 var(--font-mono);background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);overflow-x:auto}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.lead{font-size:18px;color:var(--text)}
+.foot{margin-top:var(--space-12);padding-top:var(--space-4);border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+
+/* header metadata */
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--space-3) var(--space-6);margin:var(--space-6) 0 0;padding:var(--space-4) 0 0;border-top:1px solid var(--line)}
+.meta div{min-width:0}
+.meta dt{font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.meta dd{margin:2px 0 0;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.meta dd a{display:inline-block;margin-right:var(--space-2)}
+
+/* status tags: put data-status on the tag's parent */
+.tag{display:inline-block;font-size:12px;line-height:1.5;padding:1px 10px;border-radius:24px;white-space:nowrap;font-weight:600;background:var(--line);color:var(--text)}
+[data-status="in-review"] .tag,[data-status="proposed"] .tag,[data-status="open"] .tag{background:var(--info-bg);color:var(--info)}
+[data-status="approved"] .tag{background:var(--accent-soft);color:var(--accent-ink)}
+[data-status="building"] .tag,[data-status="warn"] .tag,[data-status="closed"] .tag{background:var(--warn-bg);color:var(--warn)}
+[data-status="shipped"] .tag,[data-status="accepted"] .tag,[data-status="applied"] .tag,[data-status="pass"] .tag,[data-status="up"] .tag{background:var(--ok-bg);color:var(--ok)}
+[data-status="superseded"] .tag,[data-status="fail"] .tag,[data-status="down"] .tag{background:var(--bad-bg);color:var(--bad)}
+
+/* callouts and state markers */
+.state{display:inline-block;font:500 11px/1.5 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border-radius:var(--radius-sm);vertical-align:2px;margin-right:var(--space-2)}
+.state.current{background:var(--line);color:var(--muted)}
+.state.proposed{background:var(--accent-soft);color:var(--accent-strong)}
+.callout{border:1px solid var(--line-strong);border-left:4px solid var(--accent);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);margin:var(--space-4) 0;background:var(--surface-2)}
+.callout.warn{border-left-color:var(--warn)}
+.callout.bad{border-left-color:var(--bad)}
+.callout.ok{border-left-color:var(--ok)}
+.callout>:last-child{margin-bottom:0}
+
+/* tables */
+.table-wrap{overflow-x:auto;border:1px solid var(--line-strong);border-radius:var(--radius-md);margin:var(--space-4) 0 var(--space-6)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:var(--surface-2);color:var(--muted);font-weight:600;text-align:left;padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line-strong);white-space:nowrap}
+td{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line);vertical-align:top;color:var(--text)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* The interview record on a phone: each row is a small card, with the question, then the answer,
+   then the source. Three columns do not fit in 390 px. */
+@media (max-width:640px){
+  table.interview,table.interview tbody,table.interview tr,table.interview td{display:block}
+  table.interview thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table.interview tr{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--line)}
+  table.interview tr:last-child{border-bottom:0}
+  table.interview td{padding:0;border:0;overflow-wrap:anywhere}
+  table.interview td:first-child{font-weight:600;color:var(--ink);margin-bottom:var(--space-1)}
+  table.interview td:nth-child(3){margin-top:var(--space-2);font-size:13px;color:var(--muted)}
+  table.interview td:nth-child(3)::before{content:"Source: ";font-weight:600}
+}
+
+/* cards and grids */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--space-3);margin:var(--space-4) 0 var(--space-6)}
+.card{border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-4);background:var(--surface);min-width:0;scroll-margin-top:var(--space-6)}
+.card>:last-child{margin-bottom:0}
+.card h3,.card h4{margin-top:0}
+.card:target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.id{font:600 12px/1.5 var(--font-mono);background:var(--accent-soft);color:var(--accent-ink);padding:2px 8px;border-radius:var(--radius-sm);margin-right:var(--space-2);vertical-align:1px;white-space:nowrap}
+
+/* tabs: .tabs > button[data-tab="x"], then .tab-panel[data-tab="x"] */
+.tabs{display:flex;flex-wrap:wrap;gap:var(--space-1);border-bottom:1px solid var(--line-strong);margin:var(--space-6) 0 var(--space-4)}
+.tabs button{font:500 14px/1 var(--font-sans);color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;margin-bottom:-1px;cursor:pointer}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--accent-ink);border-bottom-color:var(--accent);font-weight:600}
+
+/* form controls for filters */
+.filter,select.filter{font:400 14px/1.4 var(--font-sans);color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:8px 12px;max-width:100%}
+
+figure{margin:var(--space-6) 0}
+figcaption{font-size:13px;color:var(--muted);margin-top:var(--space-2)}
+img{max-width:100%;height:auto}
+.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* The share control (share.js): the Share button of the header, its panel and the link buttons. */
+.sk-has-share{position:relative;padding-right:112px}
+.sk-share{position:absolute;top:0;right:0;z-index:15}
+.sk-share.in-bar{position:relative}
+.sk-share-btn{font:500 13px/1 var(--font-sans);color:#fff;background:var(--accent-strong);border:1px solid var(--accent-strong);border-radius:var(--radius-pill);padding:7px 14px;cursor:pointer;white-space:nowrap}
+.sk-share-btn::before{content:"\2197\00a0"}
+.sk-share-btn:hover{background:var(--accent-ink);border-color:var(--accent-ink)}
+.sk-share-btn:focus-visible,.sk-share-panel button:focus-visible,.sk-part-link:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+.sk-share-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(420px,calc(100vw - 32px));padding:var(--space-4);background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:var(--radius-md);box-shadow:var(--shadow-pop);font:400 14px/1.4 var(--font-sans);text-align:left;letter-spacing:normal;text-transform:none}
+.sk-share-title{margin:0 0 var(--space-2);font-weight:600;color:var(--ink)}
+.sk-share-label{display:block;margin-top:var(--space-3);font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.sk-share-who{margin:2px 0 var(--space-1);font-size:12px;color:var(--muted)}
+.sk-share-row{display:flex;gap:var(--space-2)}
+.sk-share-panel input{flex:1;min-width:0;width:100%;font:12.5px/1.4 var(--font-mono);padding:6px 8px;color:var(--text);background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--radius-sm)}
+.sk-share-panel button{font:500 13px/1 var(--font-sans);color:var(--text);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:6px 10px;cursor:pointer}
+.sk-share-panel button:hover{border-color:var(--accent-line);color:var(--accent-strong)}
+.sk-share-md{display:block;width:100%;margin-top:var(--space-3)}
+.sk-share-mdtext{margin-top:var(--space-2)}
+.sk-share-none,.sk-share-claude{margin:var(--space-2) 0 0;color:var(--muted)}
+.sk-share-said{margin:var(--space-2) 0 0;min-height:1.2em;font-size:13px;color:var(--accent-ink)}
+.sk-part-link{display:inline-flex;align-items:center;justify-content:center;width:1.4em;height:1.4em;margin-left:.35em;vertical-align:middle;font:500 .7em/1 var(--font-sans);color:var(--accent-strong);text-decoration:none;border-radius:var(--radius-sm);opacity:0;transition:opacity .15s}
+.sk-part-link::before{content:"#"}
+:is(h2,h3,summary):hover>.sk-part-link,.sk-part-link:focus-visible{opacity:1}
+.sk-part-link:hover{background:var(--accent-soft)}
+@media (hover:none){.sk-part-link{opacity:.6}}
+.sk-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:40;max-width:min(560px,calc(100vw - 32px));padding:10px 14px;background:var(--ink);color:var(--surface);border-radius:var(--radius-md);box-shadow:var(--shadow-pop);font:400 14px/1.4 var(--font-sans);opacity:0;pointer-events:none;transition:opacity .15s}
+.sk-toast.on{opacity:1;pointer-events:auto}
+.sk-toast-field{display:block;width:100%;margin-top:var(--space-2);font:12.5px/1.4 var(--font-mono);padding:6px 8px;border:0;border-radius:var(--radius-sm)}
+@media (max-width:640px){.sk-has-share{padding-right:0}.sk-has-share .sk-share{position:relative;display:flex;justify-content:flex-end;margin-bottom:var(--space-2)}}
+/* embed mode: a page in a frame of the knowledge base viewer (base.js, embed-head.js) */
+[data-sk-embed] .sk-top,[data-sk-embed] nav.toc{display:none!important}
+[data-sk-embed] .shell{grid-template-columns:minmax(0,1fr);max-width:1080px}
+@media print{.toc,.sk-top,.md-panel,.tabs,.sk-share,.sk-part-link,.sk-toast{display:none}.shell{display:block;padding:0}.sheet{border:0;box-shadow:none;padding:0}body{background:#fff}}
+
+/* Mock-up pages in ui/. A small kit on the base variables, so a mock-up takes the livery.
+   Put the real design tokens of the host repo in a <style> block of the mock-up, after this file. */
+body{background:var(--paper)}
+.ui-banner{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-3);align-items:baseline;padding:var(--space-3) var(--space-4);background:var(--accent-soft);border-bottom:1px solid var(--accent-line);color:var(--ink);font-size:14px}
+.ui-banner strong{font:600 11px/1.6 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink);white-space:nowrap}
+.ui-banner p{margin:0;flex:1 1 280px}
+.ui-states{display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:center;font-size:13px;color:var(--muted)}
+
+.ui-app{max-width:1080px;margin:0 auto;padding:var(--space-4);min-height:460px}
+.ui-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-4)}
+.ui-bar h1{font-size:20px;margin:0}
+.ui-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:var(--space-4);align-items:start}
+@media (max-width:720px){.ui-cols{grid-template-columns:minmax(0,1fr)}}
+.ui-panel{background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:var(--space-4);box-shadow:var(--shadow-subtle);min-width:0}
+.ui-panel>:first-child{margin-top:0}
+.ui-panel>:last-child{margin-bottom:0}
+.ui-panel h2{font-size:16px;margin:0 0 var(--space-3);padding:0;border:0}
+.ui-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--line)}
+.ui-row:first-of-type{border-top:0}
+.ui-row>div{min-width:0;flex:1 1 180px}
+.ui-row small,.ui-hint{display:block;color:var(--muted);font-size:13px}
+.ui-empty{padding:var(--space-8) var(--space-4);text-align:center;color:var(--muted)}
+
+.btn{font:500 14px/1.2 var(--font-sans);min-height:36px;padding:8px 14px;border-radius:var(--radius-md);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--accent-line)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:600}
+.btn.primary:hover{background:var(--accent-strong)}
+.btn.small{min-height:28px;padding:4px 10px;font-size:13px}
+.btn:not(.primary)[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink);font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+.field{display:grid;gap:var(--space-1);margin-bottom:var(--space-3);font-size:14px;color:var(--ink)}
+.field input,.field select,.field textarea{font:400 14px/1.4 var(--font-sans);color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:8px 12px;max-width:100%}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:1px 10px;border-radius:var(--radius-pill);background:var(--line);color:var(--text);white-space:nowrap}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.bad{background:var(--bad-bg);color:var(--bad)}
+.chip.accent{background:var(--accent-soft);color:var(--accent-ink)}
+
+dialog{border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface);color:var(--text);padding:var(--space-6);width:min(440px,calc(100vw - 32px));box-shadow:var(--shadow-pop)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h2{font-size:18px;margin:0 0 var(--space-3);padding:0;border:0}
+.ui-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-2);margin-top:var(--space-4)}
+.ui-toast{position:fixed;left:50%;bottom:var(--space-6);transform:translateX(-50%);background:var(--ink);color:var(--surface);font-size:14px;padding:10px 16px;border-radius:var(--radius-md);box-shadow:var(--shadow-pop);max-width:calc(100vw - 32px);z-index:10}
+
+/* In a one-pager, the bar above the frame says what the page shows, so the banner keeps only its state buttons. */
+.embedded .ui-banner>strong,.embedded .ui-banner>p{display:none}
+.embedded .ui-banner:not(:has(.ui-states)){display:none}
+</style><!-- /skillsaw:style -->
+  <!-- skillsaw:design -->
+<meta name="skillsaw:design" content="Veneer site (Ember Workbench brand)">
+<title>Demo 5: server functions</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+/*
+ * The rules of the Veneer site. It has the bar, the hero band and the grain of the other
+ * Workbench sites (BRAND.md in Ember Workbench), with the gold of the Veneer gem.
+ */
+
+:root {
+  --font-sans:
+    Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* The gem of Veneer: bright, mid and deep gold. The mid tone is AA on white. */
+  --gem-bright: #eab308;
+  --gem-mid: #854d0e;
+  --gem-light: #fde047;
+  --background: #fffdf5;
+  --surface: #ffffff;
+  --foreground: #1c1917;
+  --muted: #57534e;
+  --line: #e7e0cf;
+  --accent: var(--gem-mid);
+  --accent-soft: #fef9c3;
+  --code: #14110b;
+  --code-text: #f5f0e1;
+  --radius: 10px;
+  --gutter: clamp(1rem, 4vw, 2rem);
+  --section: clamp(3.5rem, 8vw, 6rem);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0f0d09;
+    --surface: #1a1712;
+    --foreground: #f5f0e1;
+    --muted: #c4bba6;
+    --line: #3a3326;
+    --accent: var(--gem-light);
+    --accent-soft: #2b2410;
+    --code: #0b0a07;
+    color-scheme: dark;
+  }
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: 5rem;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font: 400 1rem/1.65 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+h2 {
+  margin: 0 0 1rem;
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+}
+
+h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+code,
+pre {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
+
+:not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: var(--code);
+  color: var(--code-text);
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.container {
+  width: 100%;
+  max-width: calc(1160px + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.skip {
+  position: absolute;
+  inset-inline-start: -999px;
+  inset-block-start: 0.75rem;
+  z-index: 20;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.skip:focus {
+  inset-inline-start: 0.75rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- the bar ------------------------------------------------------------------------------ */
+
+.site-nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.site-nav > .container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.site-nav ul {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.9rem, 2.5vw, 1.6rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+@media (max-width: 575px) {
+  .wide-only {
+    display: none;
+  }
+}
+
+/* ---- the hero ----------------------------------------------------------------------------- */
+
+.hero-band {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: #0b0b14;
+  color: #f8fafc;
+}
+
+.hero-band::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-repeat: repeat;
+  mask-image: radial-gradient(ellipse at 50% 40%, #000 25%, transparent 75%);
+}
+
+.hero-band::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* The colour of the tool. */
+  background: radial-gradient(40rem 28rem at 75% 45%, rgb(234 179 8 / 0.28), transparent 70%);
+}
+
+.hero-band > .wood {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'1600'%20height%3D'900'%20viewBox%3D'0%200%201600%20900'%20preserveAspectRatio%3D'none'%3E%3Cfilter%20id%3D'g'%20x%3D'0'%20y%3D'0'%20width%3D'100%25'%20height%3D'100%25'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'0.0006%200.009'%20numOctaves%3D'2'%20seed%3D'11'%2F%3E%3CfeColorMatrix%20type%3D'matrix'%20values%3D'0%200%200%200%201%20%200%200%200%200%200.83%20%200%200%200%200%200.64%20%201%200%200%200%200'%2F%3E%3CfeComponentTransfer%3E%3CfeFuncA%20type%3D'table'%20tableValues%3D'0%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200%200%200.35%201%200.35%200%200'%2F%3E%3C%2FfeComponentTransfer%3E%3C%2Ffilter%3E%3Crect%20width%3D'1600'%20height%3D'900'%20filter%3D'url(%23g)'%20opacity%3D'1'%2F%3E%3C%2Fsvg%3E")
+    center / cover no-repeat;
+  opacity: 0.12;
+}
+
+.hero {
+  display: grid;
+  gap: clamp(2.5rem, 5vw, 4rem);
+  align-items: center;
+  padding-block: clamp(3.5rem, 8vw, 6rem);
+}
+
+@media (min-width: 992px) {
+  .hero {
+    grid-template-columns: 1.05fr 1fr;
+  }
+}
+
+.hero-copy {
+  min-width: 0;
+}
+
+.eyebrow {
+  margin: 0 0 0.75rem;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hero-band .eyebrow {
+  color: var(--gem-light);
+}
+
+.hero h1 {
+  margin: 0 0 1.25rem;
+  color: #f8fafc;
+  font-size: clamp(2.2rem, 5vw, 3.4rem);
+  font-weight: 800;
+  line-height: 1.08;
+}
+
+.gradient-text {
+  background: linear-gradient(90deg, #fde047, #fbbf24);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-sub {
+  max-width: 36rem;
+  margin: 0 0 1.75rem;
+  color: #cbd5e1;
+  font-size: 1.1rem;
+}
+
+.hero-sub code,
+.hero-art figcaption code {
+  background: rgb(255 255 255 / 0.08);
+  color: #f8fafc;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.7rem 1.2rem;
+  border: 1px solid var(--gem-bright);
+  border-radius: 999px;
+  background: var(--gem-bright);
+  color: #1c1203;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: var(--gem-light);
+}
+
+.button.ghost {
+  border-color: rgb(255 255 255 / 0.24);
+  background: transparent;
+  color: #f8fafc;
+}
+
+.button.ghost:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.install {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.55rem 1rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.05);
+  color: #cbd5e1;
+  font: 500 0.9rem var(--font-mono);
+}
+
+.install code {
+  padding: 0;
+  background: none;
+  color: #f8fafc;
+  font-size: 1em;
+}
+
+.install .note {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+
+/* ---- the hero picture: the render contract ------------------------------------------------ */
+
+.hero-art {
+  min-width: 0;
+  margin: 0;
+}
+
+.hero-art figcaption {
+  margin-top: 0.85rem;
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+
+.hero-art figcaption a {
+  color: var(--gem-light);
+}
+
+.contract {
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 14px;
+  background: #12110d;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
+  font: 400 0.78rem/1.55 var(--font-mono);
+}
+
+.contract-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.1);
+  color: #94a3b8;
+}
+
+.contract-bar .dots {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.contract-bar .dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.18);
+}
+
+.contract-bar strong {
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.hosts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.8rem 0.9rem 0;
+  color: #94a3b8;
+}
+
+.chip {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  color: #cbd5e1;
+}
+
+.chip.on {
+  border-color: var(--gem-bright);
+  background: rgb(234 179 8 / 0.16);
+  color: var(--gem-light);
+}
+
+.hosts .arrow {
+  color: var(--gem-bright);
+}
+
+.panes {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.8rem 0.9rem;
+}
+
+@media (min-width: 560px) {
+  .panes {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.pane {
+  min-width: 0;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 8px;
+  background: #0b0a07;
+}
+
+.pane-title {
+  padding: 0.35rem 0.7rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  color: var(--gem-light);
+  font-weight: 600;
+}
+
+.pane pre {
+  padding: 0.6rem 0.7rem;
+  border-radius: 0;
+  background: none;
+  color: #e7e5e4;
+  font-size: 0.74rem;
+  white-space: pre;
+}
+
+.pane .k {
+  color: #fcd34d;
+}
+
+.pane .s {
+  color: #a7f3d0;
+}
+
+.pane .n {
+  color: #93c5fd;
+}
+
+.page {
+  margin: 0 0.9rem 0.9rem;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fffdf5;
+  color: #1c1917;
+  font-family: var(--font-sans);
+}
+
+.page-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.7rem;
+  background: #ece6d6;
+  color: #57534e;
+  font: 400 0.72rem var(--font-mono);
+}
+
+.page-bar .url {
+  flex: 1;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: #fffdf5;
+}
+
+.page-bar .status {
+  color: #166534;
+  font-weight: 600;
+}
+
+.page-body {
+  padding: 0.75rem 0.9rem 0.9rem;
+}
+
+.page-body h4 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.page-body p {
+  margin: 0;
+  color: #57534e;
+  font-size: 0.8rem;
+}
+
+/* ---- the sections ------------------------------------------------------------------------- */
+
+.section {
+  padding-block: var(--section);
+}
+
+.section.soft {
+  border-block: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.section .lead {
+  max-width: 44rem;
+  margin: 0 0 2rem;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+.cards {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Two columns only when each card has room for its code (46 characters a line). */
+@media (min-width: 1000px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--background);
+}
+
+.card p {
+  margin: 0 0 0.85rem;
+  color: var(--muted);
+}
+
+.card p:last-child {
+  margin-bottom: 0;
+}
+
+/* The code of each card sits at the bottom, so the code of two cards in a row lines up. */
+.card pre {
+  margin-top: auto;
+}
+
+/* A card with two files (a component and the view that renders it) shows two blocks. */
+.card pre + pre {
+  margin-top: 0.5rem;
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+
+.layers {
+  display: grid;
+  gap: 1rem;
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: layer;
+}
+
+.layers > li {
+  position: relative;
+  padding: 1.1rem 1.25rem 1.1rem 3.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--background);
+  counter-increment: layer;
+}
+
+.layers > li::before {
+  content: counter(layer);
+  position: absolute;
+  top: 1.1rem;
+  left: 1.2rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 700 0.8rem/1.6rem var(--font-mono);
+  text-align: center;
+}
+
+.layers p {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The comparison of Veneer, FastBoot and React (section #speed). */
+#speed h3 {
+  margin: 2.25rem 0 0.75rem;
+}
+
+/* On a phone the table scrolls in its box; each column keeps a width that reads well. */
+.compare th[scope='row'] {
+  min-width: 7.5rem;
+  text-align: left;
+}
+
+.compare td {
+  min-width: 13rem;
+  vertical-align: top;
+  font-size: 0.92rem;
+}
+
+.compare-sources {
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.speedups h4 {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+th,
+td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+tr:last-child td {
+  border-bottom: 0;
+}
+
+th {
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+
+/* The speed table: a path stays on one line, and a phone gets narrower cells. */
+#speed td code {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  #speed th,
+  #speed td {
+    padding: 0.6rem 0.5rem;
+  }
+}
+
+.steps {
+  margin: 0;
+  padding-left: 1.4rem;
+}
+
+.steps li {
+  margin-bottom: 0.6rem;
+}
+
+.steps li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* The bar is dark in both themes, so it is one piece with the hero. It is the bar of the
+   skillsaw site: the same colour, line, height and type on each Workbench site. */
+body .site-nav {
+  background: #0b0b14;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: none;
+  color-scheme: dark;
+}
+
+body .site-nav > .container {
+  min-height: 56px;
+  padding-block: 0;
+}
+
+body .site-nav ul,
+body .site-nav li {
+  margin-block: 0;
+  padding-block: 0;
+}
+
+body .site-nav a,
+body .site-nav a:visited {
+  color: #cbd5e1 !important;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+body .site-nav a:hover,
+body .site-nav .brand a,
+body .site-nav a.brand,
+body .site-nav .brand-link,
+body .site-nav .brand-link strong {
+  color: #f8fafc !important;
+}
+
+body .site-nav a.brand,
+body .site-nav .brand a,
+body .site-nav .brand-link {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+body .site-nav button,
+body .site-nav [role='button'] {
+  color: #f8fafc;
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.12);
+}
+
+body .site-nav :focus-visible {
+  outline-color: #f8fafc;
+}
+
+@media (max-width: 575px) {
+  body .site-nav a,
+  body .site-nav a:visited {
+    font-size: 14px;
+  }
+}
+
+/* The demo pages (demos/<name>/): the steps, the live frame and the explanation of each step. */
+.demo h1 {
+  margin: 0.25rem 0 0.5rem;
+  font-size: clamp(1.7rem, 4vw, 2.4rem);
+}
+
+.demo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 760px) {
+  .demo-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.demo-steps {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo-steps button {
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.demo-steps button:hover {
+  border-color: var(--accent);
+}
+
+.demo-steps button[aria-current='step'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.demo-steps b,
+.demo-steps small {
+  display: block;
+}
+
+.demo-steps small {
+  color: var(--muted);
+}
+
+.demo-stage {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.demo-window {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.demo-status {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.demo-frame {
+  display: block;
+  width: 100%;
+  height: 26rem;
+  border: 0;
+}
+
+.demo-explain {
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* `display: grid` would show a panel that has the hidden attribute. */
+.demo-explain[hidden] {
+  display: none;
+}
+
+.demo-explain h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.demo-explain p {
+  margin: 0;
+}
+
+.demo-source {
+  margin-top: 1.5rem;
+  color: var(--muted);
+}
+
+.demo-link {
+  margin-top: 0.75rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.demo-list {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo-list h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+/* The section about the patched ember-source. */
+/* The sub-headings of the section, not the headings in the step cards. */
+#ember-source .container > h3 {
+  margin: 2rem 0 0.75rem;
+}
+
+#ember-source .table-wrap {
+  margin-bottom: 1rem;
+}
+
+.patch-note {
+  margin-top: 1rem;
+  color: var(--muted);
+}
+
+/* The live part of a demo page: the frame, and the request log beside it on a wide screen. */
+.demo-live {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 1100px) {
+  .demo-live {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.demo-log {
+  display: flex;
+  flex-direction: column;
+  max-height: 28rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.demo-log h2 {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+
+.demo-log-note {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.demo-log-list {
+  flex: 1;
+  margin: 0;
+  padding: 0 0.75rem 0.75rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.demo-log-entry {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+}
+
+.demo-log-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  align-items: baseline;
+}
+
+.demo-log-ends {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.demo-log-request-line {
+  overflow-wrap: anywhere;
+}
+
+.demo-log-status {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.demo-log-status[data-ok='false'] {
+  color: var(--foreground);
+  text-decoration: underline wavy;
+}
+
+.demo-log-ms {
+  margin-left: auto;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.demo-log details {
+  margin-top: 0.35rem;
+}
+
+.demo-log summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.demo-log-label {
+  margin: 0.4rem 0 0.2rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.demo-log pre {
+  max-height: 14rem;
+  padding: 0.5rem 0.6rem;
+  font-size: 0.72rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+</style>
+<!-- /skillsaw:design -->
+</head>
+  <body data-start="step:1">
+    <nav class="site-nav" aria-label="Site">
+      <div class="container">
+        <a href="#" class="brand-link">Veneer</a>
+        <ul>
+          <li><a href="#">Demos</a></li>
+          <li><a href="#">Plan</a></li>
+          <li><a href="#">GitHub</a></li>
+        </ul>
+      </div>
+    </nav>
+    <main id="main">
+      <!-- skillsaw:content -->
+<style>
+  .demo { padding-block: 2rem 3rem; }
+  .demo h1 { margin: 0.25rem 0 0.5rem; font-size: clamp(1.6rem, 4vw, 2.2rem); }
+  .demo .lead { color: var(--muted); max-width: 60ch; }
+  .demo-grid { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 1.5rem; margin-top: 1.5rem; }
+  @media (max-width: 760px) { .demo-grid { grid-template-columns: minmax(0, 1fr); } }
+  .steps-nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+  .steps-nav button { width: 100%; text-align: left; padding: 0.75rem 0.9rem; border: 1px solid var(--line);
+    border-radius: var(--radius); background: var(--surface); color: var(--foreground); font: inherit; cursor: pointer; }
+  .steps-nav button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .steps-nav b { display: block; }
+  .steps-nav small { color: var(--muted); }
+  .stage { display: grid; gap: 1rem; min-width: 0; }
+  .frame { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+  .frame-bar { display: flex; gap: 0.75rem; align-items: center; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--line);
+    font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); }
+  .frame-bar .live { margin-left: auto; color: var(--foreground); background: var(--accent-soft); }
+  .frame-body { padding: 1rem 1.25rem; display: grid; gap: 0.6rem; }
+  .frame-body ul { margin: 0; padding-left: 1.1rem; }
+  .frame-body textarea { width: 100%; min-height: 3.5rem; font: inherit; }
+  .err { color: var(--bad, #b91c1c); font-size: 0.85rem; margin: 0; }
+  .explain { border-left: 3px solid var(--accent); padding: 0.25rem 0 0.25rem 1rem; }
+  .explain h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+  .explain p { margin: 0; }
+  .mark { outline: 2px dashed var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .host-tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  .demo pre { white-space: pre-wrap; background: var(--code); color: var(--code-text); }
+  .demo pre code { background: none; color: inherit; padding: 0; }
+</style>
+<div class="ui-banner"><strong>Demo 5</strong><p>The demo page at ember-workbench.dev/veneer/demos/server-functions/. Click each step, and choose a host: the code changes, the Ember component stays the same.</p><div class="ui-states"><button class="btn small" data-set="step:1">Start again</button></div></div>
+<div class="container demo">
+  <p class="eyebrow">Demo 5 of 5</p>
+  <h1>Server functions</h1>
+  <p class="lead">An Ember component calls a typed function that the host defines. The host keeps its models, session and CSRF.</p>
+  <div class="host-tabs" aria-label="Host">
+    <button class="btn small" data-set="host:rails">Rails</button>
+    <button class="btn small" data-set="host:django">Django</button>
+    <button class="btn small" data-set="host:fastapi">FastAPI</button>
+    <button class="btn small" data-set="host:laravel">Laravel</button>
+    <button class="btn small" data-set="host:node">Hono (JS)</button>
+  </div>
+  <div class="demo-grid">
+    <ol class="steps-nav" aria-label="Steps">
+      <li><button data-set="step:1"><b>1. Define a function</b><small>In the host language</small></button></li>
+      <li><button data-set="step:2"><b>2. Call it from Ember</b><small>A generated, typed import</small></button></li>
+      <li><button data-set="step:3"><b>3. Send bad input</b><small>The host schema refuses it</small></button></li>
+      <li><button data-set="step:4"><b>4. Refresh the page props</b><small>No full reload</small></button></li>
+      <li><button data-set="step:5"><b>5. Turn off JavaScript</b><small>The form still posts</small></button></li>
+    </ol>
+
+    <div class="stage" data-when="step:1">
+      <div class="explain"><h3>Define a function</h3><p>The host declares the function and its argument schema. Only a declared function is callable.</p></div>
+      <pre data-when="host:rails"><code>class CommentFunctions &lt; Veneer::Functions
+  function :create_comment do
+    params { integer :post_id; string :body, min: 1, max: 2000 }
+    returns { integer :id; string :body }
+    run do |post_id:, body:|
+      comment = current_user.comments.create!(post_id:, body:)
+      refresh!                       # ask the client to reload the props
+      comment.as_json(only: %i[id body])
+    end
+  end
+end</code></pre>
+      <pre data-when="host:django"><code>class NewComment(BaseModel):
+    post_id: int
+    body: constr(min_length=1, max_length=2000)
+
+@veneer_django.function
+def create_comment(request, args: NewComment) -&gt; CommentOut:
+    comment = Comment.objects.create(user=request.user, **args.model_dump())
+    veneer.refresh(request)
+    return CommentOut.model_validate(comment)</code></pre>
+      <pre data-when="host:fastapi"><code>@functions.function
+async def create_comment(args: NewComment, user: User = Depends(current_user)) -&gt; CommentOut:
+    comment = await comments.create(user, args)
+    functions.refresh()
+    return comment</code></pre>
+      <pre data-when="host:laravel"><code>Veneer::function('createComment', [
+    'post_id' =&gt; 'required|integer',
+    'body'    =&gt; 'required|string|min:1|max:2000',
+], function (Request $request, array $args) {
+    $comment = $request-&gt;user()-&gt;comments()-&gt;create($args);
+    Veneer::refresh();
+    return $comment-&gt;only('id', 'body');
+});</code></pre>
+      <pre data-when="host:node"><code>export const createComment = serverFunction({
+  args: z.object({ postId: z.number(), body: z.string().min(1).max(2000) }),
+  async run({ postId, body }, { context, refresh }) {
+    const comment = await db.comments.insert({ userId: context.userId, postId, body })
+    refresh()
+    return { id: comment.id, body: comment.body }
+  },
+})</code></pre>
+    </div>
+
+    <div class="stage" data-when="step:2">
+      <div class="frame">
+        <div class="frame-bar"><span>/posts/1</span><span class="live chip">POST /_veneer/fn/createComment</span></div>
+        <div class="frame-body">
+          <h4>Comments (2)</h4>
+          <ul><li>Nice post.</li><li>Does it work on Laravel?</li></ul>
+          <label class="field">New comment<textarea>Yes, on every host.</textarea></label>
+          <div><button class="btn primary mark" data-toast="createComment: pending…">Post comment</button> <span class="chip">isPending: false</span></div>
+        </div>
+      </div>
+      <div class="explain"><h3>Call it from Ember</h3><p><code>veneer-functions</code> reads the manifest of the host and writes a typed module. The component code is the same for each host.</p></div>
+      <pre><code>import { createComment } from 'my-app/server-functions'
+
+&lt;template&gt;
+  {{#let (serverAction createComment) as |post|}}
+    &lt;button disabled={{post.isPending}}
+      {{on "click" (fn post.run (hash postId=@post.id body=this.body))}}&gt;Post comment&lt;/button&gt;
+    {{#if post.error}}&lt;p&gt;{{post.error.message}}&lt;/p&gt;{{/if}}
+  {{/let}}
+&lt;/template&gt;</code></pre>
+    </div>
+
+    <div class="stage" data-when="step:3">
+      <div class="frame">
+        <div class="frame-bar"><span>/posts/1</span><span class="live chip">422</span></div>
+        <div class="frame-body">
+          <label class="field">New comment<textarea class="mark"></textarea></label>
+          <p class="err">body: must have 1 character or more</p>
+          <div><button class="btn primary">Post comment</button> <span class="chip bad">error: ValidationError</span></div>
+        </div>
+      </div>
+      <div class="explain"><h3>Send bad input</h3><p>The host checks the arguments against its schema before the function runs. The answer is 422 with an error for each field. Other errors give 500 with no detail from the server.</p></div>
+      <pre><code>{ "ok": false, "error": { "kind": "invalid", "fields": { "body": ["must have 1 character or more"] } } }</code></pre>
+    </div>
+
+    <div class="stage" data-when="step:4">
+      <div class="frame">
+        <div class="frame-bar"><span>/posts/1</span><span class="live chip">GET /posts/1 · Accept: veneer props</span></div>
+        <div class="frame-body">
+          <h4 class="mark">Comments (3)</h4>
+          <ul><li>Nice post.</li><li>Does it work on Laravel?</li><li class="mark">Yes, on every host.</li></ul>
+        </div>
+      </div>
+      <div class="explain"><h3>Refresh the page props</h3><p>The function asked for a refresh. The client asks the host for the props of the current URL as JSON, with no render, and <code>VeneerService</code> updates them.</p></div>
+      <pre><code>{ "ok": true, "value": { "id": 3, "body": "Yes, on every host." }, "refresh": true }</code></pre>
+    </div>
+
+    <div class="stage" data-when="step:5">
+      <div class="frame">
+        <div class="frame-bar"><span>/posts/1</span><span class="live chip">JavaScript off · 303</span></div>
+        <div class="frame-body">
+          <ul><li>Nice post.</li><li>Does it work on Laravel?</li><li>Yes, on every host.</li></ul>
+          <label class="field">New comment<textarea></textarea></label>
+          <div><button class="btn primary mark" data-toast="303 See Other → /posts/1">Post comment</button></div>
+        </div>
+      </div>
+      <div class="explain"><h3>Turn off JavaScript</h3><p>The server render writes a real form with the function URL and the CSRF token. The host runs the function, then redirects back. The next render shows the errors from a short-lived cookie.</p></div>
+      <pre><code>&lt;ServerForm @fn={{createComment}} as |form|&gt;</code></pre>
+    </div>
+  </div>
+</div>
+<script>addEventListener("load",()=>{if(!window.skillsawUi.get("host"))window.skillsawUi.set("host","rails")})</script>
+<!-- /skillsaw:content -->
+    </main>
+    <!-- skillsaw:script --><script>
+window.SKILLSAW={"brand":"\u003cspan class=\"brand-name\">Veneer\u003c/span>","name":"Veneer"}</script>
+<script>
+// skillsaw base runtime. `skillsaw <kind> build` inlines this file into each artifact.
+// It adds the top bar (logo, crumbs, search, the Markdown button, light / dark toggle), the
+// Markdown of the page, the tree or contents rail and the tabs. In a frame of the knowledge base
+// viewer (?kb=1), embed mode hides the top bar and the contents, and talks to the viewer.
+// Data comes from window.SKILLSAW = { brand: "<html of the logo>", name: "<project name>" }.
+(() => {
+  const root = document.documentElement;
+  const data = window.SKILLSAW || {};
+
+  // ---------- theme ----------
+  const KEY = 'skillsaw-theme';
+  const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const setTheme = (t) => {
+    if (t === 'dark' || t === 'light') root.dataset.theme = t;
+    else delete root.dataset.theme;
+  };
+  // Embed mode: the page is in a frame of the knowledge base viewer. embed-head.js marks it in the
+  // head. The viewer owns the theme, so a stored theme does not apply.
+  const query = new URLSearchParams(location.search);
+  const embed = query.get('kb') === '1' && window.parent !== window;
+  if (embed) {
+    root.setAttribute('data-sk-embed', '');
+    setTheme(query.get('theme'));
+  } else {
+    try { const t = localStorage.getItem(KEY); if (t === 'light' || t === 'dark') root.dataset.theme = t; } catch (e) {}
+  }
+  // A message to the viewer. An opaque origin (a sandbox, a file) cannot name itself as the target.
+  const opaque = location.origin === 'null' || location.protocol === 'file:';
+  const tell = (msg) => parent.postMessage(Object.assign({ skillsawKb: 1 }, msg), opaque ? '*' : location.origin);
+
+  function themeButton() {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'theme-toggle';
+    const label = () => {
+      btn.textContent = isDark() ? '☀ Light' : '☾ Dark';
+      btn.setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode');
+    };
+    btn.addEventListener('click', () => {
+      const next = isDark() ? 'light' : 'dark';
+      root.dataset.theme = next;
+      label();
+      try { localStorage.setItem(KEY, next); } catch (e) {}
+      document.dispatchEvent(new CustomEvent('skillsaw:theme', { detail: next }));
+    });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', label);
+    label();
+    return btn;
+  }
+
+  // ---------- Markdown ----------
+  // The page as Markdown, for an LLM. markdown.js (window.SkillsawMarkdown) turns a plain tree into
+  // the text; this part makes the tree from the live page, so the text has what a script drew.
+  // A kind script gives its own Markdown for an element, for example a view that shows one step:
+  //   SKILLSAW.markdownFor('#app', (el) => '## Steps\n\n…')
+  const own = [];
+  data.markdownFor = (selector, fn) => own.push({ selector, fn });
+
+  // The text of a ::before or ::after: only quoted strings, not counter() or attr().
+  function pseudoText(el, which) {
+    const v = getComputedStyle(el, which).content;
+    if (!v || v === 'none' || v === 'normal') return '';
+    return [...v.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(.)/g, '$1')).join('');
+  }
+
+  function mdTree(el, inPre) {
+    const node = { tag: el.localName, attrs: {}, children: [] };
+    for (const a of el.attributes) node.attrs[a.name] = a.value;
+    if (node.attrs['data-md'] === 'skip') return node;
+    for (const o of own) {
+      if (!el.matches(o.selector)) continue;
+      try {
+        return { tag: '#md', attrs: {}, children: [String(o.fn(el) || '')] };
+      } catch (e) {
+        console.error('skillsaw: the Markdown of ' + o.selector + ' failed', e);
+      }
+    }
+    // A chart or a rendered diagram: only its label. A diagram keeps its Mermaid source elsewhere.
+    if (el.namespaceURI !== 'http://www.w3.org/1999/xhtml') {
+      const title = el.querySelector(':scope > title');
+      if (!node.attrs['aria-label'] && title) node.attrs['aria-label'] = title.textContent;
+      return node;
+    }
+    const style = getComputedStyle(el);
+    if (style.display !== 'none') node.attrs['#display'] = style.display;
+    // An inline badge with a side margin, such as the id of a requirement, has no space in the HTML.
+    if (/^inline/.test(style.display)) {
+      const left = parseFloat(style.marginLeft) > 0;
+      const right = parseFloat(style.marginRight) > 0;
+      if (left || right) node.attrs['#space'] = left && right ? 'both' : left ? 'before' : 'after';
+    }
+    const pre = inPre || node.tag === 'pre';
+    const before = pre ? '' : pseudoText(el, '::before');
+    const after = pre ? '' : pseudoText(el, '::after');
+    if (before) node.children.push({ tag: '#before', attrs: {}, children: [before] });
+    for (const c of el.childNodes) {
+      if (c.nodeType === 3) node.children.push(c.data);
+      else if (c.nodeType === 1) node.children.push(mdTree(c, pre));
+    }
+    if (after) node.children.push({ tag: '#after', attrs: {}, children: [after] });
+    return node;
+  }
+
+  function pageMarkdown(sheet) {
+    return window.SkillsawMarkdown ? window.SkillsawMarkdown.toMarkdown(mdTree(sheet, false)) : '';
+  }
+
+  // The file name: the folder of an index.html, else the name of the file, else the title.
+  function mdName() {
+    const clean = (text) => text.replace(/\.html?$/i, '').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
+    let parts = [];
+    try { parts = decodeURIComponent(location.pathname).split('/').filter(Boolean); } catch (e) {}
+    let name = parts.pop() || '';
+    // A path with no HTML file, such as a published page, has no useful name: the title is used.
+    if (/^index(\.inline)?\.html?$/i.test(name)) name = parts.pop() || '';
+    else if (!/\.html?$/i.test(name)) name = '';
+    return (clean(name) || clean(document.title).toLowerCase() || 'page') + '.md';
+  }
+
+  function markdownView(sheet) {
+    if (!window.SkillsawMarkdown) return null;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'md-toggle';
+    btn.textContent = 'Markdown';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'skillsaw-markdown');
+    const panel = document.createElement('div');
+    panel.className = 'md-panel';
+    panel.id = 'skillsaw-markdown';
+    panel.dataset.md = 'skip';
+    panel.hidden = true;
+    panel.innerHTML =
+      '<div class="md-bar"><p>The text of this page as Markdown, for an LLM. Each diagram is its Mermaid source.</p>' +
+      '<span class="md-actions"><button type="button" data-act="copy">Copy</button>' +
+      '<button type="button" data-act="save">Download .md</button>' +
+      '<span class="md-said" role="status"></span></span></div>' +
+      '<pre class="md-text" tabindex="0" aria-label="Markdown of this page"><code></code></pre>';
+    const code = panel.querySelector('code');
+    const said = panel.querySelector('.md-said');
+    // The page can change after it loads (a diagram state, a filter), so each use makes the text again.
+    const fresh = () => (code.textContent = pageMarkdown(sheet));
+    let quiet = 0;
+    const say = (text) => {
+      said.textContent = text;
+      clearTimeout(quiet);
+      quiet = setTimeout(() => (said.textContent = ''), 4000);
+    };
+    btn.addEventListener('click', () => {
+      const open = panel.hidden;
+      if (open) fresh();
+      panel.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    });
+    panel.querySelector('[data-act="copy"]').addEventListener('click', async () => {
+      const text = fresh();
+      try {
+        await navigator.clipboard.writeText(text);
+        say('Copied.');
+      } catch (e) {
+        // No clipboard access (an old browser, or a frame with no permission): select the text.
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        say('Press Ctrl+C or ⌘C to copy the selected text.');
+      }
+    });
+    // On claude.ai a page cannot start a download: the viewer saves the file for the page with the
+    // `downloads` capability, which the page has when it is published with it. In a viewer with no
+    // capability, the button is hidden: Copy still works.
+    const save = panel.querySelector('[data-act="save"]');
+    const viewer = () => !!(window.claude && typeof window.claude.use === 'function');
+    let downloads; // undefined: not asked; null: the viewer cannot save; else the capability
+    const ask = () => {
+      if (!viewer() || downloads !== undefined) return;
+      downloads = null;
+      save.hidden = true;
+      Promise.resolve(window.claude.use('downloads')).then((d) => {
+        downloads = d || null;
+        save.hidden = !downloads;
+      }, () => {});
+    };
+    // In the viewer, the viewer saves the file and says the result: the page asks for nothing.
+    if (!embed) {
+      ask();
+      btn.addEventListener('click', ask);
+    }
+    save.addEventListener('click', () => {
+      if (embed) return tell({ type: 'save', filename: mdName(), data: fresh() });
+      if (downloads) {
+        downloads.save({ filename: mdName(), data: fresh() }).then(
+          () => say('Saved.'),
+          (e) => say(e && e.code === 'declined' ? 'Not saved.' : 'This view cannot save the file. Use Copy.'),
+        );
+        return;
+      }
+      if (viewer()) return say('This view cannot save the file. Use Copy.');
+      const url = URL.createObjectURL(new Blob([fresh()], { type: 'text/markdown' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = mdName();
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    return { btn, panel, say };
+  }
+
+  let mdView = null; // { btn, panel, say } of the Markdown view, for embed mode
+
+  // ---------- the frame: one top bar and the tree of pages ----------
+  // `tree build` writes the crumbs and the tree (script.sk-nav) into each page. With them, the
+  // top bar has the logo, the crumbs, a search of the tree and the theme button, and nav.toc has
+  // the tree with the sections of this page under it. With no tree, nav.toc lists the sections.
+  const navData = (() => {
+    const el = document.querySelector('script.sk-nav');
+    try { return el ? JSON.parse(el.textContent) : null; } catch (e) { return null; }
+  })();
+  const make = (tag, cls, text) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    return el;
+  };
+
+  function topBar() {
+    if (document.querySelector('.sk-top')) return null;
+    const bar = make('header', 'sk-top');
+    // data.brand is built by the CLI from the livery; the logo SVG is sanitised there.
+    const brand = document.createElement('template');
+    brand.innerHTML = data.brand || '';
+    const mark = brand.content.querySelector('.brand-mark');
+    const home = (cls) => {
+      const el = make(navData ? 'a' : 'span', cls);
+      if (navData) el.href = navData.kb;
+      return el;
+    };
+    if (mark) {
+      const logo = home('brand-logo');
+      logo.append(mark);
+      if (navData) logo.setAttribute('aria-label', (data.name || 'Knowledge base') + ': knowledge base');
+      bar.append(logo);
+    }
+    // The wordmark, with the crumbs on a line under it. With no crumbs, it is centred on the mark.
+    const id = make('div', 'sk-id');
+    if (data.name) id.append(Object.assign(home('sk-wordmark'), { textContent: data.name }));
+    const crumbs = document.querySelector('nav.sk-crumbs');
+    if (crumbs && crumbs.querySelector('li')) id.append(crumbs);
+    else if (crumbs) crumbs.remove();
+    if (id.children.length) bar.append(id);
+    const tools = make('div', 'sk-tools');
+    let search = null;
+    if (navData) {
+      search = make('input');
+      search.type = 'search';
+      search.placeholder = 'Search pages';
+      search.setAttribute('aria-label', 'Search pages');
+      tools.append(search);
+    }
+    // The Markdown view of main.sheet: its button is in the top bar, its panel at the top of the sheet.
+    const sheet = document.querySelector('main.sheet');
+    const md = sheet ? markdownView(sheet) : null;
+    mdView = md;
+    if (md) tools.append(md.btn);
+    tools.append(themeButton());
+    bar.append(tools);
+    document.body.prepend(bar);
+    if (md) sheet.prepend(md.panel);
+    return search;
+  }
+
+  function sectionLinks() {
+    const heads = [...document.querySelectorAll('main.sheet section[id] > h2')];
+    return heads.map((h) => { const a = make('a', '', h.textContent); a.href = '#' + h.parentElement.id; return { a, h }; });
+  }
+
+  function railSpy(pairs) {
+    if (!pairs.length || !('IntersectionObserver' in window)) return;
+    const seen = new Set();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
+      const first = pairs.findIndex((p) => seen.has(p.h.parentElement));
+      pairs.forEach((p, i) => p.a.classList.toggle('on', i === first));
+    }, { rootMargin: '-10% 0px -60% 0px' });
+    pairs.forEach((p) => io.observe(p.h.parentElement));
+  }
+
+  function tree(nav, search) {
+    const onKb = navData.here === 'tree';
+    const pairs = onKb ? [] : sectionLinks();
+    const list = make('ul', 'sk-tree');
+    for (const g of navData.groups) {
+      const gi = make('li', 'sk-group');
+      const head = make('div', 'sk-group-title', g.title);
+      const projects = make('ul');
+      for (const p of g.projects) {
+        const pi = make('li', 'sk-project');
+        const pa = make('a', 'sk-project-link', p.title);
+        pa.href = p.href;
+        pi.dataset.text = p.title.toLowerCase();
+        const docs = make('ul');
+        for (const d of p.docs) {
+          const di = make('li', 'sk-doc');
+          di.dataset.text = (d.label + ' ' + d.title).toLowerCase();
+          const da = make('a');
+          da.href = d.href;
+          da.append(make('b', '', d.label), document.createTextNode(d.title));
+          di.append(da);
+          if (d.key === navData.here) {
+            da.setAttribute('aria-current', 'page');
+            if (pairs.length) {
+              const secs = make('div', 'sk-sections');
+              pairs.forEach((x) => secs.append(x.a));
+              di.append(secs);
+            }
+          }
+          docs.append(di);
+        }
+        pi.append(pa, docs);
+        projects.append(pi);
+      }
+      gi.append(head, projects);
+      list.append(gi);
+    }
+    const more = make('li', 'sk-group');
+    const feed = make('a', 'sk-project-link', "What's new");
+    feed.href = (onKb ? '' : navData.kb) + '#whats-new';
+    more.append(feed);
+    list.append(more);
+    nav.append(list);
+    railSpy(pairs);
+    if (!search) return;
+    search.addEventListener('input', () => {
+      const t = search.value.trim().toLowerCase();
+      for (const p of nav.querySelectorAll('li.sk-project')) {
+        let any = false;
+        for (const d of p.querySelectorAll('li.sk-doc')) {
+          d.hidden = Boolean(t) && !d.dataset.text.includes(t) && !p.dataset.text.includes(t);
+          if (!d.hidden) any = true;
+        }
+        p.hidden = Boolean(t) && !any && !p.dataset.text.includes(t);
+      }
+      for (const g of nav.querySelectorAll('li.sk-group')) {
+        const ps = g.querySelectorAll('li.sk-project');
+        if (ps.length) g.hidden = ![...ps].some((p) => !p.hidden);
+      }
+    });
+  }
+
+  function contents(search) {
+    const nav = document.querySelector('nav.toc');
+    if (!nav || nav.children.length) return;
+    if (navData) return tree(nav, search);
+    const pairs = sectionLinks();
+    if (!pairs.length) return;
+    nav.append(make('div', 'overline', 'Contents'));
+    pairs.forEach((p) => nav.append(p.a));
+    railSpy(pairs);
+  }
+
+  // ---------- tabs ----------
+  // <div class="tabs" data-group="g"><button data-tab="a">A</button>…</div>
+  // <div class="tab-panel" data-group="g" data-tab="a">…</div>
+  function tabs() {
+    document.querySelectorAll('.tabs').forEach((bar) => {
+      const group = bar.dataset.group || '';
+      const buttons = [...bar.querySelectorAll('button[data-tab]')];
+      const panels = [...document.querySelectorAll('.tab-panel')].filter((p) => (p.dataset.group || '') === group);
+      bar.setAttribute('role', 'tablist');
+      const show = (name) => {
+        buttons.forEach((b) => { b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(b.dataset.tab === name)); });
+        panels.forEach((p) => { p.hidden = p.dataset.tab !== name; });
+      };
+      buttons.forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
+      const start = buttons.find((b) => b.getAttribute('aria-selected') === 'true') || buttons[0];
+      if (start) show(start.dataset.tab);
+    });
+  }
+
+  // ---------- embed mode: the page side of the knowledge base viewer ----------
+  // Each message has skillsawKb: 1. To the viewer: ready, nav, at, open, md and save. From the
+  // viewer: theme, go, share, markdown and said. A message counts only when it comes from the
+  // parent window, and from the origin of the page when that origin is not opaque.
+  const decode = (text) => { try { return decodeURIComponent(text); } catch (e) { return text; } };
+  const heads = () => [...document.querySelectorAll('main.sheet section[id] > h2')];
+  let quiet = false; // true while the page changes its hash for the viewer
+
+  // The section in view, for the tree of the viewer.
+  function spy() {
+    const list = heads().map((h) => h.parentElement);
+    if (!list.length || !('IntersectionObserver' in window)) return;
+    const seen = new Set();
+    let last = '';
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
+      const first = list.find((s) => seen.has(s));
+      const id = first ? first.id : last;
+      if (id !== last) tell({ type: 'at', id: (last = id) });
+    }, { rootMargin: '-10% 0px -60% 0px' });
+    list.forEach((s) => io.observe(s));
+  }
+
+  function onMessage(e) {
+    if (e.source !== parent || (!opaque && e.origin !== location.origin)) return;
+    const d = e.data;
+    if (!d || typeof d !== 'object' || d.skillsawKb !== 1) return;
+    if (d.theme === '' || d.theme === 'dark' || d.theme === 'light') {
+      setTheme(d.theme);
+      document.dispatchEvent(new CustomEvent('skillsaw:theme', { detail: isDark() ? 'dark' : 'light' }));
+    }
+    if (typeof d.go === 'string') {
+      // The hash of the page follows the viewer, so a script that reads the hash (the panes of the
+      // knowledge base page) shows the part. The viewer knows of the change: no nav goes back.
+      if (decode(location.hash.slice(1)) !== d.go) {
+        history.replaceState(history.state, '', d.go ? '#' + encodeURIComponent(d.go) : location.pathname + location.search);
+        quiet = true;
+        dispatchEvent(new HashChangeEvent('hashchange'));
+        quiet = false;
+      }
+      const el = d.go && document.getElementById(d.go);
+      const fold = el && el.closest('details');
+      if (fold) fold.open = true;
+      if (el) el.scrollIntoView({ block: 'start' });
+      else if (!d.go) scrollTo(0, 0);
+    }
+    if (d.share && typeof d.share === 'object' && window.SkillsawShare) window.SkillsawShare.render(d.share);
+    if (d.markdown === true && mdView) {
+      mdView.btn.click();
+      const open = mdView.btn.getAttribute('aria-expanded') === 'true';
+      tell({ type: 'md', open });
+      if (open) scrollTo(0, 0);
+    }
+    if (typeof d.said === 'string' && mdView) mdView.say(d.said);
+  }
+
+  // A link to another page goes to the viewer, which swaps the page. A link to another site opens
+  // in a new tab from the viewer: a page cannot leave the frame. A link to a part of this page also
+  // goes to the viewer: the viewer adds the history entry and sends go, so Back takes one press.
+  function onClick(e) {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.hasAttribute('download')) return;
+    let url;
+    try { url = new URL(a.getAttribute('href'), location.href); } catch (err) { return; }
+    if (/^https?:$/.test(url.protocol) && url.origin !== location.origin) {
+      e.preventDefault();
+      tell({ type: 'open', href: url.href });
+      return;
+    }
+    if (url.protocol !== location.protocol) return;
+    if (url.pathname === location.pathname && a.classList.contains('sk-part-link')) return; // share.js
+    if (url.pathname !== location.pathname && !/(\.html?|\/)$/i.test(url.pathname)) return; // a file, such as an image
+    e.preventDefault();
+    tell({ type: 'nav', path: decode(url.pathname), part: decode(url.hash.slice(1)) });
+  }
+
+  function embedMode() {
+    addEventListener('message', onMessage);
+    document.addEventListener('click', onClick, true);
+    addEventListener('hashchange', () => {
+      if (!quiet) tell({ type: 'nav', path: decode(location.pathname), part: decode(location.hash.slice(1)) });
+    });
+    // Ready when the fonts are in, so the viewer can show the page at once with no reflow.
+    const send = () => {
+      tell({ type: 'ready', path: decode(location.pathname), part: decode(location.hash.slice(1)),
+        title: document.title, sections: heads().map((h) => ({ id: h.parentElement.id, text: h.textContent.trim() })) });
+      spy();
+    };
+    const fonts = document.fonts && document.fonts.ready;
+    Promise.race([fonts || Promise.resolve(), new Promise((r) => setTimeout(r, 800))]).then(() => setTimeout(send, 0));
+  }
+
+  // In embed mode the top bar is there but hidden: the viewer uses its Markdown view.
+  const start = () => {
+    const search = topBar();
+    if (embed) embedMode();
+    else contents(search);
+    tabs();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+<script>
+// Mock-up runtime for the pages in ui/. It gives these primitives, all from attributes:
+//   data-set="key:value"    a click sets one state value; the element gets aria-pressed
+//   data-start="k:v k:v"    on <body>: the state when the page opens
+//   data-when="key:a|b"     the element (HTML or SVG) shows only when the state value is a or b
+//   data-reset              a click puts each key back to its start value
+//   data-toggle="#id"       a click shows or hides the element
+//   data-open="#id"         a click opens the <dialog>; data-close closes the dialog around it
+//   data-toast="text"       a click shows a short message
+// One element can have more than one of these. A mock-up can also call window.skillsawUi.set(key, value).
+// A link or an iframe can open the page in a chosen state: page.html#key=value&key=value.
+(() => {
+  const root = document.documentElement;
+  const state = {};
+  const pair = (text) => { const at = text.indexOf(':'); return [text.slice(0, at), text.slice(at + 1)]; };
+
+  function apply() {
+    document.querySelectorAll('[data-when]').forEach((el) => {
+      const [key, values] = pair(el.dataset.when);
+      // The attribute, not the `hidden` property: an SVG element does not have the property.
+      el.toggleAttribute('hidden', !values.split('|').includes(state[key]));
+    });
+    document.querySelectorAll('[data-set]').forEach((el) => {
+      const [key, value] = pair(el.dataset.set);
+      el.setAttribute('aria-pressed', String(state[key] === value));
+    });
+  }
+  function set(key, value) { state[key] = value; apply(); }
+
+  // The start state: <body data-start="key:value key:value">, then the keys of the URL hash
+  // (#key=value&key=value). A key that is in neither starts with the value of its first data-set element.
+  function start() {
+    Object.keys(state).forEach((key) => { delete state[key]; });
+    (document.body.dataset.start || '').split(/\s+/).filter(Boolean).forEach((text) => { const [key, value] = pair(text); state[key] = value; });
+    new URLSearchParams(location.hash.slice(1)).forEach((value, key) => { state[key] = value; });
+    document.querySelectorAll('[data-set]').forEach((el) => {
+      const [key, value] = pair(el.dataset.set);
+      if (!(key in state)) state[key] = value;
+    });
+    apply();
+  }
+  start();
+  window.addEventListener('hashchange', start);
+
+  let toast, timer;
+  function say(text) {
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.className = 'ui-toast';
+      toast.setAttribute('role', 'status');
+      document.body.append(toast);
+    }
+    toast.textContent = text;
+    toast.hidden = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => { toast.hidden = true; }, 2600);
+  }
+
+  document.addEventListener('click', (e) => {
+    const hit = (name) => e.target.closest('[data-' + name + ']');
+    const closer = hit('close'), resetter = hit('reset'), setter = hit('set'), toggler = hit('toggle'), opener = hit('open'), toaster = hit('toast');
+    if (closer) { const d = closer.closest('dialog'); if (d) d.close(); }
+    if (resetter) start();
+    if (setter) set(...pair(setter.dataset.set));
+    if (toggler) {
+      const target = document.querySelector(toggler.dataset.toggle);
+      if (target) { target.hidden = !target.hidden; toggler.setAttribute('aria-expanded', String(!target.hidden)); }
+    }
+    if (opener) { const d = document.querySelector(opener.dataset.open); if (d && d.showModal) d.showModal(); }
+    if (toaster) say(toaster.dataset.toast);
+  });
+
+  window.skillsawUi = { set, get: (key) => state[key], reset: start, toast: say };
+
+  // In a one-pager: tell the height, and take the theme of the one-pager.
+  if (window.parent !== window) {
+    root.classList.add('embedded');
+    let last = 0;
+    const post = () => {
+      const height = Math.ceil(document.body.getBoundingClientRect().height);
+      if (height && height !== last) { last = height; window.parent.postMessage({ skillsawHeight: height }, '*'); }
+    };
+    if ('ResizeObserver' in window) new ResizeObserver(post).observe(document.body);
+    window.addEventListener('load', post);
+    window.addEventListener('message', (e) => {
+      const theme = e.source === window.parent && e.data && e.data.skillsawTheme;
+      if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+    });
+  }
+})();
+</script><!-- /skillsaw:script -->
+  </body>
+</html>

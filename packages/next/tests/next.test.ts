@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { NextRequest } from 'next/server'
 import { pageHtml, type Render } from '@veneer-ts/ssr'
-import { hostSuite, ISLAND_PROPS, PAGE_PROPS } from '../../ssr/tests/host/suite'
+import {
+  ANSWER_CASE,
+  hostPage,
+  hostSuite,
+  ISLAND_PROPS,
+  PAGE_PROPS,
+} from '../../ssr/tests/host/suite'
 import { createVeneer } from '@veneer-ts/next'
+import { functionSuite } from '../../ssr/tests/functions/suite'
 
 /** The second argument of a route handler of Next.js 15 and later. */
 interface RouteContext<P> {
@@ -31,30 +38,35 @@ hostSuite('Next.js', async options => {
     })
   }
   const form: Handler = request => veneer.render(request, PAGE_PROPS, { status: 422 })
-  const page: Handler = veneer.page(() => PAGE_PROPS)
+  const page: Handler = request => {
+    const { props, status } = hostPage(request.headers.get(ANSWER_CASE), PAGE_PROPS)
+    return veneer.render(request, props, { status })
+  }
 
+  const send = async (url: string, headers: Record<string, string>) => {
+    const request = new NextRequest(url, { headers })
+    const name = /^\/islands\/([^/]+)$/.exec(request.nextUrl.pathname)?.[1]
+    const [handler, params]: [Handler, Record<string, string>] = name
+      ? [island, { name: decodeURIComponent(name) }]
+      : request.nextUrl.pathname === '/form'
+        ? [form, {}]
+        : [page, {}]
+    let response: Response
+    try {
+      response = await handler(request, { params: Promise.resolve(params) })
+    } catch (error) {
+      const { name: type, message } = error as Error
+      response = new Response(`caught ${type}: ${message}`, { status: 500 })
+    }
+    return {
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: await response.text(),
+    }
+  }
   return {
-    async get(path, headers) {
-      const request = new NextRequest(`http://next.test${path}`, { headers })
-      const name = /^\/islands\/([^/]+)$/.exec(request.nextUrl.pathname)?.[1]
-      const [handler, params]: [Handler, Record<string, string>] = name
-        ? [island, { name: decodeURIComponent(name) }]
-        : request.nextUrl.pathname === '/form'
-          ? [form, {}]
-          : [page, {}]
-      let response: Response
-      try {
-        response = await handler(request, { params: Promise.resolve(params) })
-      } catch (error) {
-        const { name: type, message } = error as Error
-        response = new Response(`caught ${type}: ${message}`, { status: 500 })
-      }
-      return {
-        status: response.status,
-        headers: Object.fromEntries(response.headers),
-        body: await response.text(),
-      }
-    },
+    get: (path, headers) => send(`http://next.test${path}`, headers),
+    getHttps: (path, headers) => send(`https://next.test${path}`, headers),
     close: async () => {},
   }
 })
@@ -108,5 +120,40 @@ describe('createVeneer (Next.js)', () => {
     })
     expect(await veneer.island('PostCard')).toBe('<div></div>')
     expect(seen).toEqual([{ name: 'PostCard', props: {}, headers: {} }])
+  })
+})
+
+// The server functions: app/%5Fveneer/fn/[name]/route.ts exports `POST = veneer.functions`. The
+// test calls it as Next.js does, with a NextRequest and the params of the route.
+functionSuite('Next.js', async ({ functions, logger, allowedOrigins }) => {
+  const veneer = createVeneer({
+    render: () => Promise.reject(new Error('no page in this app')),
+    functions,
+    logger,
+    allowedOrigins,
+    context: request => ({ user: request.headers.get('x-user') }),
+  })
+  const POST = veneer.functions
+  return {
+    async post(url, headers, body) {
+      const request = new NextRequest(url, { method: 'POST', headers, body })
+      const name = request.nextUrl.pathname.slice('/_veneer/fn/'.length)
+      const response = await POST(request, { params: Promise.resolve({ name }) })
+      return {
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: await response.text(),
+      }
+    },
+    close: async () => {},
+  }
+})
+
+describe('veneer.functions (Next.js)', () => {
+  it('needs the functions option', async () => {
+    const veneer = createVeneer({ render: () => Promise.reject(new Error('no')) })
+    await expect(
+      veneer.functions(new Request('http://app.test/'), { params: Promise.resolve({ name: 'x' }) }),
+    ).rejects.toThrow('give the functions option to createVeneer')
   })
 })

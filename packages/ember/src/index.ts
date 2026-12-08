@@ -1,7 +1,9 @@
 export {
   default as VeneerService,
+  PROPS_MEDIA_TYPE,
   readState,
   STATE_ID,
+  type FormState,
   type StateSource,
   type VeneerRequest,
   type VeneerState,
@@ -22,3 +24,14 @@ export {
   visitWithRehydration,
   type RehydrationOptions,
 } from './rehydrate.js'
+export {
+  serverFunction,
+  ServerFunctionError,
+  setServerFunctionPrefix,
+  type FunctionAnswer,
+  type KeySchema,
+  type ServerFunction,
+  type ServerFunctionErrorKind,
+} from './server-functions.js'
+export { serverAction, type ServerAction } from './server-action.js'
+export { bootVeneerService } from './refresh.js'

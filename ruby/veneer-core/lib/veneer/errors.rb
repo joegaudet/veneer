@@ -33,3 +33,15 @@ module Veneer
   # ActionController::Redirecting::UnsafeRedirectError.)
   class UnsafeRedirectError < Error; end
 end
+
+module Veneer
+  # The value of a server function does not match its result schema. The caller answers 500
+  # and logs the message: it names the bad fields, not their values.
+  class FunctionResultError < Error; end
+end
+
+module Veneer
+  # The JS manifest of the configuration (js_functions_manifest) cannot be read, is not JSON, or
+  # is not a manifest of JS functions. The message names the file and the bad field.
+  class ManifestError < Error; end
+end

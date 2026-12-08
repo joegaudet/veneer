@@ -46,6 +46,22 @@ module Veneer
     # nil: the body HTML goes directly in <body>, as in the layout of veneer-rails.
     attr_accessor :root_id
 
+    # The origins, other than the site, that can call the server functions of
+    # Veneer::Rack::Functions, for example ["https://blog.example"]. The site is the scheme and the
+    # Host of the request. The default is [].
+    attr_accessor :allowed_origins
+
+    # The path of the JS manifest: the file that `veneer manifest <module> --runtime js` writes
+    # for the JS functions of the sidecar (veneer-sidecar --functions). A call of one of these
+    # functions goes to the sidecar (POST /function), and the manifest of the host has them too.
+    # The default is nil: no JS functions.
+    attr_accessor :js_functions_manifest
+
+    # The time limit, in seconds, for each step of the request of a JS function to the sidecar:
+    # to connect, to send and to read. It is not the render timeout. The default is 12: the time
+    # limit of a function in the sidecar (10 s) and a margin.
+    attr_accessor :function_timeout
+
     # The names of the request headers that go to the sidecar, in lower case. No other header
     # goes to the sidecar. The default is ["accept-language"].
     attr_reader :forward_headers
@@ -61,6 +77,9 @@ module Veneer
       @assets = {}
       @lang = nil
       @root_id = nil
+      @allowed_origins = []
+      @js_functions_manifest = nil
+      @function_timeout = 12
     end
 
     def forward_headers=(names)

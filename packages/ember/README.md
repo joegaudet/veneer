@@ -39,6 +39,9 @@ export default class PostRoute extends Route {
 - `headers`: the request headers of a server render. `{}` in the browser.
 - `setStatus(code)`: sets the status of a server render, such as 404. No effect in the browser.
 - `readState(document)`: reads the state script (`#veneer-state`) that the host put in the page.
+- `refresh()`: in the browser, loads the props of the page again. See
+  [The refresh of the props](#the-refresh-of-the-props).
+- `props` is tracked: a template that reads `veneer.props` updates after a refresh.
 
 ## Head
 
@@ -190,6 +193,139 @@ Thus the shim supports ember-source 7.4.x only (`REHYDRATION_EMBER_VERSIONS`):
   ```bash
   node --test packages/ember/tests/browser/rehydrate.test.mjs
   ```
+
+## Server functions
+
+`veneer functions` (in `@veneer-ts/codemod`) reads the manifest of the server functions of the
+host, and writes a typed module for the app. Each export is an async function. It sends the
+args with the keys in camel case, and gives the value with the keys in camel case:
+
+```ts
+import { createComment } from 'my-app/server-functions'
+
+const comment = await createComment({ postId: 1, body: 'Hi' })
+```
+
+- The function sends `POST /_veneer/fn/<name>` with `Content-Type: application/json`,
+  `Veneer-Function: 1`, and `X-CSRF-Token` when the state script of the page has a `csrf` token
+  (Rails, Django, Laravel).
+- It throws a `ServerFunctionError` when the host refuses the call or the call fails. The error
+  has `kind` (`invalid`, `forbidden`, `not-found` or `failed`), `status` (0 when the server did
+  not answer), `message` and `fields`: for a 422, the messages of each field, with the path in
+  camel case (`author.userId`, `tags.0`).
+- A host can serve the functions at a different path. Then call
+  `setServerFunctionPrefix('/api/fn/')` one time, before the first call.
+
+In a template, `serverAction` gives the state of the calls of one function:
+
+```gjs
+import { on } from '@ember/modifier'
+import { fn, hash } from '@ember/helper'
+import { serverAction } from '@veneer-ts/ember'
+import { createComment } from 'my-app/server-functions'
+
+<template>
+  {{#let (serverAction createComment) as |post|}}
+    <button disabled={{post.isPending}}
+      {{on "click" (fn post.run (hash postId=@post.id body=@body))}}>Post comment</button>
+    {{#if post.error}}<p>{{post.error.message}}</p><p>{{post.error.fields.body}}</p>{{/if}}
+  {{/let}}
+</template>
+```
+
+- `run(args)` calls the function. Its promise gives the value, or undefined after an error. It
+  does not reject, so a click handler has no unhandled rejection.
+- `isPending`, `error`, `value` and `refresh` are tracked. `error` is the error of the last
+  call, and a new call clears it. `value` is the last value: an error does not clear it.
+  `refresh` is true when the host asked the page to load its data again.
+- Two calls can run at the same time. The state shows the last call that started: an earlier
+  answer that comes later does not change it.
+- `tests/browser/server-functions.test.mjs` proves it in Chromium against a Node host.
+
+### Forms with no JavaScript: `<ServerForm>`
+
+`<ServerForm>` is a form that posts to a server function. It works with no JavaScript, and
+with JavaScript the page does not load again:
+
+```gjs
+import { ServerForm } from '@veneer-ts/ember/server-form'
+import { createComment } from 'my-app/server-functions'
+
+<template>
+  <ServerForm @fn={{createComment}} as |form|>
+    <input type="hidden" name="post-id" value={{@post.id}}>
+    <textarea name="body">{{form.values.body}}</textarea>
+    {{#if form.error}}<p>{{form.error.fields.body}}</p>{{/if}}
+    <button type="submit" disabled={{form.isPending}}>Post comment</button>
+  </ServerForm>
+</template>
+```
+
+- It renders `<form method="post" action="/_veneer/fn/<name>" ...attributes>`, the hidden field
+  `_veneer_return` (the URL of the page) and the CSRF field of the host when it has one (Rails
+  `authenticity_token`, Django `csrfmiddlewaretoken`, Laravel `_token`). The server render
+  writes them, so the form works before the app boots.
+- The name of a field is the key of the args in kebab case (`post-id`), with a dot for a nested
+  object (`author.name`). A repeated field gives a list. The host converts the text of a field to
+  the type of the args schema.
+- With no JavaScript, the browser posts the form. The host answers 303 to the page. After a 422
+  or a 500, the host keeps the error and the text of the fields in the `veneer-form` cookie
+  (`__Host-veneer-form` on HTTPS), and the next render shows them: `form.error` and
+  `form.values`. The cookie does not keep the text of a password field, so `form.values` has no
+  password.
+- With JavaScript, a submit posts the same body with `fetch`, with `Veneer-Function: 1` and
+  `X-CSRF-Token` when the page has a token. The block shows `isPending`, then `value` or
+  `error`. A success loads the props of the page again (see below), as the page after a post with
+  no JavaScript does.
+- `form.error` is a `ServerFunctionError` after both posts: its `fields` have the paths in camel
+  case (`postId`). `form.values` is `{}` after a post with JavaScript: the fields keep their text.
+- The `veneer` service gives the parts of the state that the component reads: `url`, `csrf`
+  (`{ field, token }`) and `form`. On the server they come from the render request, in the
+  browser from the state script.
+- The component uses `template()` of `@ember/template-compiler`
+  ([RFC 931](https://github.com/emberjs/rfcs/blob/main/text/0931-template-compiler-api.md)). A
+  build that compiles `template()` in the code of an addon compiles it ahead of time. Without
+  that, ember-source (6.8 and 7.4) compiles the template in the browser: the bundle then has the
+  template compiler, and the compile uses `new Function`, which a Content Security Policy with no
+  `unsafe-eval` refuses. So `<ServerForm>` has its own entry, `@veneer-ts/ember/server-form`: an
+  app that does not use it does not load it. The app tree of the addon also has it at
+  `component:server-form`, for the classic resolver.
+- On a page with `Referrer-Policy: no-referrer`, a browser sends `Origin: null` with a form post,
+  and a host that checks the Origin refuses it.
+- `tests/browser/server-functions.test.mjs` posts a form in Chromium against a Node host, with
+  JavaScript and with JavaScript off.
+
+### The refresh of the props
+
+A server function can ask the page to load its data again (`refresh()` in the function on the
+host). Then the call refreshes the page before its promise resolves, so `serverAction` stays
+pending until the page has the new data:
+
+1. `refresh()` of the `veneer` service sends `GET` for the full URL of the page with no hash
+   (`location.href`) with `Accept: application/vnd.veneer.props+json` (`PROPS_MEDIA_TYPE`),
+   `credentials: 'same-origin'` and `mode: 'same-origin'`. A relative URL is not safe: a path
+   that starts with `//` is a URL of a different host.
+2. The host runs the page action and answers the state of the page as JSON, with no render.
+   The service reads it with the checks of `readState`.
+3. The service replaces the props and the CSRF token. The next call sends the new token.
+4. It clears the taken props, and calls `refresh()` of the router service
+   ([RouterService#refresh](https://api.emberjs.com/ember/release/classes/RouterService/methods/refresh?anchor=refresh)).
+   Each model hook runs again, and `take()` gives the new props.
+
+- The service links itself to the client when Ember makes it in the browser, and removes the
+  link when it is destroyed. The instance initializer of the addon
+  (`app/instance-initializers/veneer.js`) makes the service at boot, so each app has the link. A
+  server render never makes the link.
+- With no `veneer` service in the browser (an island page, or a page with no Ember app), the
+  call reloads the page: this is the only refresh that gives the page the new data.
+- A failed refresh does not lose the value of the call: the promise gives the value, and the
+  error goes to `console.error` with the message `veneer: the refresh of the page failed.` When
+  the props answer fails (no answer, a 5xx status, or a body that is not a state),
+  the page keeps its props. A direct call of `veneer.refresh()` rejects with the error.
+- When the answer comes after a redirect (`response.redirected`), or from a different origin,
+  it is the state of a different page. The service then reloads the page (`location.reload()`)
+  and does not change the props.
+- When two refreshes run at the same time, the last one that started wins.
 
 ## License
 

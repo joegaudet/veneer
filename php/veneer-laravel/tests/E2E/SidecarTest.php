@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\View\ViewException;
 use Veneer\Laravel\Client;
 use Veneer\Laravel\Facades\Veneer;
+use Veneer\Laravel\Functions\Form;
 use Veneer\Laravel\Markup;
 use Veneer\Laravel\RenderError;
 use Veneer\Laravel\Tests\Support\NodeSidecar;
@@ -42,6 +43,15 @@ it('renders a post with the props of Laravel', function () {
         ->and($result->body)->toBe(E2E_BODY)
         ->and($result->headers)->toBe([])
         ->and(json_encode($result->state))->toBe(json_encode(['url' => '/posts/3', 'props' => E2E_PROPS]));
+});
+
+it('sends the CSRF field and the form state, and the sidecar accepts them', function () {
+    $form = Form::readCookie(sharedFixture('form-calls.json')->pageCookie[0]->cookie, false);
+
+    $result = $this->client->render('/posts/3', [], E2E_PROPS, ['field' => '_token', 'token' => 'k9+/Zx=='], $form);
+
+    expect($result->status)->toBe(200)
+        ->and($result->body)->toBe(E2E_BODY);
 });
 
 it('gives 404 for a URL that no route of the app has', function () {

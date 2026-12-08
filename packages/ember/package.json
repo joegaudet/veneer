@@ -29,6 +29,10 @@
       "types": "./dist/services/veneer.d.ts",
       "default": "./dist/services/veneer.js"
     },
+    "./server-form": {
+      "types": "./dist/server-form.d.ts",
+      "default": "./dist/server-form.js"
+    },
     "./addon-main.cjs": "./addon-main.cjs",
     "./package.json": "./package.json"
   },
@@ -50,16 +54,20 @@
     "main": "addon-main.cjs",
     "app-js": {
       "./services/veneer.js": "./app/services/veneer.js",
-      "./components/head.js": "./app/components/head.js"
+      "./instance-initializers/veneer.js": "./app/instance-initializers/veneer.js",
+      "./components/head.js": "./app/components/head.js",
+      "./components/server-form.js": "./app/components/server-form.js"
     }
   },
   "dependencies": {
     "@embroider/addon-shim": "^1.11.0"
   },
   "peerDependencies": {
+    "@glimmer/component": ">=2.0.0",
     "ember-source": ">=6.8.0"
   },
   "devDependencies": {
+    "@glimmer/component": "2.2.1",
     "@harnessed-ts/core": "0.11.0",
     "@harnessed-ts/dom": "0.11.0",
     "@harnessed-ts/playwright": "0.11.0",

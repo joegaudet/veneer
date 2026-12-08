@@ -1,12 +1,21 @@
-import type { Render, RenderIsland, RenderResult } from './contract.js'
+import type { Render, RenderIsland, RenderRequest, RenderResult } from './contract.js'
 import { isRendererUnavailable, UnsafeRedirectError } from './errors.js'
+import {
+  FORM_COOKIE_DELETE,
+  FORM_COOKIE_DELETE_SECURE,
+  formCookieName,
+  readFormCookie,
+} from './functions.js'
 import { DEFAULT_FORWARD_HEADERS, forwardedHeaders, type HeaderSource } from './headers.js'
 import { badIslandName, ISLAND_NAME, islandMarkup, isPlainObject } from './island.js'
 import { fallbackPageHtml, pageHtml, type PageHtmlOptions } from './page.js'
+import { propsAnswer, wantsProps } from './state.js'
 
 /** Gets the warning of a fallback. `console`, a pino logger and the Nest `Logger` have `warn`. */
 export interface VeneerLogger {
   warn(message: string): void
+  /** Gets the error of a server function that throws. Without it, `warn` gets the stack. */
+  error?(message: string, error?: unknown): void
 }
 
 /** The options of a Node host adapter. The adapters of Express, Fastify, Hono, NestJS and Next.js take them. */
@@ -45,6 +54,11 @@ export interface PageRequest {
   status?: number
   /** The logger of this request, for example `request.log` of Fastify. */
   logger?: VeneerLogger
+  /**
+   * True for an HTTPS request. The page then reads and deletes the `__Host-veneer-form` cookie,
+   * the cookie that `createFunctionHandler` sets on HTTPS. The default is false.
+   */
+  secure?: boolean
 }
 
 /** One island to render. */
@@ -59,14 +73,17 @@ export interface IslandCall {
   logger?: VeneerLogger
 }
 
-/** The answer of a page: an HTML document, or a redirect. */
+/** The answer of a page: an HTML document, the props-only answer, or a redirect. */
 export type PageAnswer =
   | {
       redirect: false
       status: number
-      /** The headers of the result, and `content-type: text/html; charset=utf-8`. */
+      /**
+       * The headers of the result, `content-type: text/html; charset=utf-8` and `vary: Accept`.
+       * For the props-only answer, the headers of `propsAnswer()`.
+       */
       headers: Record<string, string>
-      /** The full HTML document. */
+      /** The full HTML document, or the JSON of the props-only answer. Send it as it is. */
       html: string
     }
   | {
@@ -114,14 +131,35 @@ function jsonProps(props: Record<string, unknown> = {}): Record<string, unknown>
 const responseHeaders = (result: RenderResult): Record<string, string> =>
   Object.fromEntries(Object.entries(result.headers).filter(([name]) => name !== 'location'))
 
+/** The `vary` header of a page: the `vary` of the result, with `Accept`. */
+function varyAccept(result: RenderResult): string {
+  const vary = result.headers['vary']
+  if (!vary) return 'Accept'
+  return vary.split(',').some(name => name.trim().toLowerCase() === 'accept')
+    ? vary
+    : `${vary}, Accept`
+}
+
 /**
  * The part of each Node host adapter that does not know the framework: the page and the island,
  * with the forwarded headers and the fallback. It is the Node form of `render_veneer` and
  * `veneer_island` of Rails, and of `veneer_django.render` and `veneer_django.island`.
  *
+ * - When the URL of the request is not a path on this site (for example `//host/x`), `page()`
+ *   gives 404 with the text `Not Found`, and sends no request to the renderer.
  * - `page()` gives the HTML document of `pageHtml()`, with the status of the result, or of the
  *   request. A result with a 3xx status and a `location` gives a redirect. A location that is
  *   not a path on this site throws an `UnsafeRedirectError`.
+ * - When the Accept header of the request asks for the props (`wantsProps()`), `page()` sends
+ *   no request to the renderer: it gives `propsAnswer()` of the state of the page (the url and
+ *   the props) with the status of the request, or 200. A Node host has no CSRF token.
+ * - When the request has the form cookie of a form post that failed, the render request, the
+ *   state of the page and the props-only answer get its `form`, and the answer deletes the cookie
+ *   (`FORM_COOKIE_DELETE`). A bad cookie gives no `form`, and the answer deletes it too. On HTTPS
+ *   (`secure`), the cookie is `__Host-veneer-form` and the delete is `FORM_COOKIE_DELETE_SECURE`.
+ *   The page reads and deletes only the cookie of its own scheme.
+ * - Each HTML document has the header `vary: Accept`, so a cache keeps the HTML and the JSON
+ *   apart.
  * - When the renderer throws a `RendererUnavailableError` and `fallback` is on, `page()` gives
  *   the page for the browser only (`fallbackPageHtml()`) with status 200 or the status of the
  *   request, and `island()` gives the markup with an empty body. Each one logs a warning.
@@ -146,11 +184,38 @@ export function createVeneerHost(options: VeneerHostOptions): VeneerHost {
   return {
     async page(request) {
       const { url } = request
+      if (!isSitePath(url))
+        return {
+          redirect: false,
+          status: 404,
+          headers: { 'content-type': 'text/plain; charset=utf-8' },
+          html: 'Not Found',
+        }
       const props = jsonProps(request.props)
+      const { accept, cookie } = forwardedHeaders(request.headers, ['accept', 'cookie'])
+      // The state of a form post that failed. The answer deletes the cookie, also a bad one.
+      const scheme = { secure: request.secure === true }
+      const form = readFormCookie(cookie, scheme)
+      const formState = form ? { form } : {}
+      const name = formCookieName(scheme)
+      const hadCookie = (cookie ?? '').split(';').some(part => part.split('=')[0]!.trim() === name)
+      const deleteCookie: Record<string, string> = hadCookie
+        ? { 'set-cookie': scheme.secure ? FORM_COOKIE_DELETE_SECURE : FORM_COOKIE_DELETE }
+        : {}
+      if (wantsProps(accept)) {
+        const answer = propsAnswer({ url, props, ...formState }, request.status)
+        return {
+          redirect: false,
+          status: answer.status,
+          headers: { ...answer.headers, ...deleteCookie },
+          html: answer.body,
+        }
+      }
       const headers = forwardedHeaders(request.headers, forwardHeaders)
       let result: RenderResult
       try {
-        result = await render({ url, headers, props })
+        const renderRequest: RenderRequest = { url, headers, props, ...formState }
+        result = await render(renderRequest)
       } catch (error) {
         if (!fallback || !isRendererUnavailable(error)) throw error
         ;(request.logger ?? logger).warn(
@@ -160,8 +225,8 @@ export function createVeneerHost(options: VeneerHostOptions): VeneerHost {
         return {
           redirect: false,
           status: request.status ?? 200,
-          headers: { 'content-type': HTML },
-          html: fallbackPageHtml({ url, props }, pageOptions),
+          headers: { 'content-type': HTML, vary: 'Accept', ...deleteCookie },
+          html: fallbackPageHtml({ url, props, ...formState }, pageOptions),
         }
       }
 
@@ -171,13 +236,24 @@ export function createVeneerHost(options: VeneerHostOptions): VeneerHost {
           throw new UnsafeRedirectError(
             `veneer: the renderer sent a redirect to a location that is not a path on this site: ${JSON.stringify(location)}`,
           )
-        return { redirect: true, status: result.status, headers: responseHeaders(result), location }
+        return {
+          redirect: true,
+          status: result.status,
+          headers: { ...responseHeaders(result), ...deleteCookie },
+          location,
+        }
       }
       return {
         redirect: false,
         status: request.status ?? result.status,
-        headers: { ...responseHeaders(result), 'content-type': HTML },
-        html: pageHtml(result, pageOptions),
+        headers: {
+          ...responseHeaders(result),
+          'content-type': HTML,
+          vary: varyAccept(result),
+          ...deleteCookie,
+        },
+        // The renderer gives the state with no form: the host adds it, after the props.
+        html: pageHtml({ ...result, state: { ...result.state, ...formState } }, pageOptions),
       }
     },
 

@@ -49,6 +49,9 @@ VENEER = {
     "FORWARD_HEADERS": ["accept-language"],
     "FALLBACK": True,
     "TEMPLATE": "veneer/page.html",
+    "JS_FUNCTIONS_MANIFEST": None,
+    "FUNCTION_CONTEXT": None,
+    "FUNCTION_TIMEOUT": 12,
 }
 ```
 
@@ -62,8 +65,63 @@ VENEER = {
 - `FALLBACK`: when the sidecar is not available, send the page with no server HTML. See
   [The fallback](#the-fallback).
 - `TEMPLATE`: the template of the page.
+- `JS_FUNCTIONS_MANIFEST`: the path of the JS manifest (`veneer manifest <module> --runtime js`):
+  the server functions that the sidecar runs. The app reads the file when it starts. A bad file
+  raises `ManifestError`, and a name that is also a Python function raises `ValueError`.
+  `manage.py veneer_functions` writes one manifest with the two kinds of function.
+- `FUNCTION_CONTEXT`: a callable, or the dotted path of a callable, that gets the request and
+  gives the context of a JS function: a JSON object, for example `{"user": request.user.pk}`.
+  `None` gives `{}`.
+- `FUNCTION_TIMEOUT`: the time, in seconds, to wait for the sidecar for a call of a JS function.
+  The sidecar stops a function after 10 s, so the default is more.
+
+A call of a JS function gets each check of the view first: the CSRF token, the name, the content
+type, the size, the body and the args (422, with the schema of the JS manifest). Then the view
+posts `{"name", "args", "context"}` to `POST /function` of the sidecar, with the token. It gives
+the client the status and the body of the sidecar when they are the contract (200, 404, 422 or
+500). Each other answer, and a context that is not a JSON object, gives 500
+`{"ok":false,"error":{"kind":"failed"}}` and one log line on the logger `veneer`, with no token.
 
 An unknown key raises `ImproperlyConfigured`.
+
+## Server forms
+
+A server form (`<ServerForm>` of `@veneer-ts/ember`) posts its fields as
+`application/x-www-form-urlencoded` to the URL of `functions_view`:
+
+- The page render sends `csrf` (`{"field": "csrfmiddlewaretoken", "token": ...}`) in the render
+  request, and puts `csrf` (the token) and `csrfField` in the state. The form writes the token
+  in the hidden field `csrfmiddlewaretoken`, the field of Django.
+- The view checks the size (413) and the form body (400: bad UTF-8, or a `%` that is not an
+  escape), then the Origin and the CSRF token with `CsrfViewMiddleware` (403). A form body
+  does not need `Veneer-Function: 1`, so a page of an origin in `CSRF_TRUSTED_ORIGINS` can send
+  a form post with no CORS preflight. It still needs the CSRF token. The token comes
+  from the `X-CSRF-Token` header, else from the last `csrfmiddlewaretoken` field. Then the name
+  (404), the args (422) and the function.
+- The host makes the args from the fields with the args schema of the function. A field name is a
+  key path in kebab case (`post-id`, `author.name`). The fields of a list repeat. `integer`,
+  `number` and `boolean` (`true` or `on`) convert from the text. An unchecked box is `false`. The
+  host drops each `_veneer_` field and the field `csrfmiddlewaretoken`. Then it does the schema
+  check of a call.
+- With the header `Veneer-Function: 1` (the form posts with JavaScript), the answer is the JSON
+  of a call: 200, 422 or 500.
+- With no header (the form posts with no JavaScript), a 200 is 303 to the path of the
+  `_veneer_return` field. A 422 or a 500 is the same 303 with the form cookie: the error and
+  the text of each field, in base64url JSON, for 60 s. The text of a password field is not in
+  the cookie: a field whose name, at its last dot-separated part, matches
+  `(^|-)password(-|$)` (`password`, `current-password`, `user.password`). On HTTP the cookie is
+  `veneer-form`. On HTTPS it is `__Host-veneer-form`, with `Secure`, so a subdomain cannot set
+  it. A `_veneer_return` that is not a path on this site gives `/`.
+- 400, 403, 404, 413 and 415 are always JSON. `multipart/form-data` gets 415.
+- The next page render reads the form cookie of its scheme (only `__Host-veneer-form` on
+  HTTPS, only `veneer-form` on HTTP), sends it to the sidecar as `form` of the render request,
+  puts it in the state after `props`, and deletes the cookie. The props-only answer does the
+  same. A bad cookie is not used, and the answer deletes it.
+
+A page with `Referrer-Policy: no-referrer` gets `Origin: null` on a form post (the Fetch
+standard, https://fetch.spec.whatwg.org/#serializing-a-request-origin). The host refuses it
+(403), so a server form does not work with no JavaScript on such a page. Use a different policy,
+for example `strict-origin-when-cross-origin` (the default of the browsers).
 
 ## A view
 

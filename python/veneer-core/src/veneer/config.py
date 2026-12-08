@@ -35,6 +35,9 @@ class Config:
     sidecar_url: str = field(default_factory=_sidecar_url)
     #: The time, in seconds, to wait for the sidecar.
     timeout: float = 2
+    #: The time, in seconds, to wait for the sidecar for a call of a JS server function. The
+    #: sidecar stops a function after 10 s (`--function-timeout`), so the default is more.
+    function_timeout: float = 12
     #: The request headers that go to the sidecar. The app can read only these headers. The
     #: config keeps the names in lower case.
     forward_headers: tuple[str, ...] = DEFAULT_FORWARD_HEADERS

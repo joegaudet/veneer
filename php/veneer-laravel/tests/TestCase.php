@@ -25,5 +25,8 @@ abstract class TestCase extends Base
     {
         $app['config']->set('veneer.sidecar_url', self::SIDECAR);
         $app['config']->set('veneer.timeout', 0.5);
+        // The session cookie of the "web" group needs a key.
+        $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
+        $app['config']->set('veneer.functions.routes', __DIR__.'/../workbench/routes/veneer.php');
     }
 }

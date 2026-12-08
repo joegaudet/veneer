@@ -27,3 +27,36 @@ export const scriptJson = (value: unknown): string =>
 export function stateScript(state: VeneerState): string {
   return `<script type="application/json" id="${STATE_ID}">${scriptJson(state)}</script>`
 }
+
+/**
+ * The media type of the props-only answer. After a server function asks for a refresh, the
+ * client sends GET for the URL of the page with `Accept: application/vnd.veneer.props+json`.
+ */
+export const PROPS_MEDIA_TYPE = 'application/vnd.veneer.props+json'
+
+/**
+ * True when an Accept header asks for the props-only answer: one of the types of the list,
+ * without its parameters, is `PROPS_MEDIA_TYPE`, in any case. The fixture
+ * `tests/fixtures/props-answers.json` has the cases.
+ */
+export function wantsProps(accept: string | null | undefined): boolean {
+  if (!accept) return false
+  return accept
+    .split(',')
+    .some(type => type.split(';')[0]!.trim().toLowerCase() === PROPS_MEDIA_TYPE)
+}
+
+/**
+ * The props-only answer: the state of the page as JSON, with no render. The body has the bytes
+ * of the text of the state script, so each host can use the JSON writer of its state script.
+ */
+export function propsAnswer(
+  state: VeneerState,
+  status = 200,
+): { status: number; headers: Record<string, string>; body: string } {
+  return {
+    status,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store', vary: 'Accept' },
+    body: scriptJson(state),
+  }
+}

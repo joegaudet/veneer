@@ -53,9 +53,13 @@ class AsyncClient:
         url: str,
         headers: Mapping[str, str] | None = None,
         props: Mapping[str, Any] | None = None,
+        *,
+        csrf: Mapping[str, str] | None = None,
+        form: Mapping[str, Any] | None = None,
     ) -> Result:
         """Renders the page at `url` with the sidecar. See `veneer.Client.render()`."""
-        return parse_result(await self._post("/render", render_payload(url, headers, props)))
+        payload = render_payload(url, headers, props, csrf, form)
+        return parse_result(await self._post("/render", payload))
 
     async def island(
         self,
@@ -69,18 +73,25 @@ class AsyncClient:
     async def healthy(self) -> bool:
         """True when the sidecar answers `GET /health` with 200. This method does not raise."""
         try:
-            status, _text = await self._send("GET", "/health", None)
+            status, _body = await self._send("GET", "/health", None)
         except Unavailable:
             return False
         return status == 200
 
     async def _post(self, path: str, payload: Mapping[str, Any]) -> str:
         data = to_json(payload, self.encoder).encode("utf-8")
-        return check_answer(*await self._send("POST", path, data), has_token=bool(self._headers))
+        status, body = await self._send("POST", path, data)
+        return check_answer(status, body.decode("utf-8", "replace"), has_token=bool(self._headers))
 
-    async def _send(self, method: str, path: str, data: bytes | None) -> tuple[int, str]:
-        """Sends the request. Returns the status and the body. Raises `Unavailable` when there
-        is no answer.
+    async def function(self, body: bytes) -> tuple[int, bytes]:
+        """Posts a call of a JS function to `POST /function` of the sidecar. See
+        `veneer.Client.function()`.
+        """
+        return await self._send("POST", "/function", body)
+
+    async def _send(self, method: str, path: str, data: bytes | None) -> tuple[int, bytes]:
+        """Sends the request. Returns the status and the body bytes. Raises `Unavailable` when
+        there is no answer.
         """
         url = endpoint(self.url, path)
         headers = dict(self._headers)
@@ -93,4 +104,4 @@ class AsyncClient:
             raise no_answer(url, self.timeout, TimeoutError()) from error
         except httpx.TransportError as error:
             raise no_answer(url, self.timeout, error) from error
-        return response.status_code, response.content.decode("utf-8", "replace")
+        return response.status_code, response.content

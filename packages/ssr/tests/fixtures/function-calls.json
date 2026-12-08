@@ -1,0 +1,1018 @@
+{
+  "about": [
+    "The server function cases of the wire contract. Each host adapter declares the functions of function-manifest.json in its own language, as the \"functions\" key tells, runs each case for its kind of host (\"all\", \"csrf\" or \"origin\"), and compares the status and the bytes of the body.",
+    "A host adapter replaces the header value \"{csrf}\" with a correct CSRF token of the session. A host that checks the Origin ignores the x-csrf-token header, and a host that checks the CSRF token ignores the veneer-function header.",
+    "The request goes to http://app.test. \"padTo\" adds spaces at the end of the body until the body has that count of bytes.",
+    "Each answer has the content type application/json (a charset parameter is permitted) and Cache-Control: no-store."
+  ],
+  "functions": {
+    "bad-result": "Returns the string \"three\".",
+    "create-comment": "Asks for a refresh and returns {id: 3, body: <the body arg>}.",
+    "echo": "Returns its args, as the host language gets them.",
+    "fail": "Raises an error with the message \"secret: the password is hunter2\". The answer must not contain this message.",
+    "leak": "Returns {id: 1, password_digest: \"secret\"} (in a Node host: {id: 1, passwordDigest: \"secret\"}).",
+    "nothing": "Returns null (None, nil)."
+  },
+  "origin": "http://app.test",
+  "maxBodyBytes": 65536,
+  "maxDepth": 32,
+  "cases": [
+    {
+      "name": "a call that passes, with a refresh",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"post-id\":1,\"body\":\"Yes, on every host.\"}}"
+      },
+      "response": {
+        "status": 200,
+        "body": "{\"ok\":true,\"value\":{\"body\":\"Yes, on every host.\",\"id\":3},\"refresh\":true}"
+      }
+    },
+    {
+      "name": "each type of the subset, sent back in the order of the result schema",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/echo",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"text\":\"Héllo </script> 😀   / \\u0001\",\"tags\":[\"ember\",\"rails\"],\"flag\":true,\"ratio\":2.0,\"color\":\"green\",\"note\":null,\"author\":{\"user-id\":7,\"name\":\"Ann\"}}}"
+      },
+      "response": {
+        "status": 200,
+        "body": "{\"ok\":true,\"value\":{\"author\":{\"name\":\"Ann\",\"user-id\":7},\"color\":\"green\",\"flag\":true,\"note\":null,\"ratio\":2,\"tags\":[\"ember\",\"rails\"],\"text\":\"Héllo </script> 😀   / \\u0001\"},\"refresh\":false}"
+      }
+    },
+    {
+      "name": "an optional key that the call sends, and a number with a fraction",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/echo",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"text\":\"\",\"tags\":[],\"flag\":false,\"ratio\":0.25,\"color\":\"red\",\"count\":10,\"note\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\",\"author\":{\"name\":\"Bo\"}}}"
+      },
+      "response": {
+        "status": 200,
+        "body": "{\"ok\":true,\"value\":{\"author\":{\"name\":\"Bo\"},\"color\":\"red\",\"count\":10,\"flag\":false,\"note\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\",\"ratio\":0.25,\"tags\":[],\"text\":\"\"},\"refresh\":false}"
+      }
+    },
+    {
+      "name": "a function with no args and no value",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 200,
+        "body": "{\"ok\":true,\"value\":null,\"refresh\":false}"
+      }
+    },
+    {
+      "name": "a JSON content type with a charset",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json; charset=utf-8",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 200,
+        "body": "{\"ok\":true,\"value\":null,\"refresh\":false}"
+      }
+    },
+    {
+      "name": "a key of the value that the result schema does not declare is not sent",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/leak",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 200,
+        "body": "{\"ok\":true,\"value\":{\"id\":1},\"refresh\":false}"
+      }
+    },
+    {
+      "name": "a body of exactly 64 KB",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}",
+        "padTo": 65536
+      },
+      "response": {
+        "status": 200,
+        "body": "{\"ok\":true,\"value\":null,\"refresh\":false}"
+      }
+    },
+    {
+      "name": "an exception gives 500 with no detail",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/fail",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 500,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+      }
+    },
+    {
+      "name": "a value that does not match the result schema gives 500",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/bad-result",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 500,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+      }
+    },
+    {
+      "name": "no Origin header on a host that checks the CSRF token",
+      "hosts": "csrf",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 200,
+        "body": "{\"ok\":true,\"value\":null,\"refresh\":false}"
+      }
+    },
+    {
+      "name": "no Origin header on a host that checks the Origin",
+      "hosts": "origin",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 403,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"forbidden\"}}"
+      }
+    },
+    {
+      "name": "an Origin of a different site",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://evil.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 403,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"forbidden\"}}"
+      }
+    },
+    {
+      "name": "an Origin with a different scheme",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "https://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 403,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"forbidden\"}}"
+      }
+    },
+    {
+      "name": "an Origin with a different port",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test:8080",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 403,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"forbidden\"}}"
+      }
+    },
+    {
+      "name": "the Origin \"null\"",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "null",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 403,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"forbidden\"}}"
+      }
+    },
+    {
+      "name": "no CSRF token",
+      "hosts": "csrf",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 403,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"forbidden\"}}"
+      }
+    },
+    {
+      "name": "an incorrect CSRF token",
+      "hosts": "csrf",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "not-the-token"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 403,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"forbidden\"}}"
+      }
+    },
+    {
+      "name": "no Veneer-Function header",
+      "hosts": "origin",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 403,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"forbidden\"}}"
+      }
+    },
+    {
+      "name": "an incorrect Veneer-Function header",
+      "hosts": "origin",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "0",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 403,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"forbidden\"}}"
+      }
+    },
+    {
+      "name": "a bad Origin and a name that the host did not declare: the Origin check is first",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/drop-tables",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://evil.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 403,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"forbidden\"}}"
+      }
+    },
+    {
+      "name": "a name that the host did not declare",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/drop-tables",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 404,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"not-found\"}}"
+      }
+    },
+    {
+      "name": "a name that is not in kebab case",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/createComment",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"post-id\":1,\"body\":\"x\"}}"
+      },
+      "response": {
+        "status": 404,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"not-found\"}}"
+      }
+    },
+    {
+      "name": "a name in snake case",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create_comment",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"post-id\":1,\"body\":\"x\"}}"
+      },
+      "response": {
+        "status": 404,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"not-found\"}}"
+      }
+    },
+    {
+      "name": "a content type that is not JSON",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "text/plain",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 415,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\"}}"
+      }
+    },
+    {
+      "name": "no content type",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}"
+      },
+      "response": {
+        "status": 415,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\"}}"
+      }
+    },
+    {
+      "name": "a body larger than 64 KB",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{}}",
+        "padTo": 65537
+      },
+      "response": {
+        "status": 413,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\"}}"
+      }
+    },
+    {
+      "name": "a body that is not JSON",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":"
+      },
+      "response": {
+        "status": 400,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\"}}"
+      }
+    },
+    {
+      "name": "an empty body",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\"}}"
+      }
+    },
+    {
+      "name": "a body that is not an object",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "[]"
+      },
+      "response": {
+        "status": 400,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\"}}"
+      }
+    },
+    {
+      "name": "a body with no args",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\"}}"
+      }
+    },
+    {
+      "name": "args that are not an object",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\"}}"
+      }
+    },
+    {
+      "name": "a body with a key other than args",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{},\"name\":\"fail\"}"
+      },
+      "response": {
+        "status": 400,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\"}}"
+      }
+    },
+    {
+      "name": "a number that JSON does not have",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/echo",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"ratio\":NaN}}"
+      },
+      "response": {
+        "status": 400,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\"}}"
+      }
+    },
+    {
+      "name": "a body with 33 levels of nesting",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}}"
+      },
+      "response": {
+        "status": 400,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\"}}"
+      }
+    },
+    {
+      "name": "a body with 32 levels of nesting gets to the schema check",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"x\":[\"is not allowed\"]}}}"
+      }
+    },
+    {
+      "name": "a string that is too short",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"post-id\":1,\"body\":\"\"}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"body\":[\"must have 1 character or more\"]}}}"
+      }
+    },
+    {
+      "name": "a string that is too long",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"post-id\":1,\"body\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"body\":[\"must have 2000 characters or fewer\"]}}}"
+      }
+    },
+    {
+      "name": "a missing key",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"body\":\"x\"}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"post-id\":[\"is required\"]}}}"
+      }
+    },
+    {
+      "name": "a key in snake case",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"post_id\":1,\"body\":\"x\"}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"post-id\":[\"is required\"],\"post_id\":[\"is not allowed\"]}}}"
+      }
+    },
+    {
+      "name": "an integer as a string",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"post-id\":\"1\",\"body\":\"x\"}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"post-id\":[\"must be an integer\"]}}}"
+      }
+    },
+    {
+      "name": "an integer with a fraction",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"post-id\":1.5,\"body\":\"x\"}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"post-id\":[\"must be an integer\"]}}}"
+      }
+    },
+    {
+      "name": "a boolean for an integer",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"post-id\":true,\"body\":\"x\"}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"post-id\":[\"must be an integer\"]}}}"
+      }
+    },
+    {
+      "name": "an integer larger than 2^53 - 1",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"post-id\":9007199254740992,\"body\":\"x\"}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"post-id\":[\"must be an integer\"]}}}"
+      }
+    },
+    {
+      "name": "an integer under the minimum",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"post-id\":0,\"body\":\"x\"}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"post-id\":[\"must be 1 or more\"]}}}"
+      }
+    },
+    {
+      "name": "null for a string",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/create-comment",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"post-id\":1,\"body\":null}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"body\":[\"must be a string\"]}}}"
+      }
+    },
+    {
+      "name": "the key __proto__",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"__proto__\":{\"admin\":true}}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"__proto__\":[\"is not allowed\"]}}}"
+      }
+    },
+    {
+      "name": "the key constructor",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/nothing",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"constructor\":1}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"constructor\":[\"is not allowed\"]}}}"
+      }
+    },
+    {
+      "name": "each error of each field, in the order of the schema, then the unknown keys in the order of the body",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/echo",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"zeta\":1,\"text\":5,\"tags\":[5,\"\",3,\"d\"],\"ratio\":\"1\",\"note\":5,\"flag\":\"true\",\"count\":11,\"color\":\"pink\",\"author\":{\"name\":1,\"extra\":true},\"alpha\":2}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"author.name\":[\"must be a string\"],\"author.extra\":[\"is not allowed\"],\"color\":[\"must be one of \\\"red\\\", \\\"green\\\", \\\"blue\\\"\"],\"count\":[\"must be 10 or less\"],\"flag\":[\"must be true or false\"],\"note\":[\"must be a string or null\"],\"ratio\":[\"must be a number\"],\"tags\":[\"must have 3 items or fewer\"],\"text\":[\"must be a string\"],\"zeta\":[\"is not allowed\"],\"alpha\":[\"is not allowed\"]}}}"
+      }
+    },
+    {
+      "name": "the errors of the items of a list",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/echo",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"text\":\"x\",\"tags\":[5,\"\"],\"ratio\":1,\"flag\":true,\"color\":\"red\",\"author\":{}}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"author.name\":[\"is required\"],\"tags.0\":[\"must be a string\"],\"tags.1\":[\"must have 1 character or more\"]}}}"
+      }
+    },
+    {
+      "name": "an object that is not an object, a list that is not a list, and a note that is too long",
+      "hosts": "all",
+      "request": {
+        "method": "POST",
+        "path": "/_veneer/fn/echo",
+        "headers": {
+          "host": "app.test",
+          "origin": "http://app.test",
+          "content-type": "application/json",
+          "veneer-function": "1",
+          "x-csrf-token": "{csrf}"
+        },
+        "body": "{\"args\":{\"text\":\"x\",\"tags\":\"a\",\"ratio\":-1,\"flag\":true,\"color\":\"red\",\"author\":[],\"note\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\",\"count\":-1}}"
+      },
+      "response": {
+        "status": 422,
+        "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"author\":[\"must be an object\"],\"count\":[\"must be 0 or more\"],\"note\":[\"must have 20 characters or fewer\"],\"tags\":[\"must be a list\"]}}}"
+      }
+    }
+  ]
+}

@@ -157,7 +157,60 @@ curl -X POST http://127.0.0.1:4300/island \
 ```
 
 `VENEER_PORT` and `VENEER_HOST` set the defaults of `--port` and `--host`.
-`createSidecar({ render, renderIsland?, token? })` gives the same server, for a Node host.
+`createSidecar({ render, renderIsland?, functions?, token? })` gives the same server, for a Node
+host.
+
+### JS server functions for a Ruby, Python or PHP host
+
+A Ruby, Python or PHP host can call a server function that is written in TypeScript. The sidecar
+runs it.
+
+```bash
+npx veneer manifest app/js-functions.ts --runtime js --out js-functions.json
+npx veneer-sidecar dist/ssr/ssr.js --functions app/js-functions.ts --token-file /run/secrets/veneer-token
+```
+
+- `--functions <module>` loads the module and serves `POST /function` for each export that
+  `serverFunction` made. The wire name is the export name in kebab case, as `veneer manifest`
+  writes it. A module with no server function, or with a schema that the manifest cannot have,
+  stops the CLI with code 2. Without `--functions`, `/function` gives 404.
+- `--functions` needs a token (see "The token"), also on a loopback address and also with
+  `--allow-no-token`. The function trusts the `context` of the body, for example the user. Without
+  a token, each process that can connect could call a function as any user. With no token, the
+  CLI stops with code 2, and `createSidecar({ functions })` throws a `TypeError`.
+- `veneer manifest --runtime js` writes the entries with `"runtime": "js"`. The host merges them
+  into the manifest of its own functions, and sends each call of a `js` function to the sidecar.
+- The host does each check of the contract first (the Origin or the CSRF token, the name, the
+  body and the schema). Then it posts the body
+  `{ "name": "echo-js", "args": { "post-id": 3 }, "context": { "user": "ann" } }`, with the
+  token and `Content-Type: application/json`. The args are the checked args, in kebab case.
+  `context` is a JSON object that the app gives.
+- The sidecar checks the token, the size and the JSON first, as for `/render`. A body that is not
+  an object with only `name` (a string), `args` (an object) and `context` (an object) gives 400
+  (`{ "error": "…" }`).
+- Then the sidecar does the steps of the contract again: a name that it does not have gives 404,
+  args that the schema refuses give 422 with the fields, an error of the function or a value that
+  the result schema refuses gives 500 `failed`, and a pass gives 200. The body has the bytes of
+  `functionResultJson`. The function gets `run(args, { context, refresh, signal })`, with camel
+  case keys, as on a Node host.
+- `--function-timeout <ms>` (`functionTimeoutMs`, default 10000) is the time limit of one call.
+  After it, `signal` aborts, the answer is 500 `failed` and `onError` gets the error.
+- `--max-functions <n>` (`maxRunningFunctions`, default 8) is the most calls that run at one time.
+  Over it, the answer is 503 (`{ "error": "busy" }`) and `onError` gets one error. A call holds
+  its place until its function ends, also after its time limit.
+- Each limit is a whole number from 1 to 2147483647. A different value stops the CLI with code 2,
+  and `createSidecar` throws a `TypeError`.
+- A function must obey `signal`: give it to `fetch` or to the database client, or check
+  `signal.aborted` between the steps of the work. A function that does not obey it runs on after
+  the time limit, and holds its place. The time limit does not stop CPU work that holds the event
+  loop: while that work runs, the sidecar cannot answer a request.
+- On a Node host (`createFunctionHandler`), `signal` is the `signal` of the `Request`. On Hono and
+  Next.js, it aborts when the runtime aborts the request, for example when the client closes the
+  connection. The Express, Fastify and NestJS adapters give a `Request` with no signal: it never
+  aborts.
+- The host gives the client the answer of the sidecar for 200, 404, 422 and 500. Each other
+  answer, a refused connection or a timeout gives the client 500 `failed`.
+  `tests/fixtures/function-forward.json` has the cases of the sidecar and of a host.
 
 ### The token
 
@@ -198,8 +251,10 @@ not start with no token on a host that is not a loopback address (`127.0.0.0/8`,
 code 2 and tells you what to do.
 
 To start with no token on such a host, for example on a private network that you trust, add
-`--allow-no-token`. The CLI then writes a warning to stderr. The rule is in the CLI only:
-`createSidecar` does not know the address that you give to `listen()`.
+`--allow-no-token`. The CLI then writes a warning to stderr: each computer that can connect can
+render, and the HTML can show the props and the data that the app reads. The rule is in the CLI
+only: `createSidecar` does not know the address that you give to `listen()`. `--allow-no-token`
+does not start the server functions: `--functions` always needs a token.
 
 ### An error in a route template
 
@@ -362,9 +417,30 @@ It gives `page(request)` and `island(call)`. Each adapter takes the same options
 - `url` is the path and the query of the request. `props` is a JSON object. The renderer gets
   the JSON form of the props (`JSON.parse(JSON.stringify(props))`), the same props that the
   browser reads from the state script. For example, a `Date` becomes its ISO string.
+- When `url` is not a path on this site (`//host/x`, `/\host`, a space or a control character),
+  it gives 404 with `content-type: text/plain; charset=utf-8` and the text `Not Found`. It
+  sends no request to the renderer and gives no props answer, as the Rails, Django and Laravel
+  hosts do.
 - It gives `{ redirect: false, status, headers, html }`: the document of `pageHtml()`, the
   status of the result (or `status`), and the headers of the result with
-  `content-type: text/html; charset=utf-8`.
+  `content-type: text/html; charset=utf-8` and `vary: Accept`.
+- When the Accept header of the request asks for the props (`wantsProps()`: the type
+  `application/vnd.veneer.props+json`), it sends no request to the renderer and does not use
+  the fallback. It gives the props-only answer, `propsAnswer({ url, props }, status)`: `html` is
+  the JSON of the state (the bytes of the text of the state script), with status 200 (or
+  `status`) and the headers `content-type: application/json`, `cache-control: no-store` and
+  `vary: Accept`. The Ember app does not run, so a redirect or `setStatus()` of an Ember route
+  does not apply to this answer. A redirect of the host action stays a redirect. A Node host has
+  no CSRF token. The client of `@veneer-ts/ember` sends this request after a server function
+  asks for a refresh. `tests/fixtures/props-answers.json` has the cases, and each Node adapter
+  runs them (`tests/host/props-suite.ts`).
+- When the request has the form cookie of a form post that failed (see
+  [Form posts](#form-posts)), the render request gets its `form`, the state of the page and the
+  props-only answer get it after `props`, and each answer deletes the cookie with
+  `FORM_COOKIE_DELETE`. A bad cookie gives no `form`, and the answer deletes it too. Give
+  `secure: true` to `page()` for an HTTPS request: the page then reads only the
+  `__Host-veneer-form` cookie and deletes it with `FORM_COOKIE_DELETE_SECURE`. On HTTP, the page
+  reads only the `veneer-form` cookie.
 - A result with a 3xx status and a `location` is a redirect. It gives
   `{ redirect: true, status, headers, location }`. `status` does not apply to a redirect. A
   location that is not a path on this site (`https://host/`, `//host`, `/\host`) throws an
@@ -378,6 +454,41 @@ It gives `page(request)` and `island(call)`. Each adapter takes the same options
 `island({ name, props?, headers, logger? })` gives the markup of the island. A bad name throws a
 `TypeError`, and no request goes to the renderer. When the renderer is not available, it gives
 the markup with an empty body and logs a warning.
+
+### Form posts
+
+`createFunctionHandler` (each Node adapter uses it) also takes a form post of `<ServerForm>`
+(`@veneer-ts/ember`): `POST /_veneer/fn/<name>` with
+`Content-Type: application/x-www-form-urlencoded`. The checks come in this order: the Origin
+(403), the size (413), the form body (400), the name (404), the args (422), then the function
+(500). `tests/fixtures/form-calls.json` has the cases, and each Node adapter runs the cases for
+an origin host (`tests/functions/suite.ts`).
+
+- A Node host has no CSRF token, so the Origin protects a form post. The Origin must be the
+  site or an origin of `allowedOrigins`. A request with no Origin gets 403. A plain HTML form
+  cannot send `Veneer-Function`, so a form body does not need it. So an origin of
+  `allowedOrigins` can send a form post with no CORS preflight. Add only the origins that you
+  trust.
+- The host makes the args from the fields with the args schema (`formArgs`): a field name is a
+  key in kebab case (`post-id`), with a dot for a nested object (`author.name`). It drops each
+  field whose name starts with `_veneer_`.
+- With `Veneer-Function: 1` (`<ServerForm>` with JavaScript), the answer is the JSON of a call
+  (200, 422 or 500).
+- With no `Veneer-Function` header (a form with no JavaScript), the answer is a 303 to the path
+  of the `_veneer_return` field (`returnPath`: a path on this site, else `/`). After a 422 or a
+  500, the 303 sets the form cookie (`formCookie`) with the error and the text of the fields,
+  for 60 seconds. On HTTP, the cookie is `veneer-form`. On HTTPS, the cookie is
+  `__Host-veneer-form` with `Secure`, so a subdomain cannot set it. The text of a password field
+  (`password`, `current-password`, `user.password`) is not in the cookie. The next page reads the
+  cookie (see `page()` above).
+- An integer text of more than 17 characters stays text, so the schema check refuses it.
+- `multipart/form-data` gets 415: there are no file uploads.
+- A page with `Referrer-Policy: no-referrer` makes the browser send `Origin: null` with a form
+  post ([the Fetch standard](https://fetch.spec.whatwg.org/#serializing-a-request-origin)). The
+  host refuses it (403). Use a different policy, for example the default
+  `strict-origin-when-cross-origin`, on a page with a form.
+- Put the middleware of the functions before each body parser of the app, also before
+  `express.urlencoded()`: it reads the body itself, with the 64 KB limit.
 
 ### Runtimes with no Node API
 

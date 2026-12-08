@@ -1,6 +1,7 @@
 // The Hono host of the demos. It renders through the render sidecar over HTTP, as a Rails or Django
 // host does: `sidecarUrl` is the sidecar, `parentOrigin` is the one site that can frame the demos.
 import { Hono } from 'hono'
+import { getCookie } from 'hono/cookie'
 import { createVeneer } from '@veneer-ts/hono'
 import { createSidecarClient } from '@veneer-ts/ssr/fetch'
 import { navFor } from '../nav.mjs'
@@ -8,8 +9,38 @@ import { currentLog, logged, logScript, pageEntry, withLog } from './log.mjs'
 import syntax from '../template-syntax/generated.json'
 import routing from '../typed-routing/generated.json'
 import patched from '../args-context/generated.json'
+import fn from '../server-functions/generated.json'
+import * as functions from '../server-functions/functions.mjs'
+import { addComment, readComments } from '../server-functions/comments.mjs'
 
 const POST = { id: 42, title: 'Ship the spike', date: '2026-12-05', comments: 2 }
+
+// The post of the server functions demo. The comments come from the cookie of the reader.
+const FN_POST = { id: 42, title: 'Ship the spike' }
+
+// A form post with no JavaScript is a navigation: the page after the 303 cannot see it. So the
+// host keeps the entry of the post in this short cookie, and the next page puts it in its log.
+const POSTED = 'veneer-demo-posted'
+
+/** The log entry of the form post in the cookie, or null. Only the known fields, of the right type. */
+function postedEntry(cookie) {
+  try {
+    const { path, ms, location } = JSON.parse(cookie)
+    if (typeof path !== 'string' || !path.startsWith('/_veneer/fn/')) return null
+    if (typeof ms !== 'number' || typeof location !== 'string') return null
+    return {
+      from: 'browser',
+      to: 'host',
+      method: 'POST',
+      path,
+      status: 303,
+      ms,
+      response: `Location: ${location}`,
+    }
+  } catch {
+    return null
+  }
+}
 
 const HTML = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
 const escape = text => String(text).replace(/[&<>"]/g, char => HTML[char])
@@ -51,7 +82,21 @@ export function createHost({ sidecarUrl, parentOrigin, token, fetch, timeout = 1
     withLog(async () => {
       const start = performance.now()
       await next()
-      if (c.res.headers.get('content-type')?.startsWith('text/html')) {
+      const secure = new URL(c.req.url).protocol === 'https:' ? '; Secure' : ''
+      if (c.req.method === 'POST' && c.res.status === 303) {
+        const entry = {
+          path: new URL(c.req.url).pathname,
+          ms: Math.round((performance.now() - start) * 10) / 10,
+          location: c.res.headers.get('location'),
+        }
+        c.res.headers.append(
+          'set-cookie',
+          `${POSTED}=${encodeURIComponent(JSON.stringify(entry))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=60${secure}`,
+        )
+      }
+      if (c.req.method === 'GET' && c.res.headers.get('content-type')?.startsWith('text/html')) {
+        const cookie = getCookie(c, POSTED)
+        const posted = cookie === undefined ? null : postedEntry(cookie)
         const html = await c.res.text()
         const { pathname, search } = new URL(c.req.url)
         const page = pageEntry({
@@ -61,11 +106,14 @@ export function createHost({ sidecarUrl, parentOrigin, token, fetch, timeout = 1
           start,
           html,
         })
-        const head = `${meta}${logScript([page, ...currentLog()])}</head>`
+        const log = [...(posted ? [posted] : []), page, ...currentLog()]
+        const head = `${meta}${logScript(log)}</head>`
         c.res = new Response(html.replace('</head>', head), {
           status: c.res.status,
           headers: c.res.headers,
         })
+        if (cookie !== undefined)
+          c.res.headers.append('set-cookie', `${POSTED}=; Path=/; Max-Age=0${secure}`)
       }
       c.res.headers.set('content-security-policy', `frame-ancestors ${parentOrigin}`)
     }),
@@ -253,6 +301,58 @@ export function createHost({ sidecarUrl, parentOrigin, token, fetch, timeout = 1
       `<h2>The nearest Provide wins</h2>${await contextEmber('/context/nested')}`,
     ),
   )
+  // The server functions demo. The live calls go to this Hono host only. The key of the comment
+  // cookie is the token of the sidecar: a secret of the Vercel project, and new for each run of
+  // serve.mjs.
+  const commentKey = () => {
+    if (!token) throw new Error('veneer-demos: VENEER_SIDECAR_TOKEN is not set')
+    return token
+  }
+  const functionHost = createVeneer({
+    render: sidecar.render,
+    functions,
+    // The store of the request: `createComment` adds a comment, and the route below sends the
+    // new cookie with the answer, because the handler makes its own Response.
+    context: c => ({
+      async add(body) {
+        const comments = await readComments(c.req.header('cookie'), commentKey())
+        const secure = new URL(c.req.url).protocol === 'https:'
+        const { comment, cookie } = await addComment(comments, body, commentKey(), { secure })
+        c.set('commentCookie', cookie)
+        return comment
+      },
+    }),
+  })
+  app.post('/_veneer/fn/:name', async c => {
+    const response = await functionHost.functions(c)
+    const cookie = c.get('commentCookie')
+    if (cookie) response.headers.append('set-cookie', cookie)
+    return response
+  })
+  const live = veneer('/fn/assets/app.js')
+  const formOnly = veneer('/fn/assets/framed.js')
+  const fnPage = async (c, host) =>
+    host.render(c, {
+      post: FN_POST,
+      comments: await readComments(c.req.header('cookie'), commentKey()),
+    })
+  app.get('/fn', c => c.redirect('/fn/1'))
+  app.get('/fn/1', c =>
+    c.html(
+      shell({
+        title: 'Define a function',
+        nav: navFor('fn', 5),
+        script: '/fn/assets/framed.js',
+        body:
+          '<h2>The manifest that veneer manifest wrote</h2>' +
+          `<pre id="manifest">${escape(fn.manifest)}</pre>` +
+          '<h2>The typed module that veneer functions wrote</h2>' +
+          `<pre id="module">${escape(fn.module)}</pre>`,
+      }),
+    ),
+  )
+  for (const n of [2, 3, 4]) app.get(`/fn/${n}`, c => fnPage(c, live))
+  app.get('/fn/5', c => fnPage(c, formOnly))
   app.get('/health', c => c.text('ok'))
   return app
 }

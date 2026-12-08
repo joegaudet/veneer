@@ -119,6 +119,75 @@ async def post_detail(request: Request, id: int):
   the sidecar. This is an error of the host, so there is no fallback. A 401 also raises
   `RenderError`: the message tells that the client has no token, or that its token is incorrect.
 
+## JS server functions
+
+The sidecar runs functions only with a token (`--token-file <path>` or
+`VENEER_SIDECAR_TOKEN`), because a function trusts the context that the host sends.
+
+A server function can run in the render sidecar, in JavaScript (`veneer-sidecar --functions
+<module>`). Load its manifest (`veneer manifest <module> --runtime js`) before you make the
+router:
+
+```python
+from veneer_fastapi import Config, functions
+
+functions.load_js_manifest("frontend/js-functions.json")
+app.include_router(
+    functions.router(
+        config=Config(function_timeout=12),
+        context=lambda request: {"user": request.session.get("user_id")},
+    )
+)
+```
+
+- A bad file raises `ManifestError`, and a name that is also a Python function raises
+  `ValueError`. `python -m veneer.functions <module>` writes one manifest with the two kinds of
+  function.
+- The route does each check first (the Origin, the name, the content type, the size, the body and
+  the args, with the schema of the JS manifest). Then it calls `context` with the request (a sync
+  or an async function; with no `context`, the context is `{}`), and posts
+  `{"name", "args", "context"}` to `POST /function` of the sidecar of `config`, with its token.
+- The route gives the client the status and the body of the sidecar when they are the contract
+  (200, 404, 422 or 500). Each other answer (401, 503, a refused connection, no answer in
+  `function_timeout`) and a context that is not a JSON object give 500
+  `{"ok":false,"error":{"kind":"failed"}}` and one log line on the logger `veneer`, with no token.
+
+## Server forms
+
+A server form (`<ServerForm>` of `@veneer-ts/ember`) posts its fields as
+`application/x-www-form-urlencoded` to the route of the function. The router of
+`functions.router()` serves it:
+
+- The Origin must be the site or one of `allowed_origins` (403). A plain HTML form cannot send
+  `Veneer-Function: 1`, so a form body does not need it. Thus a page of an origin in
+  `allowed_origins` can send a form post with no CORS preflight. Put only the origins that you
+  trust in `allowed_origins`. Then the size (413), the form body
+  (400: bad UTF-8, or a `%` that is not an escape), the name (404), the args (422), and then the
+  dependencies and the function.
+- The host makes the args from the fields with the args schema of the function. A field name is a
+  key path in kebab case (`post-id`, `author.name`). The fields of a list repeat. `integer`,
+  `number` and `boolean` (`true` or `on`) convert from the text. An unchecked box is `false`. The
+  host drops each `_veneer_` field. Then it does the schema check of a call.
+- With the header `Veneer-Function: 1` (the form posts with JavaScript), the answer is the JSON
+  of a call: 200, 422 or 500.
+- With no header (the form posts with no JavaScript), a 200 is 303 to the path of the
+  `_veneer_return` field. A 422 or a 500 is the same 303 with the form cookie: the error and
+  the text of each field, in base64url JSON, for 60 s. The text of a password field is not in
+  the cookie: a field whose name, at its last dot-separated part, matches
+  `(^|-)password(-|$)` (`password`, `current-password`, `user.password`). On HTTP the cookie is
+  `veneer-form`. On HTTPS it is `__Host-veneer-form`, with `Secure`, so a subdomain cannot set
+  it. A `_veneer_return` that is not a path on this site gives `/`.
+- 400, 403, 404, 413 and 415 are always JSON. `multipart/form-data` gets 415.
+- The next page render reads the form cookie of its scheme (only `__Host-veneer-form` on
+  HTTPS, only `veneer-form` on HTTP), sends it to the sidecar as `form` of the render request,
+  puts it in the state after `props`, and deletes the cookie. The props-only answer does the
+  same. A bad cookie is not used, and the answer deletes it.
+
+A page with `Referrer-Policy: no-referrer` gets `Origin: null` on a form post (the Fetch
+standard, https://fetch.spec.whatwg.org/#serializing-a-request-origin). The host refuses it
+(403), so a server form does not work with no JavaScript on such a page. Use a different policy,
+for example `strict-origin-when-cross-origin` (the default of the browsers).
+
 ## The document
 
 The core package writes the document with `veneer.document()`. It has the same bytes as

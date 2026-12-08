@@ -21,8 +21,8 @@ importers:
         specifier: 2.2.1
         version: 2.2.1
       '@skillsaw/cli':
-        specifier: 0.4.0
-        version: 0.4.0(playwright@1.63.0)
+        specifier: 0.6.0
+        version: 0.6.0(playwright@1.63.0)
       '@types/node':
         specifier: ^26.6.3
         version: 26.6.11
@@ -107,6 +107,9 @@ importers:
       hono:
         specifier: ^4.13.23
         version: 4.13.23
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/codemod:
     dependencies:
@@ -116,6 +119,9 @@ importers:
       '@veneer-ts/compiler':
         specifier: workspace:*
         version: link:../compiler
+      '@veneer-ts/ssr':
+        specifier: workspace:*
+        version: link:../ssr
       content-tag:
         specifier: ^4.3.0
         version: 4.3.0
@@ -143,6 +149,9 @@ importers:
         specifier: ^1.11.0
         version: 1.11.0
     devDependencies:
+      '@glimmer/component':
+        specifier: 2.2.1
+        version: 2.2.1
       '@harnessed-ts/core':
         specifier: 0.11.0
         version: 0.11.0(@babel/core@7.29.17(supports-color@10.2.2))(@babel/plugin-transform-typescript@7.29.17(@babel/core@7.29.17(supports-color@10.2.2))(supports-color@10.2.2))(esbuild@0.27.7)(typescript@6.0.3)
@@ -334,6 +343,9 @@ importers:
       tsup:
         specifier: ^8.5.1
         version: 8.5.1(postcss@8.5.34)(supports-color@10.2.2)(typescript@6.0.3)(yaml@2.9.1)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/test-support:
     dependencies:
@@ -1942,8 +1954,8 @@ packages:
     resolution: {integrity: sha512-P1Cz1dWaFfR4IR+U13mqqiGsLFf1KbayybWwdd2vfctdV6hDpUkgCY0nKOLLTMSoRd/jJNjtbqzf13K8DCCXQw==}
     engines: {node: '>=18'}
 
-  '@skillsaw/cli@0.4.0':
-    resolution: {integrity: sha512-ZLv/tHbu7fIMa+5yDqpWY9dnLxl7ARX/bU0nZyuvGpwGhftlyZep7djSU1P/CFOPZfai330Vk1w5Cq9hgDznyA==}
+  '@skillsaw/cli@0.6.0':
+    resolution: {integrity: sha512-rmA5LrqR9X2jgo5PTy7nQaAjJSOQ1NtGpFwOm2qMw+uCQ9LICsikXf3k/jsP3SR/wTiwT1C3k/Uf7hfaqMYXDw==}
     engines: {node: '>=22.12.0'}
     hasBin: true
     peerDependencies:
@@ -4315,6 +4327,9 @@ packages:
   youch@4.1.0-beta.10:
     resolution: {integrity: sha512-rLfVLB4FgQneDr0dv1oddCVZmKjcJ6yX6mS4pU82Mq/Dt9a3cLZQ62pDBL4AUO+uVrCvtWz3ZFUL2HFAFJ/BXQ==}
 
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
+
   zwitch@2.0.4:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
@@ -5603,7 +5618,7 @@ snapshots:
 
   '@sindresorhus/is@7.2.0': {}
 
-  '@skillsaw/cli@0.4.0(playwright@1.63.0)':
+  '@skillsaw/cli@0.6.0(playwright@1.63.0)':
     dependencies:
       mermaid: 11.17.2
     optionalDependencies:
@@ -8240,5 +8255,7 @@ snapshots:
       '@speed-highlight/core': 1.2.24
       cookie: 1.1.1
       youch-core: 0.3.3
+
+  zod@4.6.7: {}
 
   zwitch@2.0.4: {}

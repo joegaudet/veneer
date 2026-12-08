@@ -76,16 +76,18 @@ Veneer.configure do |config|
 end
 ```
 
-| Setting           | Default                                        | Description                                                                                                       |
-| ----------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `sidecar_url`     | `ENV["VENEER_URL"]` or `http://127.0.0.1:4300` | The URL of the render sidecar.                                                                                    |
-| `token`           | `ENV["VENEER_TOKEN"]` or `nil`                 | The token of the sidecar. See [The token](#the-token). `nil` or `""` gives no token.                              |
-| `timeout`         | `2`                                            | The time limit in seconds for each step of a request to the sidecar: to connect, to send and to read.             |
-| `forward_headers` | `["accept-language"]`                          | The request headers that go to the sidecar. The gem writes each name in lower case. No other header goes.         |
-| `fallback`        | `true`                                         | When the sidecar is not available, send the page for the browser only. When `false`, raise `Veneer::Unavailable`. |
-| `assets`          | `{}`                                           | The tags of the Ember app in the document. See [The document](#the-document).                                     |
-| `lang`            | `nil`                                          | The `lang` attribute of `<html>` in the document. With `nil`, `<html>` has no `lang`.                             |
-| `root_id`         | `nil`                                          | The id of a `<div>` around the body HTML in the document. With `nil`, the body HTML goes directly in `<body>`.    |
+| Setting                 | Default                                        | Description                                                                                                       |
+| ----------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `sidecar_url`           | `ENV["VENEER_URL"]` or `http://127.0.0.1:4300` | The URL of the render sidecar.                                                                                    |
+| `token`                 | `ENV["VENEER_TOKEN"]` or `nil`                 | The token of the sidecar. See [The token](#the-token). `nil` or `""` gives no token.                              |
+| `timeout`               | `2`                                            | The time limit in seconds for each step of a request to the sidecar: to connect, to send and to read.             |
+| `forward_headers`       | `["accept-language"]`                          | The request headers that go to the sidecar. The gem writes each name in lower case. No other header goes.         |
+| `fallback`              | `true`                                         | When the sidecar is not available, send the page for the browser only. When `false`, raise `Veneer::Unavailable`. |
+| `assets`                | `{}`                                           | The tags of the Ember app in the document. See [The document](#the-document).                                     |
+| `lang`                  | `nil`                                          | The `lang` attribute of `<html>` in the document. With `nil`, `<html>` has no `lang`.                             |
+| `root_id`               | `nil`                                          | The id of a `<div>` around the body HTML in the document. With `nil`, the body HTML goes directly in `<body>`.    |
+| `js_functions_manifest` | `nil`                                          | The path of the JS manifest. See [JS functions in the sidecar](#js-functions-in-the-sidecar).                     |
+| `function_timeout`      | `12`                                           | The time limit in seconds for each step of the request of a JS function to the sidecar. It is not `timeout`.      |
 
 `veneer-rails` adds the setting `layout`. Rails does not use `assets`, `lang` and `root_id`: the
 layout of `veneer-rails` writes the partial `veneer/_assets`.
@@ -298,6 +300,140 @@ status), the method raises `Veneer::RenderError`. For example, the sidecar sends
 
 A template engine that escapes HTML (for example Hanami views) must write the markup as it is.
 When Active Support is loaded, the markup is `html_safe`.
+
+## Server functions
+
+A server function is a Ruby function that an Ember component calls. Declare it in a subclass of
+`Veneer::Functions`. The names are in snake case in Ruby and in kebab case on the wire.
+
+```ruby
+class CommentFunctions < Veneer::Functions
+  function :create_comment do
+    params do
+      integer :post_id, min: 1
+      string :body, min: 1, max: 2000
+    end
+    returns { integer :id; string :body }
+    run do |post_id:, body:|
+      comment = User.from_env(env).comments.create!(post_id:, body:)
+      refresh!                 # the client gets the props again
+      { id: comment.id, body: comment.body }
+    end
+  end
+end
+```
+
+The schema DSL:
+
+| Method                          | Schema                             | Options                     |
+| ------------------------------- | ---------------------------------- | --------------------------- |
+| `string :name`                  | `string`                           | `min:`, `max:` (characters) |
+| `integer :name`                 | `integer`                          | `min:`, `max:`              |
+| `number :name`                  | `number`                           | `min:`, `max:`              |
+| `boolean :name`                 | `boolean`                          |                             |
+| `null :name`                    | `null`                             |                             |
+| `enum :name, %w[a b]`           | `enum` (strings and integers)      |                             |
+| `array(:name) { string }`       | `array`, the block gives the items | `min:`, `max:` (items)      |
+| `object(:name) { string :key }` | `object`, the block gives the keys |                             |
+
+Each method also takes `null: true` (the value can be null; not on `enum`) and `optional: true`
+(the key can be absent). Each key is required by default. In `array` and in `returns`, a method
+with no name gives the one type: `returns :integer`, `returns(:array, max: 3) { string }`. With no
+`params`, the function has no args. With no `returns`, the result is null.
+
+The run block gets the checked args as keywords. An optional key that the call does not send is
+not a keyword: give it a default (`count: nil`), or use `**args`. In the block, `env` is the Rack env and
+`refresh!` asks the client to get the props again. The block returns a Hash with Symbol or String
+keys. Only the keys of the result schema go to the client.
+
+Serve the functions with the middleware. It refuses a call with no `Origin`, an `Origin` that is
+not the site or an origin of `allowed_origins`, and a JSON call with no `Veneer-Function: 1`
+header.
+
+```ruby
+# config.ru
+Veneer.configure { |config| config.allowed_origins = ["https://blog.example"] }
+
+use Veneer::Rack::Functions, CommentFunctions   # POST /_veneer/fn/<name>
+run App
+```
+
+Write the manifest for the Ember build with the rake task. Require the tasks and the files of the
+functions in the `Rakefile`:
+
+```ruby
+require "veneer/tasks"
+require_relative "functions/comment_functions"
+```
+
+```sh
+bundle exec rake veneer:functions OUT=frontend/server-functions.json
+```
+
+### Forms with no JavaScript
+
+A server form of the Ember app (`<ServerForm @fn={{createComment}}>`) posts
+`application/x-www-form-urlencoded` to the same path. The middleware accepts a form post with
+the `Origin` check only, because a plain HTML form cannot send `Veneer-Function: 1`. A form post
+with no `Origin` gets 403. A `multipart/form-data` body gets 415.
+
+The middleware makes the args from the fields with the args schema of the function. A field name
+is a kebab key path (`post-id`, `author.name`). Repeated fields make a list. The text of an
+`integer`, `number`, `boolean` or integer `enum` field becomes that type, and an unchecked box is
+`false`. The fields that start with `_veneer_` are not args.
+
+- With `Veneer-Function: 1` (the JavaScript path of the form), the answer is the JSON of a call.
+- With no `Veneer-Function` header, the answer is `303 See Other` to the path of the
+  `_veneer_return` field (else `/`). On a 422 or a 500, the answer also sets a cookie for 60
+  seconds, with the error and the text of the fields. On HTTP, the cookie is `veneer-form`. On
+  HTTPS, the cookie is `__Host-veneer-form` with `Secure`, so a subdomain cannot set it. The
+  cookie does not keep the text of a password field (`password`, `current-password`,
+  `user.password`; not `passwords`). The function gets all the fields.
+- 400, 403, 404, 413 and 415 are always the JSON of a call.
+
+The next page render (`Veneer::Rack.page`) reads the cookie of its scheme only, sends its state to the sidecar as
+`form`, puts it in the state script after the props, and deletes the cookie. The props-only
+answer does the same. The page then shows the errors and the values with no JavaScript.
+
+An origin in `allowed_origins` can send a form post with no CORS preflight: a form body does not
+need `Veneer-Function: 1`. Put only origins that you trust in `allowed_origins`.
+
+A page with `Referrer-Policy: no-referrer` makes the browser send `Origin: null` with a form post
+(https://fetch.spec.whatwg.org/#serializing-a-request-origin). The middleware refuses it with 403. Use a different policy, for example `strict-origin-when-cross-origin` (the default of the
+browsers), on a page with a server form.
+
+### JS functions in the sidecar
+
+The sidecar runs functions only with a token (`--token-file <path>` or
+`VENEER_SIDECAR_TOKEN`), because a function trusts the context that the host sends.
+
+A function can also be a JS function that the render sidecar runs (`veneer-sidecar --functions
+<module>`). Write the JS manifest with `veneer manifest <module> --runtime js --out
+js-functions.json`, and give its path to the configuration:
+
+```ruby
+Veneer.configure do |config|
+  config.js_functions_manifest = "frontend/js-functions.json"
+  config.function_timeout = 12   # seconds; not the render timeout
+end
+
+use Veneer::Rack::Functions, CommentFunctions,
+    context: ->(env) { { user: env["rack.session"]["user_id"] } }
+```
+
+The middleware reads the JS manifest when it starts. It raises `Veneer::ManifestError` for a file
+that is not a JS manifest, and `ArgumentError` when a JS function and a Ruby function have the
+same name. The rake task writes the JS functions into the manifest too: set the configuration in
+the `Rakefile`.
+
+For a call of a JS function, the middleware does each check of a Ruby function (the `Origin`,
+`Veneer-Function: 1`, the name, the content type, the size, the JSON body and the schema of the
+JS manifest). Then it sends `{"name", "args", "context"}` to `POST <sidecar_url>/function`, with
+the token. `context:` gets the Rack env and gives a Hash of JSON values. The default gives `{}`.
+The client gets the status and the body of the sidecar when they are an answer of the contract
+(200, 404, 422 or 500). Each other answer, a failure of the connection, the time limit
+(`function_timeout`) and a context that is not a Hash give 500 `failed`, and one line in the log.
+The log line does not contain the token.
 
 ## The client
 

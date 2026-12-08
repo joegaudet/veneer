@@ -172,6 +172,29 @@ async function typedRouting() {
 }
 
 /**
+ * The server functions demo: `veneer manifest` writes the manifest of server-functions/functions.mjs,
+ * and `veneer functions` writes the typed module from it, as a Node host and its Ember app do. The
+ * Ember app imports the module, and step 1 shows both files.
+ */
+function serverFunctions() {
+  const dir = join(here, '.vercel', 'server-functions')
+  mkdirSync(dir, { recursive: true })
+  const manifest = join(dir, 'server-functions.json')
+  const module = join(dir, 'server-functions.ts')
+  const veneer = (...args) =>
+    execFileSync(process.execPath, [join(root, 'packages/codemod/dist/cli.js'), ...args], {
+      cwd: root,
+      stdio: 'ignore',
+    })
+  veneer('manifest', 'demos/server-functions/functions.mjs', '--out', manifest)
+  veneer('functions', manifest, '--out', module)
+  writeFileSync(
+    join(here, 'server-functions/generated.json'),
+    `${JSON.stringify({ manifest: readFileSync(manifest, 'utf8'), module: readFileSync(module, 'utf8') }, null, 2)}\n`,
+  )
+}
+
+/**
  * The patched ember-source for the context sidecar: `ember-source/build.mjs` builds
  * @veneer-ts/ember-source at the ember-source version of the demos (the same build as the weekly
  * workflow), and the package goes to `.vercel/ember-source-veneer/node_modules/ember-source`.
@@ -233,10 +256,12 @@ mkdirSync(join(out, 'static'), { recursive: true })
 cpSync(join(here, 'static'), join(out, 'static'), { recursive: true })
 await templateSyntax()
 await typedRouting()
+serverFunctions()
 await browser({ dir: 'ssr-islands', path: 'ssr' }, ['framed', 'islands', 'rehydrate'])
 await browser({ dir: 'template-syntax', path: 'syntax' }, ['framed', 'islands'])
 await browser({ dir: 'typed-routing', path: 'routing' }, ['framed'])
 await browser({ dir: 'args-context', path: 'context' }, ['framed', 'islands'])
+await browser({ dir: 'server-functions', path: 'fn' }, ['framed', 'app'])
 // The host imports the name and version of the patched package, so this comes first.
 const patched = patchedEmberSource()
 await func('host', 'host/function.mjs')

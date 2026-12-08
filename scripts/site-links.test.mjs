@@ -34,3 +34,15 @@ test('checkSite also reads the demo pages, with links from the folder of each pa
   writeFileSync(join(site, 'logo.svg'), '<svg/>')
   assert.deepEqual(checkSite(site), [])
 })
+
+test('checkSite also reads the guide pages', () => {
+  const site = mkdtempSync(join(tmpdir(), 'veneer-site-'))
+  mkdirSync(join(site, 'guide', 'one'), { recursive: true })
+  writeFileSync(join(site, 'index.html'), '<a href="guide/one/index.html">Guide</a>')
+  writeFileSync(join(site, 'guide', 'one', 'index.html'), '<img src="../../logo.svg">')
+  assert.deepEqual(checkSite(site), [
+    'guide/one/index.html: ../../logo.svg: docs/site/logo.svg is missing',
+  ])
+  writeFileSync(join(site, 'logo.svg'), '<svg/>')
+  assert.deepEqual(checkSite(site), [])
+})

@@ -282,6 +282,137 @@ its previous exception.
 To turn off the fallback, set `'fallback' => false`. The directive then throws
 `Veneer\Laravel\Unavailable`.
 
+## Server functions
+
+Declare each function in `routes/veneer.php` (the config `veneer.functions.routes`). The name
+and the keys are in snake case in PHP, and in kebab case on the wire.
+
+```php
+use Illuminate\Http\Request;
+use Veneer\Laravel\Facades\Veneer;
+
+Veneer::function('create_comment', [
+    'post_id' => 'required|integer|min:1',
+    'body'    => 'required|string|min:1|max:2000',
+], function (Request $request, array $args) {
+    $comment = $request->user()->comments()->create($args);
+    Veneer::refresh();
+    return $comment->only('id', 'body');
+})->returns([
+    'id'   => 'required|integer',
+    'body' => 'required|string',
+]);
+```
+
+- The rules make the JSON Schema of the manifest. These rules convert: `required`, `nullable`,
+  `string`, `integer`, `numeric`, `boolean`, `array`, `min`, `max` and `in`. A key with a dot is
+  a key of an object (`author.user_id`), and `.*` is the items of a list (`tags.*`). Each key
+  needs its own rules, also `author`. Each other rule throws an `InvalidArgumentException`.
+- Veneer checks the args against that schema before the function runs. The validator of
+  Laravel does not check them.
+- The types are strict JSON types: `integer` refuses `"1"`, and `boolean` refuses `0` and `1`.
+  `required` means only that the key is there. To refuse an empty string or an empty list, add
+  `min:1`.
+- `returns()` takes an array of rules for an object, or one rule (`'integer'`) for one value.
+  With no `returns()`, the function returns `null`. A key that the result schema does not
+  declare is not sent.
+- `Veneer::refresh()` tells the client to get the props of the page again.
+
+`VeneerServiceProvider` adds `POST /_veneer/fn/{name}` (the config `veneer.functions.prefix`) in
+the `web` group, so the CSRF check of Laravel applies. The state script of each page with a
+session carries the CSRF token, and the client sends it in the `X-CSRF-Token` header. A failed
+CSRF check gets the 403 answer of the contract, not the 419 page. An `Origin` header, when the
+call has one, must be the site or an origin of `veneer.functions.allowed_origins`.
+
+An origin in `allowed_origins` can send a form post with no CORS preflight: a form body does
+not need the `Veneer-Function` header. Add only the origins that you trust.
+
+### Forms with no JavaScript
+
+A `<ServerForm>` of the Ember app posts `application/x-www-form-urlencoded` to the same
+endpoint. The CSRF field of Laravel is `_token`: `ValidateCsrfToken` reads it before the
+controller. Each page render sends `csrf` (`{"field": "_token", "token": ...}`) to the sidecar,
+so the server render writes the hidden field. The state script has `csrf` and `csrfField`.
+
+- The adapter reads the raw body, not `$request->input()`. PHP changes a `.` in a field name to
+  `_`, and keeps only the last of the repeated fields. `TrimStrings` changes the texts.
+- A field name is a kebab key path (`author.name`). The args schema converts each text, then the
+  schema check runs. The `_veneer_` fields and `_token` are not args.
+- With `Veneer-Function: 1` (the JavaScript path), the answer is the JSON of the contract.
+- With no JavaScript, the answer is a 303 to the `_veneer_return` field (a path on this site,
+  else `/`). After a 422 or a 500, the answer also sets the form cookie with the error and the
+  texts. On HTTP, the cookie is `veneer-form`. On HTTPS, it is `__Host-veneer-form` with
+  `Secure`, so a subdomain cannot set it.
+- The texts in the cookie do not include a password field: a field whose name, at its last
+  dot-separated part, matches `(^|-)password(-|$)` (`password`, `current-password`,
+  `user.password`). The args of the function keep these fields.
+- `multipart/form-data` gets 415.
+- The next page render, or props-only answer, reads the cookie of its scheme, puts it in the
+  state as `form`, sends it to the sidecar, and deletes it. It ignores the cookie of the other
+  scheme.
+
+`VeneerServiceProvider` adds `veneer-form` and `__Host-veneer-form` to the cookies that
+`EncryptCookies` does not encrypt, so the cookie has the bytes of the contract. Symfony writes
+each `Set-Cookie` header in its own form, with the same name, value and attributes.
+
+A form post from a page with `Referrer-Policy: no-referrer` sends `Origin: null`
+(https://fetch.spec.whatwg.org/#serializing-a-request-origin). The adapter refuses it with 403.
+Do not use `no-referrer` on a page with a server form. Use `strict-origin-when-cross-origin`
+(the default of the browsers) or `same-origin`.
+
+Write the manifest for the Ember app:
+
+```sh
+php artisan veneer:functions --out resources/js/server-functions.json
+```
+
+### JS functions in the sidecar
+
+The render sidecar can also run server functions that are written in JS. Write their manifest
+with the `veneer` CLI, and start the sidecar with the same module:
+
+```sh
+npx veneer manifest app/js-functions.ts --runtime js --out js-functions.json
+npx veneer-sidecar dist/ssr/ssr.js --functions app/js-functions.ts --port 4300 --host 127.0.0.1
+```
+
+The sidecar runs functions only with a token (`--token-file <path>` or
+`VENEER_SIDECAR_TOKEN`), because a function trusts the context that the host sends.
+
+Then set the config `veneer.functions.js_manifest` to the path of that file, for example
+`base_path('js-functions.json')`:
+
+- Veneer reads the JS manifest when the app boots. A bad file, or a name that is in the JS
+  manifest and in `routes/veneer.php`, stops the app with an `InvalidArgumentException`.
+- `veneer:functions` writes one manifest with the PHP functions and the JS functions.
+- A call of a JS function gets each check of a call of a PHP function: the CSRF token, the
+  `Origin`, the name, the content type, the size, the body and the schema of the JS manifest
+  (422). Then Veneer sends `POST /function` to the sidecar with the name, the checked args, the
+  context and the token of the sidecar.
+- The client gets the status and the body of the sidecar when they are an answer of the contract
+  (200, 404, 422 or 500). Each other answer (for example 401, 503, a refused connection or the
+  time limit) gives `500 {"ok":false,"error":{"kind":"failed"}}`, and one error line goes to the
+  log. The log line does not contain the token.
+- The config `veneer.functions.timeout` is the time limit of one call, in seconds. The default
+  is 12: the time limit of the sidecar (10 seconds) and a margin. It is not the render timeout
+  `veneer.timeout`.
+
+The context is the data that the JS function gets from Laravel, for example the user. Give it
+with a callback, in `routes/veneer.php` or in the `boot()` method of a service provider:
+
+```php
+use Illuminate\Http\Request;
+use Veneer\Laravel\Facades\Veneer;
+
+Veneer::functionContext(fn (Request $request) => [
+    'user' => $request->user()?->only('id', 'name'),
+]);
+```
+
+The callback must give a JSON object (an array with string keys, a `stdClass` or an `Arrayable`
+object). With no callback, the context is `{}`. Another value, or an exception, gives 500
+`failed` and a log line, and Veneer sends no request to the sidecar.
+
 ## The client
 
 `Veneer::client()` gives a client with the config. You can also make one:
@@ -364,6 +495,11 @@ not trust, put the sidecar behind HTTPS.
   `/^[A-Za-z][A-Za-z0-9_.-]*$/`, so it cannot close the attribute.
 - The package sends a redirect only to a path on this site, and it renders only a request URL
   that is a path on this site.
+- A server function answers 413 to a body over 64 KB. But for a JSON request, the global
+  `TrimStrings` middleware and the CSRF middleware of Laravel read and decode the whole body
+  before the route runs. So the limit of the memory is `post_max_size` and the limit of the web
+  server, as for each JSON route of Laravel. Set a small body limit in the web server for
+  `/_veneer/fn/`.
 
 ## Tests
 

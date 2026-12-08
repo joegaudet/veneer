@@ -32,6 +32,7 @@ it('has the defaults of the Rails gem and the Django package', function () {
             'assets' => ['styles' => [], 'scripts' => [], 'head' => '', 'body' => ''],
             'lang' => null,
             'root_id' => null,
+            'functions' => ['routes' => base_path('routes/veneer.php'), 'prefix' => '_veneer/fn', 'allowed_origins' => [], 'js_manifest' => null, 'timeout' => 12],
         ]);
     } finally {
         $restore();

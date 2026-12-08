@@ -2,9 +2,15 @@
 // API: https://hono.dev/docs/api/context (`c.req.raw`, `c.newResponse`). It imports
 // `@veneer-ts/ssr/fetch`, not the root entry, so it loads in Deno, Workers and the Edge runtime.
 import type { Context } from 'hono'
-import { createVeneerHost, type VeneerHostOptions } from '@veneer-ts/ssr/fetch'
+import {
+  createFunctionHandler,
+  createVeneerHost,
+  type VeneerFunctionOptions,
+  type VeneerHostOptions,
+} from '@veneer-ts/ssr/fetch'
 
-export type { VeneerHostOptions as VeneerOptions } from '@veneer-ts/ssr/fetch'
+/** The options of `createVeneer`: the pages, and the server functions. */
+export interface VeneerOptions extends VeneerHostOptions, VeneerFunctionOptions<Context> {}
 
 /** The options of one page. */
 export interface RenderOptions {
@@ -23,6 +29,12 @@ export interface HonoVeneer {
   render(c: Context, props?: Record<string, unknown>, options?: RenderOptions): Promise<Response>
   /** The markup of one island, for a page of the host (`raw()` of `hono/html`). */
   island(c: Context, name: string, props?: Record<string, unknown>): Promise<string>
+  /**
+   * The handler of the server functions. Mount it with the param `name`:
+   * `app.post('/_veneer/fn/:name', veneer.functions)`. It reads the body of `c.req.raw` with its
+   * 64 KB limit, so no middleware must read the body first.
+   */
+  functions(c: Context): Promise<Response>
 }
 
 /**
@@ -33,14 +45,18 @@ export interface HonoVeneer {
  * app.get('/posts/:id', async c => veneer.render(c, { post: await loadPost(c.req.param('id')) }))
  * ```
  */
-export function createVeneer(options: VeneerHostOptions): HonoVeneer {
+export function createVeneer(options: VeneerOptions): HonoVeneer {
   const host = createVeneerHost(options)
+  const { functions, allowedOrigins, logger, context } = options
+  const handler = functions && createFunctionHandler({ functions, allowedOrigins, logger })
   return {
     async render(c, props, render = {}) {
-      const { pathname, search } = new URL(c.req.url)
+      const { pathname, search, protocol } = new URL(c.req.url)
       const answer = await host.page({
         url: `${pathname}${search}`,
         headers: c.req.raw.headers,
+        // The scheme picks the name of the form cookie.
+        secure: protocol === 'https:',
         props,
         status: render.status,
       })
@@ -55,5 +71,9 @@ export function createVeneer(options: VeneerHostOptions): HonoVeneer {
       )
     },
     island: (c, name, props) => host.island({ name, props, headers: c.req.raw.headers }),
+    async functions(c) {
+      if (!handler) throw new Error('veneer.functions: give the functions option to createVeneer')
+      return handler(c.req.raw, c.req.param('name') ?? '', context && (() => context(c)))
+    },
   }
 }

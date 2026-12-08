@@ -84,16 +84,25 @@ final class Client
      * - url: the path and the query of the page, for example "/posts/1?tab=comments".
      * - headers: the request headers for the app, with names in lower case.
      * - props: the data of the page, a JSON object (see Json::object()).
+     * - csrf: the CSRF field of the host and the token of the session, ['field' => ..., 'token' => ...].
+     * - form: the state of the last form post that failed (Form::readCookie()).
      *
      * @param  array<string, string>  $headers
+     * @param  array{field: string, token: string}|null  $csrf
      *
      * @throws RenderError when the sidecar refuses the request (4xx)
      * @throws Unavailable when the sidecar cannot render the page
      * @throws InvalidArgumentException when the props are not a JSON object
      */
-    public function render(string $url, array $headers = [], mixed $props = []): Result
+    public function render(string $url, array $headers = [], mixed $props = [], ?array $csrf = null, ?stdClass $form = null): Result
     {
         $payload = ['url' => $url, 'headers' => (object) $headers, 'props' => Json::object($props, 'the props of a page')];
+        if ($csrf !== null) {
+            $payload['csrf'] = $csrf;
+        }
+        if ($form !== null) {
+            $payload['form'] = $form;
+        }
 
         return Result::fromJson($this->post('/render', $payload));
     }
@@ -129,6 +138,23 @@ final class Client
         }
 
         return $value->html;
+    }
+
+    /**
+     * Calls a "js" server function in the sidecar: `POST /function` with the name, the checked
+     * args (keys in kebab case) and the context. Returns the status and the body bytes as they
+     * are: the caller checks them against the contract.
+     *
+     * @return array{0: int, 1: string}
+     *
+     * @throws Unavailable when there is no answer, for example a refused connection or the time limit
+     */
+    public function callFunction(string $name, stdClass $args, array|stdClass $context): array
+    {
+        $body = Json::stringify(['name' => $name, 'args' => $args, 'context' => $context]);
+        $response = $this->send(fn (PendingRequest $request) => $request->withBody($body, 'application/json')->post($this->sidecarUrl.'/function'));
+
+        return [$response->status(), $response->body()];
     }
 
     /** True when `GET /health` of the sidecar answers 200. It does not throw. */

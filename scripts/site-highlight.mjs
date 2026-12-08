@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// `pnpm site:highlight`: highlights the code blocks of the landing page (docs/site/index.html)
-// and of each demo page (docs/site/demos/<name>/index.html)
+// `pnpm site:highlight`: highlights the code blocks of the landing page (docs/site/index.html),
+// of each demo page (docs/site/demos/<name>/index.html) and of each guide page
+// (docs/site/guide/<name>/index.html)
 // with Shiki, in the page itself, so that the page loads no highlighter from off the page.
 // First, it gives each block two variants, Veneer and stock Ember (plan:
 // ~/dev/workbench-dogfood-plan.md, Phase 5). Write the stock Ember block. The codemod writes the
@@ -21,13 +22,22 @@ import { codeVariants } from './code-variants/code-variants.mjs'
 const site = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'docs', 'site')
 const demos = join(site, 'demos')
 
-/** The page of each demo: docs/site/demos/<name>/index.html. */
-export const demoPages = readdirSync(demos, { withFileTypes: true })
-  .filter(entry => entry.isDirectory() && existsSync(join(demos, entry.name, 'index.html')))
-  .map(entry => join(demos, entry.name, 'index.html'))
+/** The `index.html` of each folder of `folder`. */
+const pagesIn = folder =>
+  existsSync(folder)
+    ? readdirSync(folder, { withFileTypes: true })
+        .filter(entry => entry.isDirectory() && existsSync(join(folder, entry.name, 'index.html')))
+        .map(entry => join(folder, entry.name, 'index.html'))
+    : []
 
-/** The landing page and each demo page. */
-const pages = [join(site, 'index.html'), ...demoPages]
+/** The page of each demo: docs/site/demos/<name>/index.html. */
+export const demoPages = pagesIn(demos)
+
+/** The page of each guide: docs/site/guide/<name>/index.html. */
+export const guidePages = pagesIn(join(site, 'guide'))
+
+/** The landing page, each demo page and each guide page. */
+const pages = [join(site, 'index.html'), ...demoPages, ...guidePages]
 
 // The code blocks are dark in the two schemes, so one theme. Its tokens meet WCAG AA contrast on
 // a dark background.

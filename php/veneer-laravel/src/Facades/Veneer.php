@@ -13,6 +13,12 @@ use Illuminate\Support\Facades\Facade;
  * @method static array<string, string> forwardedHeaders(?\Illuminate\Http\Request $request)
  * @method static string pageHtml(array|object $page)
  * @method static string fallbackPageHtml(array|object $state)
+ * @method static \Veneer\Laravel\Functions\ServerFunction function(string $name, array $args, \Closure $run)
+ * @method static void refresh()
+ * @method static void functionContext(\Closure $context)
+ * @method static \Veneer\Laravel\Client functionClient()
+ * @method static array<string, \Veneer\Laravel\Functions\ServerFunction> functions()
+ * @method static string manifestJson()
  *
  * @see \Veneer\Laravel\Veneer
  */

@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { sidecarSettings } from '../host/settings.mjs'
+import { publicUrl, sidecarSettings } from '../host/settings.mjs'
+
+test('behind the proxy of Vercel, the URL of the request has the scheme of the browser', () => {
+  const request = {
+    url: '/fn/2?x=1',
+    headers: { host: 'veneer.example', 'x-forwarded-proto': 'https' },
+  }
+  assert.equal(publicUrl(request), 'https://veneer.example/fn/2?x=1')
+  // No proxy (serve.mjs): the URL stays a path, so the server of Node gives it its scheme.
+  assert.equal(publicUrl({ url: '/fn/2', headers: { host: '127.0.0.1:4300' } }), '/fn/2')
+  assert.equal(
+    publicUrl({ url: '/fn/2', headers: { host: 'a', 'x-forwarded-proto': 'http' } }),
+    '/fn/2',
+  )
+})
 
 test('on Vercel, the host calls the sidecar of its own deployment, with the bypass header', async () => {
   const seen = []

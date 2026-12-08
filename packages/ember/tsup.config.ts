@@ -4,7 +4,12 @@ import { defineConfig } from 'tsup'
 // `@ember/*` and `@glimmer/*` names stay bare: Embroider resolves them in the app, to the
 // ember-source of the app (the `renamed-modules` of ember-source have `@glimmer/program`).
 export default defineConfig({
-  entry: { index: 'src/index.ts', 'services/veneer': 'src/services/veneer.ts' },
+  entry: {
+    index: 'src/index.ts',
+    'services/veneer': 'src/services/veneer.ts',
+    // Its own entry: `template()` can bring the template compiler, so only its users load it.
+    'server-form': 'src/server-form.ts',
+  },
   format: ['esm'],
   target: 'es2022',
   outDir: 'dist',

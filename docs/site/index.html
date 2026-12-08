@@ -62,6 +62,7 @@
           <li class="wide-only"><a href="#adds">What it adds</a></li>
           <li class="wide-only"><a href="#layers">Layers</a></li>
           <li class="wide-only"><a href="#speed">Compare</a></li>
+          <li class="wide-only"><a href="#functions">Server functions</a></li>
           <li><a href="demos/index.html">Demos</a></li>
           <li><a href="docs/index.html">Plan</a></li>
           <li><a href="https://github.com/joegaudet/veneer">GitHub</a></li>
@@ -581,6 +582,139 @@
         </div>
       </section>
 
+      <section class="section" id="functions" aria-labelledby="functions-title">
+        <div class="container">
+          <p class="eyebrow">New</p>
+          <h2 id="functions-title">Server functions <span class="tag">Built</span></h2>
+          <p class="lead">
+            Write a function on your server, in Ruby, Python, PHP or TypeScript. An Ember component
+            calls it with a typed import. The host checks the origin, the CSRF token, the size and
+            the args before the function runs. It is built on the 12 hosts, with the Ember client,
+            the refresh of the page props, JS functions in the sidecar and forms with no JavaScript.
+          </p>
+          <ul class="cards">
+            <li class="card">
+              <h3>Declare it on the host</h3>
+              <p>
+                The function and its schema are in the host language. A command writes the manifest,
+                a JSON Schema of each function.
+              </p>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="ruby"
+                  ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentFunctions</span><span style="color:#F0F3F6"> &#x3C; </span><span style="color:#91CBFF">Veneer::Functions</span></span>
+<span class="line"><span style="color:#F0F3F6">  function </span><span style="color:#91CBFF">:create_comment</span><span style="color:#FF9492"> do</span></span>
+<span class="line"><span style="color:#F0F3F6">    params </span><span style="color:#FF9492">do</span></span>
+<span class="line"><span style="color:#F0F3F6">      integer </span><span style="color:#91CBFF">:post_id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span></span>
+<span class="line"><span style="color:#F0F3F6">      string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">max:</span><span style="color:#91CBFF"> 2000</span></span>
+<span class="line"><span style="color:#FF9492">    end</span></span>
+<span class="line"><span style="color:#F0F3F6">    returns { integer </span><span style="color:#91CBFF">:id</span><span style="color:#F0F3F6">; string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"><span style="color:#F0F3F6">    run </span><span style="color:#FF9492">do</span><span style="color:#F0F3F6"> |post_id:, body:|</span></span>
+<span class="line"><span style="color:#FFB757">      comment</span><span style="color:#FF9492"> =</span><span style="color:#91CBFF"> Comment</span><span style="color:#F0F3F6">.</span><span style="color:#DBB7FF">create!</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">post_id:</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">body:</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"><span style="color:#F0F3F6">      refresh!</span></span>
+<span class="line"><span style="color:#F0F3F6">      { </span><span style="color:#91CBFF">id:</span><span style="color:#F0F3F6"> comment.</span><span style="color:#DBB7FF">id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">body:</span><span style="color:#F0F3F6"> comment.</span><span style="color:#DBB7FF">body</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"><span style="color:#FF9492">    end</span></span>
+<span class="line"><span style="color:#FF9492">  end</span></span>
+<span class="line"><span style="color:#FF9492">end</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="ruby"
+                  ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentFunctions</span><span style="color:#F0F3F6"> &#x3C; </span><span style="color:#91CBFF">Veneer::Functions</span></span>
+<span class="line"><span style="color:#F0F3F6">  function </span><span style="color:#91CBFF">:create_comment</span><span style="color:#FF9492"> do</span></span>
+<span class="line"><span style="color:#F0F3F6">    params </span><span style="color:#FF9492">do</span></span>
+<span class="line"><span style="color:#F0F3F6">      integer </span><span style="color:#91CBFF">:post_id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span></span>
+<span class="line"><span style="color:#F0F3F6">      string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">max:</span><span style="color:#91CBFF"> 2000</span></span>
+<span class="line"><span style="color:#FF9492">    end</span></span>
+<span class="line"><span style="color:#F0F3F6">    returns { integer </span><span style="color:#91CBFF">:id</span><span style="color:#F0F3F6">; string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"><span style="color:#F0F3F6">    run </span><span style="color:#FF9492">do</span><span style="color:#F0F3F6"> |post_id:, body:|</span></span>
+<span class="line"><span style="color:#FFB757">      comment</span><span style="color:#FF9492"> =</span><span style="color:#91CBFF"> Comment</span><span style="color:#F0F3F6">.</span><span style="color:#DBB7FF">create!</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">post_id:</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">body:</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"><span style="color:#F0F3F6">      refresh!</span></span>
+<span class="line"><span style="color:#F0F3F6">      { </span><span style="color:#91CBFF">id:</span><span style="color:#F0F3F6"> comment.</span><span style="color:#DBB7FF">id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">body:</span><span style="color:#F0F3F6"> comment.</span><span style="color:#DBB7FF">body</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"><span style="color:#FF9492">    end</span></span>
+<span class="line"><span style="color:#FF9492">  end</span></span>
+<span class="line"><span style="color:#FF9492">end</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
+            </li>
+            <li class="card">
+              <h3>Call it from Ember</h3>
+              <p>
+                <code>veneer functions</code> writes a typed module from the manifest. A bad arg
+                gives a message for each field. With no JavaScript,
+                <code>&lt;ServerForm&gt;</code> still posts.
+              </p>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="glimmer-js"
+                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { on } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/modifier'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { fn } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverAction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createComment } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'my-app/server-functions'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#91CBFF">  {{#</span><span style="color:#FF9492">let</span><span style="color:#FF9492"> (serverAction</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492">) as</span><span style="color:#91CBFF"> |post|}}</span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> disabled</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.isPending</span><span style="color:#FF9492">}}</span><span style="color:#FF9492"> {{on </span><span style="color:#ADDCFF">"click"</span></span>
+<span class="line"><span style="color:#FF9492">      (fn</span><span style="color:#91CBFF"> post.run { postId: @post.id, body: @body }</span><span style="color:#FF9492">)</span></span>
+<span class="line"><span style="color:#FF9492">    }}</span><span style="color:#F0F3F6">>Post comment&#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#91CBFF">    {{#</span><span style="color:#FF9492">if</span><span style="color:#91CBFF"> post.error}}</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.error.fields.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#91CBFF">{{/</span><span style="color:#FF9492">if</span><span style="color:#91CBFF">}}</span></span>
+<span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="glimmer-js"
+                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { on } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/modifier'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { fn, hash } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverAction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createComment } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'my-app/server-functions'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#91CBFF">  {{#</span><span style="color:#FF9492">let</span><span style="color:#FF9492"> (serverAction</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492">) as</span><span style="color:#91CBFF"> |post|}}</span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> disabled</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.isPending</span><span style="color:#FF9492">}}</span><span style="color:#FF9492"> {{on </span><span style="color:#ADDCFF">"click"</span></span>
+<span class="line"><span style="color:#FF9492">      (fn</span><span style="color:#91CBFF"> post.run </span><span style="color:#FF9492">(hash</span><span style="color:#FFB757"> postId</span><span style="color:#91CBFF">=@post.id </span><span style="color:#FFB757">body</span><span style="color:#91CBFF">=@body</span><span style="color:#FF9492">))</span></span>
+<span class="line"><span style="color:#FF9492">    }}</span><span style="color:#F0F3F6">>Post comment&#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#91CBFF">    {{#</span><span style="color:#FF9492">if</span><span style="color:#91CBFF"> post.error}}</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.error.fields.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#91CBFF">{{/</span><span style="color:#FF9492">if</span><span style="color:#91CBFF">}}</span></span>
+<span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
+            </li>
+          </ul>
+          <p>
+            <a class="demo-link" href="guide/server-functions/index.html"
+              >Read the guide: the code for each of the 12 hosts</a
+            >
+          </p>
+          <p>
+            <a class="demo-link" href="demos/server-functions/index.html">See the live demo</a>
+          </p>
+        </div>
+      </section>
+
       <section class="section" id="ember-source" aria-labelledby="ember-source-title">
         <div class="container">
           <p class="eyebrow">The patched ember-source</p>
@@ -1036,6 +1170,12 @@
             <li>Islands, Head and rehydration. Built.</li>
             <li>Template strings, the typed router and spread args. Built.</li>
             <li>The codemod: <code>veneer adopt</code> and <code>veneer eject</code>. Built.</li>
+            <li>
+              Server functions. Built on the 12 hosts: the wire contract, the Ember client, the
+              refresh of the page props, JS functions in the sidecar, forms with no JavaScript, and
+              demo 5.
+              <a href="guide/server-functions/index.html">Read the guide</a>.
+            </li>
           </ol>
           <p>
             <a href="docs/one-pagers/2026-12-05-veneer/index.html">Read the one-pager</a> for the

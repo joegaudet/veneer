@@ -23,15 +23,20 @@ export const localLinks = html =>
     url => !/^(https?:|#|mailto:|data:)/.test(url) && url !== './',
   )
 
-/** The pages that the check reads: the landing page, the demo index and each demo page. */
+/**
+ * The pages that the check reads: the landing page, and the index and each page of the demos and
+ * of the guide.
+ */
 function pages(site) {
-  const demos = join(site, 'demos')
   const found = ['index.html']
-  if (!existsSync(demos)) return found
-  if (existsSync(join(demos, 'index.html'))) found.push('demos/index.html')
-  for (const entry of readdirSync(demos, { withFileTypes: true }))
-    if (entry.isDirectory() && existsSync(join(demos, entry.name, 'index.html')))
-      found.push(`demos/${entry.name}/index.html`)
+  for (const part of ['demos', 'guide']) {
+    const folder = join(site, part)
+    if (!existsSync(folder)) continue
+    if (existsSync(join(folder, 'index.html'))) found.push(`${part}/index.html`)
+    for (const entry of readdirSync(folder, { withFileTypes: true }))
+      if (entry.isDirectory() && existsSync(join(folder, entry.name, 'index.html')))
+        found.push(`${part}/${entry.name}/index.html`)
+  }
   return found
 }
 

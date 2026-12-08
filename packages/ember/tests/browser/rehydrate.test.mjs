@@ -7,9 +7,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire, register } from 'node:module'
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { configure } from '@harnessed-ts/core'
 import { pw } from '@harnessed-ts/playwright'
@@ -18,7 +15,6 @@ import { MainHarness, VENEER_TEST_IDS } from '../support/harnesses.ts'
 
 configure(VENEER_TEST_IDS)
 
-const here = fileURLToPath(new URL('.', import.meta.url))
 const packages = fileURLToPath(new URL('../../../', import.meta.url))
 const require = createRequire(import.meta.url)
 
@@ -29,48 +25,7 @@ register(new URL(`${packages}ssr/dist/hooks.js`, 'file://'), {
 })
 const { createEmberRenderer } = await import(`${packages}ssr/dist/ember.js`)
 const { stateScript } = await import(`${packages}ssr/dist/index.js`)
-const { emberSourceCandidates } = await import(`${packages}ssr/src/ember-names.ts`)
-
-/** Vite: the same table resolves the bare Ember names, as in vitest.config.ts. */
-const emberSource = () => ({
-  name: 'veneer:ember-source',
-  enforce: 'pre',
-  async resolveId(source, importer) {
-    for (const from of [importer, ssrPackage])
-      for (const candidate of emberSourceCandidates(source)) {
-        const resolved = await this.resolve(candidate, from, { skipSelf: true })
-        if (resolved) return resolved
-      }
-    return null
-  },
-})
-
-async function bundle() {
-  // Vite comes with vitest, a dev dependency of the root.
-  const vite = createRequire(require.resolve('vitest/package.json'))('vite')
-  const outDir = mkdtempSync(join(tmpdir(), 'veneer-rehydrate-'))
-  try {
-    await vite.build({
-      configFile: false,
-      logLevel: 'warn',
-      root: here,
-      plugins: [emberSource()],
-      resolve: {
-        alias: [{ find: /^@veneer-ts\/ember$/, replacement: `${packages}ember/dist/index.js` }],
-      },
-      build: {
-        outDir,
-        emptyOutDir: true,
-        minify: false,
-        lib: { entry: `${here}entry.mjs`, formats: ['es'], fileName: 'app' },
-      },
-    })
-    const file = readdirSync(outDir).find(name => name.endsWith('.js') || name.endsWith('.mjs'))
-    return readFileSync(join(outDir, file), 'utf8')
-  } finally {
-    rmSync(outDir, { recursive: true, force: true })
-  }
-}
+const { bundle } = await import('./bundle.mjs')
 
 test('the browser keeps the server DOM, and the app is live', { timeout: 120_000 }, async () => {
   const { createApp } = await import('./app.mjs')
@@ -80,7 +35,7 @@ test('the browser keeps the server DOM, and the app is live', { timeout: 120_000
   assert.match(result.body, /^<!--%\+b:0%-->/)
   assert.equal(result.head, '<title data-veneer-head>Count 0</title>')
 
-  const code = await bundle()
+  const code = await bundle('entry.mjs')
   // The layout of the Rails and Django hosts: the body of the app, then the state tag.
   const html =
     `<!doctype html><html><head>${result.head}</head><body>\n` +

@@ -50,6 +50,26 @@
               data-label="Search the guide"
             ></div>
           </li>
+        </ul>
+      </div>
+    </nav>
+
+    <main id="main" class="section">
+      <div class="container demo">
+        <p class="eyebrow">Demos</p>
+        <h1>See Veneer work</h1>
+        <p class="lead">
+          Each demo is a small Ember app that runs for real, on a Hono host and a render sidecar on
+          Vercel. Click each step of a demo, and the page tells you what Veneer does at that step.
+        </p>
+        <ul class="grid demo-list">
+          <li class="card">
+            <h2><a href="ssr-islands/index.html">Server rendering, islands and rehydration</a></h2>
+            <p>
+              The host sends a request to the sidecar and gets the HTML. Then one island boots, and
+              then Ember keeps the server DOM.
+            </p>
+          </li>
           <li class="card">
             <h2><a href="template-syntax/index.html">Literals and template strings</a></h2>
             <p>
@@ -72,24 +92,12 @@
               patched ember-source.
             </p>
           </li>
-        </ul>
-      </div>
-    </nav>
-
-    <main id="main" class="section">
-      <div class="container demo">
-        <p class="eyebrow">Demos</p>
-        <h1>See Veneer work</h1>
-        <p class="lead">
-          Each demo is a small Ember app that runs for real, on a Hono host and a render sidecar on
-          Vercel. Click each step of a demo, and the page tells you what Veneer does at that step.
-        </p>
-        <ul class="grid demo-list">
           <li class="card">
-            <h2><a href="ssr-islands/index.html">Server rendering, islands and rehydration</a></h2>
+            <h2><a href="server-functions/index.html">Server functions</a></h2>
             <p>
-              The host sends a request to the sidecar and gets the HTML. Then one island boots, and
-              then Ember keeps the server DOM.
+              A host declares a function, and an Ember component calls it with a typed import. Bad
+              args give 422 with each field, the page props refresh with no reload, and the form
+              posts with JavaScript off. The declaration of each of the twelve hosts is in a tab.
             </p>
           </li>
         </ul>

@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createVeneerHost,
   fallbackPageHtml,
+  FORM_COOKIE_DELETE,
+  FORM_COOKIE_DELETE_SECURE,
+  formCookie,
+  type FormState,
   islandMarkup,
   pageHtml,
   RendererUnavailableError,
@@ -56,7 +60,11 @@ describe('createVeneerHost: page', () => {
     expect(await host.page({ url: '/posts/1', headers: {} })).toEqual({
       redirect: false,
       status: 200,
-      headers: { 'x-rendered-by': 'veneer', 'content-type': 'text/html; charset=utf-8' },
+      headers: {
+        'x-rendered-by': 'veneer',
+        'content-type': 'text/html; charset=utf-8',
+        vary: 'Accept',
+      },
       html: pageHtml(rendered, options),
     })
   })
@@ -76,6 +84,94 @@ describe('createVeneerHost: page', () => {
         props: { post: { title: 'Hi' } },
       },
     ])
+  })
+
+  describe('the veneer-form cookie of a form post that failed', () => {
+    const form: FormState = {
+      name: 'create-comment',
+      error: { kind: 'invalid', fields: { body: ['is required'] } },
+      values: { body: '' },
+    }
+    const cookie = `theme=dark; ${formCookie(form, { secure: false }).split(';')[0]}`
+
+    it('sends the form in the render request, puts it in the state and deletes the cookie', async () => {
+      const { render, seen } = recorder(request =>
+        result({ state: { url: request.url, props: request.props } }),
+      )
+      const host = createVeneerHost({ render })
+      const answer = await host.page({ url: '/posts/1', headers: { cookie } })
+      expect(seen).toEqual([{ url: '/posts/1', headers: {}, props: {}, form }])
+      expect(answer.headers['set-cookie']).toBe(FORM_COOKIE_DELETE)
+      expect(answer.redirect ? '' : answer.html).toContain(
+        '"props":{},"form":{"name":"create-comment",',
+      )
+    })
+
+    it('puts the form in the props-only answer and deletes the cookie', async () => {
+      const host = createVeneerHost({ render: down })
+      const answer = await host.page({
+        url: '/posts/1',
+        headers: { cookie, accept: 'application/vnd.veneer.props+json' },
+      })
+      expect(answer).toMatchObject({
+        status: 200,
+        headers: { 'set-cookie': FORM_COOKIE_DELETE },
+        html: JSON.stringify({ url: '/posts/1', props: {}, form }),
+      })
+    })
+
+    it('puts the form in the page for the browser only', async () => {
+      const host = createVeneerHost({ render: down, logger: { warn() {} } })
+      const answer = await host.page({ url: '/posts/1', headers: { cookie } })
+      expect(answer.headers['set-cookie']).toBe(FORM_COOKIE_DELETE)
+      expect(answer.redirect ? '' : answer.html).toBe(
+        fallbackPageHtml({ url: '/posts/1', props: {}, form }),
+      )
+    })
+
+    it('deletes a bad cookie, and sends no form', async () => {
+      const { render, seen } = recorder(() => result())
+      const host = createVeneerHost({ render })
+      const answer = await host.page({ url: '/posts/1', headers: { cookie: 'veneer-form=bad!' } })
+      expect(seen[0]).not.toHaveProperty('form')
+      expect(answer.headers['set-cookie']).toBe(FORM_COOKIE_DELETE)
+    })
+
+    it('on HTTPS, reads and deletes only the __Host-veneer-form cookie', async () => {
+      const secureCookie = formCookie(form, { secure: true }).split(';')[0]!
+      const { render, seen } = recorder(() => result())
+      const host = createVeneerHost({ render })
+      const answer = await host.page({
+        url: '/posts/1',
+        secure: true,
+        headers: { cookie: `${cookie}; ${secureCookie}` },
+      })
+      expect(seen[0]?.form).toEqual(form)
+      expect(answer.headers['set-cookie']).toBe(FORM_COOKIE_DELETE_SECURE)
+    })
+
+    it('on HTTPS, ignores a plain veneer-form cookie and does not delete it', async () => {
+      const { render, seen } = recorder(() => result())
+      const host = createVeneerHost({ render })
+      const answer = await host.page({ url: '/posts/1', secure: true, headers: { cookie } })
+      expect(seen[0]).not.toHaveProperty('form')
+      expect(answer.headers).not.toHaveProperty('set-cookie')
+    })
+
+    it('on HTTP, ignores a __Host-veneer-form cookie and does not delete it', async () => {
+      const secureCookie = formCookie(form, { secure: true }).split(';')[0]!
+      const { render, seen } = recorder(() => result())
+      const host = createVeneerHost({ render })
+      const answer = await host.page({ url: '/posts/1', headers: { cookie: secureCookie } })
+      expect(seen[0]).not.toHaveProperty('form')
+      expect(answer.headers).not.toHaveProperty('set-cookie')
+    })
+
+    it('sends no Set-Cookie with no cookie', async () => {
+      const host = createVeneerHost({ render: async () => result() })
+      const answer = await host.page({ url: '/posts/1', headers: { cookie: 'theme=dark' } })
+      expect(answer.headers).not.toHaveProperty('set-cookie')
+    })
   })
 
   it('sends the headers of forwardHeaders', async () => {
@@ -151,7 +247,7 @@ describe('createVeneerHost: page', () => {
     expect(await host.page({ url: '/posts/1', headers: {}, props })).toEqual({
       redirect: false,
       status: 200,
-      headers: { 'content-type': 'text/html; charset=utf-8' },
+      headers: { 'content-type': 'text/html; charset=utf-8', vary: 'Accept' },
       html: fallbackPageHtml({ url: '/posts/1', props }, options),
     })
     expect(messages).toEqual([

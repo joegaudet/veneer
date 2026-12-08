@@ -60,12 +60,14 @@ module Veneer
 
     # Renders one page. url is the path and the query of the page, for example
     # "/posts/1?tab=comments". headers are the request headers for the app, with names in lower
-    # case. props are the data of the page: values that JSON can hold.
+    # case. props are the data of the page: values that JSON can hold. csrf is the CSRF field of
+    # the host, { field:, token: }, and form is the form state of the veneer-form cookie
+    # (Veneer::Form.read_cookie). The request leaves out each one that is nil.
     #
     # Returns a Veneer::Result. Raises Veneer::RenderError when the sidecar refuses the request
     # (4xx), and Veneer::Unavailable when the sidecar cannot render it.
-    def render(url:, headers: {}, props: {})
-      Result.from_json(post_json("/render", { url:, headers:, props: }))
+    def render(url:, headers: {}, props: {}, csrf: nil, form: nil)
+      Result.from_json(post_json("/render", { url:, headers:, props:, csrf:, form: }.compact))
     end
 
     # Renders one island: one Ember component of the islands of the sidecar module
@@ -89,6 +91,14 @@ module Veneer
       invalid.call("html") unless value["html"].is_a?(String)
 
       value["html"]
+    end
+
+    # Sends the call of a JS function to POST /function of the sidecar. body is the JSON text of
+    # {"name", "args", "context"}. Returns [status, body] as the sidecar sent them, for each
+    # status. Raises Veneer::Unavailable when the connection fails or the time limit goes by.
+    def function(body)
+      response = send_request(Net::HTTP::Post, "/function", body)
+      [response.code.to_i, String.new(response.body.to_s, encoding: Encoding::UTF_8)]
     end
 
     # True when GET /health of the sidecar answers 200.

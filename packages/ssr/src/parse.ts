@@ -1,4 +1,5 @@
 import type { IslandRequest, RenderRequest } from './contract.js'
+import { parseFormState } from './functions.js'
 import { ISLAND_NAME, isPlainObject } from './island.js'
 
 /** A request that does not keep the contract. The message names the bad field. */
@@ -6,7 +7,7 @@ export class RenderRequestError extends Error {
   override name = 'RenderRequestError'
 }
 
-const KEYS = new Set(['url', 'headers', 'props'])
+const KEYS = new Set(['url', 'headers', 'props', 'csrf', 'form'])
 const ISLAND_KEYS = new Set(['name', 'props', 'headers'])
 
 /**
@@ -51,10 +52,38 @@ export function parseRenderRequest(value: unknown): RenderRequest {
   if (!isPlainObject(value)) throw new RenderRequestError('a render request must be an object')
   onlyKeys(value, KEYS, 'a render request')
 
-  const { url, headers = {}, props = {} } = value
+  const { url, headers = {}, props = {}, csrf, form } = value
   if (typeof url !== 'string' || !isPath(url))
     throw new RenderRequestError('url must be a path on this site, for example "/posts/1"')
-  return { url, headers: readHeaders(headers), props: readProps(props) }
+  return {
+    url,
+    headers: readHeaders(headers),
+    props: readProps(props),
+    ...(csrf === undefined ? {} : { csrf: readCsrf(csrf) }),
+    ...(form === undefined ? {} : { form: readForm(form) }),
+  }
+}
+
+/** The CSRF field of the host: an object with only `field` and `token`, two texts that are not empty. */
+function readCsrf(csrf: unknown): { field: string; token: string } {
+  if (
+    !isPlainObject(csrf) ||
+    Object.keys(csrf).sort().join() !== 'field,token' ||
+    typeof csrf['field'] !== 'string' ||
+    typeof csrf['token'] !== 'string' ||
+    csrf['field'] === '' ||
+    csrf['token'] === ''
+  )
+    throw new RenderRequestError('csrf must be {"field": "<name>", "token": "<token>"}')
+  return { field: csrf['field'], token: csrf['token'] }
+}
+
+function readForm(form: unknown) {
+  try {
+    return parseFormState(form)
+  } catch (error) {
+    throw new RenderRequestError(`form: ${(error as Error).message}`)
+  }
 }
 
 /**

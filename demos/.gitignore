@@ -9,3 +9,6 @@ typed-routing/generated.json
 
 # Written by build.mjs: the name and version of the patched ember-source of the context sidecar.
 args-context/generated.json
+
+# Written by build.mjs: the manifest and the typed module of the server functions demo.
+server-functions/generated.json

@@ -74,6 +74,14 @@ async def render(
     `config.fallback` is true, the page has no server HTML: the app renders in the browser from
     the props in the state script, and a warning goes to the logger `veneer_fastapi`.
 
+    A request with `Accept: application/vnd.veneer.props+json` gets the state of the page as
+    JSON (`veneer.props_answer()`), with no render: the status is `status` or 200. The HTML answer
+    has `Vary: Accept`.
+
+    The `veneer-form` cookie of a failed form post goes into the render request and the state as
+    `form`, and the page or the props answer deletes the cookie (also a bad one; a redirect keeps
+    it).
+
     Raises `RenderError` when the sidecar refuses the request, `Unavailable` when the sidecar is
     not available and the fallback is off, and `UnsafeRedirect` for a redirect that is not a
     path.
@@ -83,6 +91,13 @@ async def render(
     url = veneer.asgi.request_url(request.scope)
     if not veneer.is_path(url):
         raise HTTPException(status_code=404, detail="the URL is not a path on this site")
+    form, delete = veneer.asgi.form_state(request.scope)
+    if veneer.wants_props(request.headers.get("accept")):
+        # A content-type in `headers` stays (`Response.init_headers`, starlette/responses.py).
+        state = veneer.page_state({"url": url, "props": props}, form=form)
+        answer = veneer.props_answer(state, status, config.encoder)
+        response = Response(answer.body, status_code=answer.status, headers=answer.headers)
+        return _with(response, delete)
     page = await veneer.render_page_async(
         config.async_client(),
         url,
@@ -90,15 +105,24 @@ async def render(
         headers=veneer.forwarded_headers(request.headers, config.forward_headers),
         fallback=config.fallback,
         logger=logger,
+        form=form,
     )
     headers = veneer.response_headers(page)
     if page.location is not None:
         return RedirectResponse(page.location, status_code=302, headers=headers)
-    return HTMLResponse(
+    response = HTMLResponse(
         config.document(page),
         status_code=page.status if status is None else status,
-        headers=headers,
+        headers=veneer.vary_accept(headers),
     )
+    return _with(response, delete)
+
+
+def _with(response: Response, headers: list[tuple[str, str]]) -> Response:
+    # `append`, not a key of the dict: a Set-Cookie header of the sidecar stays.
+    for name, value in headers:
+        response.headers.append(name, value)
+    return response
 
 
 async def island(

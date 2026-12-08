@@ -828,6 +828,41 @@ body .site-nav :focus-visible {
   min-width: 0;
 }
 
+/* The host tabs of the server functions demo: one tab for each host. */
+.demo-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 1rem 0 0.75rem;
+}
+
+.demo-tabs [role='tab'] {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.demo-tabs [role='tab']:hover {
+  border-color: var(--accent);
+}
+
+.demo-tabs [role='tab'][aria-selected='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.demo-tab-file {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .demo-window {
   overflow: hidden;
   border: 1px solid var(--line);
@@ -1010,6 +1045,58 @@ body .site-nav :focus-visible {
   font-size: 0.72rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* The guide pages (guide/<name>/): one column of prose and code, with a list of the sections. */
+.guide {
+  max-width: 56rem;
+}
+
+.guide > section {
+  margin-top: 3rem;
+}
+
+.guide h3 {
+  margin: 2rem 0 0.5rem;
+}
+
+.guide h4 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.guide h4 code {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.guide-toc ul,
+.guide-hosts ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-toc a,
+.guide-hosts a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.guide pre + pre {
+  margin-top: 0.75rem;
+}
+
+.guide-demo {
+  padding-left: 0;
+  list-style: none;
+}
+
+.guide-demo > li + li {
+  margin-top: 1.5rem;
 }
 
 /* At phone width, the search button of the Scribe palette takes the place of the GitHub link.

@@ -88,6 +88,19 @@ class SidecarE2E < Minitest::Test
     assert_includes response.body, "<body>#{BODY}#{Veneer.state_tag({ "url" => "/posts/3", "props" => PROPS })}</body>"
   end
 
+  # The real sidecar accepts the form state of the veneer-form cookie in the render request.
+  def test_a_rack_app_with_the_cookie_of_a_form_post_that_failed
+    form = { "name" => "create-comment", "error" => { "kind" => "invalid", "fields" => { "body" => ["is required"] } },
+             "values" => { "body" => "" } }
+    cookie = Veneer::Form.cookie(form, secure: false).split(";").first
+
+    response = get("/posts/3", { "HTTP_COOKIE" => cookie })
+
+    assert_equal 200, response.status
+    assert_includes response.body, "<body>#{BODY}#{Veneer.state_tag({ "url" => "/posts/3", "props" => PROPS, "form" => form })}</body>"
+    assert_equal Veneer::Form::COOKIE_DELETE, response.headers["set-cookie"]
+  end
+
   def test_a_rack_app_gives_404_for_a_url_that_no_route_has
     response = get("/nothing/here?a=1")
 

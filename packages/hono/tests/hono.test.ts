@@ -3,8 +3,15 @@ import type { AddressInfo } from 'node:net'
 import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import { createSidecar, createSidecarClient, pageHtml, type Render } from '@veneer-ts/ssr'
-import { hostSuite, ISLAND_PROPS, PAGE_PROPS } from '../../ssr/tests/host/suite'
+import {
+  ANSWER_CASE,
+  hostPage,
+  hostSuite,
+  ISLAND_PROPS,
+  PAGE_PROPS,
+} from '../../ssr/tests/host/suite'
 import { createVeneer, type HonoVeneer } from '@veneer-ts/hono'
+import { functionSuite } from '../../ssr/tests/functions/suite'
 
 /** The host app of the suite on Hono. */
 function hostApp(veneer: HonoVeneer): Hono {
@@ -13,7 +20,10 @@ function hostApp(veneer: HonoVeneer): Hono {
     c.html(`<section>${await veneer.island(c, c.req.param('name'), ISLAND_PROPS)}</section>`),
   )
   app.get('/form', c => veneer.render(c, PAGE_PROPS, { status: 422 }))
-  app.get('*', c => veneer.render(c, PAGE_PROPS))
+  app.get('*', c => {
+    const page = hostPage(c.req.header(ANSWER_CASE), PAGE_PROPS)
+    return veneer.render(c, page.props, { status: page.status })
+  })
   app.onError((error, c) => c.text(`caught ${error.name}: ${error.message}`, 500))
   return app
 }
@@ -21,15 +31,17 @@ function hostApp(veneer: HonoVeneer): Hono {
 // `app.request()` sends a Web Request to the app, with no network.
 hostSuite('Hono', async options => {
   const app = hostApp(createVeneer(options))
+  const send = async (url: string, headers: Record<string, string>) => {
+    const response = await app.request(url, { headers })
+    return {
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: await response.text(),
+    }
+  }
   return {
-    async get(path, headers) {
-      const response = await app.request(path, { headers })
-      return {
-        status: response.status,
-        headers: Object.fromEntries(response.headers),
-        body: await response.text(),
-      }
-    },
+    get: (path, headers) => send(path, headers),
+    getHttps: (path, headers) => send(`https://hono.test${path}`, headers),
     close: async () => {},
   }
 })
@@ -97,5 +109,41 @@ describe('createVeneer (Hono)', () => {
       await new Promise<void>(done => server.close(() => done()))
       await new Promise<void>(done => sidecar.close(() => done()))
     }
+  })
+})
+
+// The server functions: `app.request()` sends each case as a Web Request to the full URL.
+functionSuite('Hono', async ({ functions, logger, allowedOrigins }) => {
+  const veneer = createVeneer({
+    render: hello,
+    functions,
+    logger,
+    allowedOrigins,
+    context: c => ({ user: c.req.header('x-user') }),
+  })
+  const app = new Hono()
+  app.post('/_veneer/fn/:name', veneer.functions)
+  return {
+    async post(url, headers, body) {
+      const response = await app.request(url, { method: 'POST', headers, body })
+      return {
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: await response.text(),
+      }
+    },
+    close: async () => {},
+  }
+})
+
+describe('veneer.functions (Hono)', () => {
+  it('needs the functions option', async () => {
+    const app = new Hono()
+    app.post('/_veneer/fn/:name', createVeneer({ render: hello }).functions)
+    app.onError(error => new Response(error.message, { status: 500 }))
+    const response = await app.request('http://app.test/_veneer/fn/x', { method: 'POST' })
+    expect(await response.text()).toBe(
+      'veneer.functions: give the functions option to createVeneer',
+    )
   })
 })

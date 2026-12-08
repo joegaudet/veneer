@@ -16,6 +16,8 @@ class ConfigurationTest < Minitest::Test
     assert_equal({}, config.assets)
     assert_nil config.lang
     assert_nil config.root_id
+    assert_nil config.js_functions_manifest
+    assert_equal 12, config.function_timeout
   end
 
   def test_the_core_has_no_setting_of_a_framework

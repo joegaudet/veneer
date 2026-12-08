@@ -96,6 +96,24 @@ class SidecarE2E < ActionDispatch::IntegrationTest
     assert_includes response.body, "<body>#{BODY}#{state}</body>"
   end
 
+  # With forgery protection, the real sidecar accepts the CSRF field and the form state in the
+  # render request, and the state has csrf, csrfField and form after the props.
+  def test_a_rails_action_with_forgery_protection_and_the_cookie_of_a_form_post_that_failed
+    forgery = ActionController::Base.allow_forgery_protection
+    ActionController::Base.allow_forgery_protection = true
+    form = { "name" => "create-comment", "error" => { "kind" => "failed" }, "values" => { "body" => "x" } }
+
+    get "/posts/3", headers: { "Cookie" => Veneer::Form.cookie(form, secure: false).split(";").first }
+
+    assert_response 200
+    state = JSON.parse(response.body[%r{<script type="application/json" id="veneer-state">(.*?)</script>}, 1])
+    assert_equal %w[url props csrf csrfField form], state.keys
+    assert_equal ["authenticity_token", form], state.values_at("csrfField", "form")
+    assert_includes response.body, "<body>#{BODY}"
+  ensure
+    ActionController::Base.allow_forgery_protection = forgery
+  end
+
   def test_a_rails_action_and_view_with_the_token_of_the_configuration_render
     Veneer.configure do |config|
       config.sidecar_url = NodeSidecar.with_token.url

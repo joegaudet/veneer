@@ -26,6 +26,9 @@ import {
 } from '@veneer-ts/ssr'
 import { createEmberRenderer, createIslandRenderer } from '@veneer-ts/ssr/ember'
 import { createHostApp, PostCard } from './app'
+import { propsSuite } from './props-suite'
+
+export { ANSWER_CASE, hostPage } from './props-suite'
 
 /** The answer of the app of the adapter. */
 export interface HostResponse {
@@ -39,6 +42,11 @@ export interface HostResponse {
 export interface HostApp {
   /** Sends `GET path` with the headers, with the test tool of the framework. */
   get(path: string, headers: Record<string, string>): Promise<HostResponse>
+  /**
+   * Sends `GET path` as an HTTPS request: an `https:` URL, or `X-Forwarded-Proto: https` to an app
+   * that trusts the proxy. The props suite needs it.
+   */
+  getHttps?(path: string, headers: Record<string, string>): Promise<HostResponse>
   /** Stops the app. */
   close(): Promise<void>
 }
@@ -49,7 +57,9 @@ export interface HostApp {
  * - `GET /islands/:name`: 200 with `<section>ISLAND</section>`, where ISLAND is the island
  *   `name` with `ISLAND_PROPS`, from the island helper of the adapter.
  * - `GET /form`: the page with `PAGE_PROPS` and the status 422 of the host.
- * - each other `GET`: the page with `PAGE_PROPS`.
+ * - each other `GET`: the page with the props and the status of
+ *   `hostPage(<the header ANSWER_CASE>, PAGE_PROPS)`: `PAGE_PROPS`, or a case of
+ *   `props-answers.json`.
  * - the error path of the framework: 500 with the text `caught NAME: MESSAGE` of the error.
  */
 export type MountHost = (options: VeneerHostOptions) => Promise<HostApp>
@@ -231,6 +241,17 @@ export function hostSuite(framework: string, mount: MountHost): void {
         expect(response.body).toContain('<body><main><h1>Not found</h1></main><script')
       })
 
+      it('answers 404 for a URL that is not a path on this site, with no render and no props answer', async () => {
+        const app = await open(renderers)
+        const before = ember.pages.length
+        for (const accept of ['text/html', 'application/vnd.veneer.props+json']) {
+          const response = await app.get('//evil.example/posts/1', { ...english, accept })
+          expect([response.status, response.body]).toEqual([404, 'Not Found'])
+          expect(response.headers['content-type']).toBe('text/plain; charset=utf-8')
+        }
+        expect(ember.pages).toHaveLength(before)
+      })
+
       it('answers with the status of the host', async () => {
         const app = await open(renderers)
         const response = await app.get('/form', english)
@@ -269,6 +290,8 @@ export function hostSuite(framework: string, mount: MountHost): void {
       })
     })
   }
+
+  propsSuite(framework, open, PAGE_PROPS)
 
   describe(`${framework}, with an error in a route template`, () => {
     afterAll(() => modes[1]!.stop())

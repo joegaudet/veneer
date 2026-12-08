@@ -10,7 +10,8 @@ export interface Page {
 
 /**
  * Opens a happy-dom page with `html` in the body, and sets the globals `window`, `document`,
- * `Element` and `Node` for the test. `renderComponent` reads `document` and `Element`.
+ * `location`, `Element`, `Node` and `FormData` for the test. `renderComponent` reads `document` and
+ * `Element`. The refresh of the props reads `location`.
  */
 export function openPage(html = ''): Page {
   const window = new Window({ url: 'http://localhost/' })
@@ -19,8 +20,10 @@ export function openPage(html = ''): Page {
   const values: Record<string, unknown> = {
     window,
     document,
+    location: window.location,
     Element: window.Element,
     Node: window.Node,
+    FormData: window.FormData,
   }
   const saved = Object.keys(values).map(
     name => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,

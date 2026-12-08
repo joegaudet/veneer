@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 // veneer <adopt|eject> [path] [--features <list>] [--no-tests] [--dry-run]
+// veneer manifest <module> [--runtime host|js] --out <file>
+// veneer functions <manifest> --out <file> [--check]
 //
 // `adopt` moves an Ember app to Veneer and writes a test for each file that it changes. `eject`
-// moves the app back to stock Ember.
+// moves the app back to stock Ember. `manifest` writes the manifest of the server functions of
+// a Node host. `functions` writes the typed module of the server functions for the Ember app.
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
@@ -16,15 +19,26 @@ import {
   type Feature,
   type Plan,
 } from './app.js'
+import { writeFunctionsModule } from './functions.js'
+import { writeFunctionManifest } from './manifest.js'
 import { TEST_SCRIPT } from './written-tests.js'
 
 const usage = `usage: veneer adopt [path] [--features <list>] [--no-tests] [--dry-run]
        veneer eject [path] [--dry-run]
+       veneer manifest <module> [--runtime host|js] --out <file>
+       veneer functions <manifest> --out <file> [--check]
 
   adopt         Move the Ember app in path (default: the current folder) to Veneer. For each
                 file that changes, write a test in tests/veneer/ that shows that the change is
                 safe. Run the tests with: npm run test:veneer
   eject         Move the app back to stock Ember. Remove the tests that adopt wrote.
+  manifest      Write the manifest of the server functions of a Node host: each export of
+                the module that serverFunction of @veneer-ts/ssr made. The JSON Schema comes
+                from ~standard.jsonSchema of each schema (Zod 4.2+, Valibot, ArkType).
+  functions     Write the typed module of the server functions for the Ember app, from the
+                manifest that the host wrote: one export for each function, with the types
+                of its args and of its value. The app imports it, for example from
+                app/server-functions.ts.
 
   --features    adopt: the parts of Veneer, with commas (default: ${DEFAULT_FEATURES.join(',')}):
                   literals      (array a b) becomes [a, b], (hash k=v) becomes { k: v }
@@ -34,6 +48,12 @@ const usage = `usage: veneer adopt [path] [--features <list>] [--no-tests] [--dr
                   ember-source  use the Veneer build of ember-source (never a default)
   --no-tests    adopt: write no tests.
   --dry-run     Show a diff of each change. Write no file.
+  --runtime     manifest: the runtime of each function. host (the default): the host runs it.
+                js: the render sidecar runs it for a Ruby, Python or PHP host.
+  --out         manifest: the file of the manifest, for example server-functions.json.
+                functions: the file of the module, for example app/server-functions.ts.
+  --check       functions: write nothing. Exit 1 when the module is missing or is not the
+                module of the manifest.
 
 Veneer is not released. The @veneer-ts packages are not on npm yet.`
 
@@ -52,6 +72,9 @@ function parse() {
         features: { type: 'string' },
         tests: { type: 'boolean', default: true },
         'dry-run': { type: 'boolean', default: false },
+        out: { type: 'string' },
+        runtime: { type: 'string' },
+        check: { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
     })
@@ -121,8 +144,55 @@ if (values.help) {
   console.log(usage)
   process.exit(0)
 }
+async function manifest(): Promise<never> {
+  const [, modulePath, ...more] = positionals
+  if (modulePath === undefined || more.length > 0) stop('manifest needs one module')
+  if (values.out === undefined) stop('manifest needs --out <file>')
+  const runtime = values.runtime ?? 'host'
+  if (runtime !== 'host' && runtime !== 'js') stop(`--runtime must be host or js, not ${runtime}`)
+  try {
+    const names = await writeFunctionManifest(modulePath, values.out, runtime)
+    console.log(
+      `veneer manifest: wrote ${names.length} ${names.length === 1 ? 'function' : 'functions'} to ${values.out}: ${names.join(', ')}`,
+    )
+    process.exit(0)
+  } catch (error) {
+    console.error(`veneer manifest: ${error instanceof Error ? error.message : String(error)}`)
+    process.exit(1)
+  }
+}
+
+function functions(): never {
+  const [, manifestPath, ...more] = positionals
+  if (manifestPath === undefined || more.length > 0) stop('functions needs one manifest')
+  const out = values.out ?? stop('functions needs --out <file>')
+  const again = `Run: veneer functions ${manifestPath} --out ${out}`
+  try {
+    const { names, state } = writeFunctionsModule(manifestPath, out, values.check)
+    if (state === 'written')
+      console.log(
+        `veneer functions: wrote ${names.length} ${names.length === 1 ? 'function' : 'functions'} to ${out}: ${names.join(', ')}`,
+      )
+    else if (state === 'current') console.log(`veneer functions: ${out} is current`)
+    else
+      console.error(
+        `veneer functions: ${out} is ${state === 'missing' ? 'missing' : 'not current'}. ${again}`,
+      )
+    process.exit(state === 'written' || state === 'current' ? 0 : 1)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.error(`veneer functions: ${manifestPath}: ${message}`)
+    process.exit(1)
+  }
+}
+
 const [command, path = '.', ...rest] = positionals
+if (command !== 'functions' && values.check) stop('only functions has --check')
+if (command !== 'manifest' && values.runtime !== undefined) stop('only manifest has --runtime')
+if (command === 'manifest') await manifest()
+if (command === 'functions') functions()
 if (command !== 'adopt' && command !== 'eject') stop(`unknown command "${command ?? ''}"`)
+if (values.out !== undefined) stop('only manifest and functions have --out')
 if (rest.length > 0) stop(`one path only, not "${rest.join(' ')}"`)
 if (command === 'eject' && (values.features !== undefined || !values.tests)) {
   stop('eject has no --features and no --no-tests')

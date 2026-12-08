@@ -85,16 +85,20 @@ class Client:
         url: str,
         headers: Mapping[str, str] | None = None,
         props: Mapping[str, Any] | None = None,
+        *,
+        csrf: Mapping[str, str] | None = None,
+        form: Mapping[str, Any] | None = None,
     ) -> Result:
         """Renders the page at `url` (a path and a query) with the sidecar.
 
         `headers` are the request headers that the app can read. `props` is the data for the
-        page.
+        page. `csrf` is `{"field", "token"}` of a host with a CSRF token, and `form` is the
+        state of a failed form post (the `veneer-form` cookie). The app reads them.
 
         Raises `Unavailable` when the sidecar cannot render now, and `RenderError` when the
         sidecar refuses the request.
         """
-        return parse_result(self._post("/render", render_payload(url, headers, props)))
+        return parse_result(self._post("/render", render_payload(url, headers, props, csrf, form)))
 
     def island(
         self,
@@ -122,7 +126,7 @@ class Client:
             endpoint(self.url, "/health"), headers=self._headers, method="GET"
         )
         try:
-            status, _text = self._send(request)
+            status, _body = self._send(request)
         except Unavailable:
             return False
         return status == 200
@@ -131,10 +135,21 @@ class Client:
         """Posts the payload as JSON to `path` of the sidecar. Returns the body of a 2xx answer.
         Raises `RenderError` for a 4xx answer and `Unavailable` for each other failure.
         """
-        data = to_json(payload, self.encoder)
-        request = urllib.request.Request(
+        status, body = self._send(self._json_request(path, to_json(payload, self.encoder)))
+        return check_answer(status, body.decode("utf-8", "replace"), has_token=bool(self._headers))
+
+    def function(self, body: bytes) -> tuple[int, bytes]:
+        """Posts a call of a JS function to `POST /function` of the sidecar. `body` is the JSON
+        of `{"name", "args", "context"}` (`veneer.functions.function_body()`). Returns the status
+        and the body bytes of each answer, also a 4xx or a 5xx. Raises `Unavailable` when there
+        is no answer.
+        """
+        return self._send(self._json_request("/function", body))
+
+    def _json_request(self, path: str, data: str | bytes) -> urllib.request.Request:
+        return urllib.request.Request(
             endpoint(self.url, path),
-            data=data.encode("utf-8"),
+            data=data.encode("utf-8") if isinstance(data, str) else data,
             headers={
                 **self._headers,
                 "content-type": "application/json",
@@ -142,24 +157,23 @@ class Client:
             },
             method="POST",
         )
-        return check_answer(*self._send(request), has_token=bool(self._headers))
 
-    def _send(self, request: urllib.request.Request) -> tuple[int, str]:
-        """Sends the request. Returns the status and the body. Raises `Unavailable` when there
-        is no answer.
+    def _send(self, request: urllib.request.Request) -> tuple[int, bytes]:
+        """Sends the request. Returns the status and the body bytes. Raises `Unavailable` when
+        there is no answer.
         """
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         try:
             with opener.open(request, timeout=self.timeout) as response:
-                return response.status, response.read().decode("utf-8", "replace")
+                return response.status, response.read()
         except urllib.error.HTTPError as error:
             # An answer that is not 2xx. The body has the message of the sidecar, if it can be
             # read.
             with error:
                 try:
-                    return error.code, error.read().decode("utf-8", "replace")
+                    return error.code, error.read()
                 except (OSError, http.client.HTTPException):
-                    return error.code, ""
+                    return error.code, b""
         except urllib.error.URLError as error:
             raise no_answer(request.full_url, self.timeout, error.reason) from error
         except (OSError, http.client.HTTPException) as error:
@@ -187,14 +201,26 @@ def endpoint(url: str, path: str) -> str:
 
 
 def render_payload(
-    url: str, headers: Mapping[str, str] | None, props: Mapping[str, Any] | None
+    url: str,
+    headers: Mapping[str, str] | None,
+    props: Mapping[str, Any] | None,
+    csrf: Mapping[str, str] | None = None,
+    form: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """The body of `POST /render`: `{"url", "headers", "props"}`."""
-    return {
+    """The body of `POST /render`: `{"url", "headers", "props"}`, then `csrf` (`{"field",
+    "token"}` of a host with a CSRF token) and `form` (the state of a failed form post) when
+    they are not None.
+    """
+    payload = {
         "url": url,
         "headers": dict(headers or {}),
         "props": dict(props) if props is not None else {},
     }
+    if csrf is not None:
+        payload["csrf"] = dict(csrf)
+    if form is not None:
+        payload["form"] = dict(form)
+    return payload
 
 
 def island_payload(

@@ -138,8 +138,23 @@ def sidecar() -> Any:
 
 @pytest.fixture
 def refused_url() -> Any:
-    """The URL of a port that refuses each connection: the socket is bound, but not listening."""
+    """The URL of a port that refuses each connection: a free port with no socket on it.
+
+    A socket that is bound but does not listen is not correct: macOS does not refuse a
+    connection to it, so the client waits until its timeout.
+    """
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.bind(("127.0.0.1", 0))
-    yield f"http://127.0.0.1:{sock.getsockname()[1]}"
+    port = sock.getsockname()[1]
     sock.close()
+    yield f"http://127.0.0.1:{port}"
+
+
+@pytest.fixture
+def csrf_token(monkeypatch: pytest.MonkeyPatch) -> str:
+    """A fixed CSRF token in the state of each page: the token of the case of page-html.json
+    with a CSRF token. Each call of `get_token()` of Django gives a new masked token.
+    """
+    token = "k9+/Zx=="
+    monkeypatch.setattr("veneer_django.shortcuts.get_token", lambda request: token)
+    return token

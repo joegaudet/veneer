@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest'
 import type { ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import {
+  Body,
   Catch,
   Controller,
   Get,
   Inject,
   Module,
   Param,
+  Post,
   Req,
   Res,
   type ArgumentsHost,
@@ -18,9 +20,23 @@ import {
 } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
-import { createSidecarClient, fallbackPageHtml, type VeneerHostOptions } from '@veneer-ts/ssr'
-import { hostSuite, ISLAND_PROPS, PAGE_PROPS, type HostApp } from '../../ssr/tests/host/suite'
+import {
+  createSidecarClient,
+  fallbackPageHtml,
+  FORM_COOKIE_DELETE,
+  type VeneerHostOptions,
+} from '@veneer-ts/ssr'
+import {
+  ANSWER_CASE,
+  hostPage,
+  hostSuite,
+  ISLAND_PROPS,
+  PAGE_PROPS,
+  type HostApp,
+} from '../../ssr/tests/host/suite'
 import { VeneerModule, VeneerService, type NestRequest } from '@veneer-ts/nestjs'
+import * as fixtureFunctions from '../../ssr/tests/functions/fixture-functions'
+import { functionSuite, httpPost } from '../../ssr/tests/functions/suite'
 
 // The tests call each Nest decorator as a function, so they need no decorator transform (the
 // test of @benchdog-ts/nestjs does the same). In an app, write `@Get('/form')` and so on.
@@ -38,7 +54,10 @@ class HostController {
   }
 
   page(req: NestRequest, res: ServerResponse): Promise<void> {
-    return this.veneer.render(req, res, PAGE_PROPS)
+    // A cookie of the app, set before the render.
+    if (req.headers['x-app-cookie']) res.setHeader('set-cookie', 'sid=1')
+    const page = hostPage(String(req.headers[ANSWER_CASE] ?? ''), PAGE_PROPS)
+    return this.veneer.render(req, res, page.props, { status: page.status })
   }
 }
 Controller()(HostController)
@@ -82,18 +101,14 @@ async function start(
     abortOnError: false,
   })
   app.useGlobalFilters(new CaughtFilter())
+  // `req.protocol` reads X-Forwarded-Proto from a trusted proxy: `getHttps` uses it.
+  app.set('trust proxy', 'loopback')
   await app.listen(0, '127.0.0.1')
   const url = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`
   return {
     url,
-    async get(path, headers) {
-      const response = await fetch(`${url}${path}`, { headers, redirect: 'manual' })
-      return {
-        status: response.status,
-        headers: Object.fromEntries(response.headers),
-        body: await response.text(),
-      }
-    },
+    get: (path, headers) => fetchPage(url, path, headers),
+    getHttps: (path, headers) => fetchPage(url, path, { ...headers, 'x-forwarded-proto': 'https' }),
     close: async () => {
       app.getHttpServer().closeAllConnections()
       await app.close()
@@ -114,6 +129,18 @@ async function down(): Promise<VeneerHostOptions> {
 }
 
 describe('VeneerModule (NestJS)', () => {
+  it('keeps a cookie of the app when it deletes the veneer-form cookie', async () => {
+    const app = await start(VeneerModule.forRoot({ ...(await down()), logger: { warn: () => {} } }))
+    try {
+      const response = await fetch(`${app.url}/`, {
+        headers: { cookie: 'veneer-form=bad', 'x-app-cookie': '1' },
+      })
+      expect(response.headers.getSetCookie()).toEqual(['sid=1', FORM_COOKIE_DELETE])
+    } finally {
+      await app.close()
+    }
+  })
+
   it('logs the warning of a fallback with the Nest logger, in the context "Veneer"', async () => {
     const warnings: unknown[][] = []
     const logger: LoggerService = {
@@ -202,3 +229,104 @@ describe('VeneerModule (NestJS)', () => {
     }
   })
 })
+
+/** A controller that sends back the JSON body that the body parser of Nest read. */
+class EchoController {
+  echo(body: unknown): unknown {
+    return body
+  }
+}
+Controller()(EchoController)
+Post('echo')(
+  EchoController.prototype,
+  'echo',
+  Object.getOwnPropertyDescriptor(EchoController.prototype, 'echo')!,
+)
+Body()(EchoController.prototype, 'echo', 0)
+
+/** Starts a Nest app with the module and `EchoController`, on port 0. */
+async function startFunctions(veneer: DynamicModule) {
+  class AppModule {}
+  Module({ imports: [veneer], controllers: [EchoController] })(AppModule)
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger: false,
+    abortOnError: false,
+  })
+  await app.listen(0, '127.0.0.1')
+  const { port } = app.getHttpServer().address() as AddressInfo
+  return {
+    port,
+    post: (url: string, headers: Record<string, string>, body: Uint8Array) =>
+      httpPost(port, url, headers, body),
+    close: async () => {
+      app.getHttpServer().closeAllConnections()
+      await app.close()
+    },
+  }
+}
+
+// The server functions: the module adds POST /_veneer/fn/:name before the body parser of Nest.
+functionSuite('NestJS', ({ functions, logger, allowedOrigins }) =>
+  startFunctions(
+    VeneerModule.forRoot({
+      render: () => Promise.reject(new Error('no page in this app')),
+      functions,
+      logger,
+      allowedOrigins,
+      context: req => ({ user: req.headers['x-user'] }),
+    }),
+  ),
+)
+
+describe('the functions option (NestJS)', () => {
+  it('leaves the body parser of the other routes as it is', async () => {
+    const app = await startFunctions(
+      VeneerModule.forRoot({ render: () => Promise.reject(new Error('no')), functions: {} }),
+    )
+    try {
+      const answer = await app.post(
+        'http://app.test/echo',
+        { host: 'app.test', 'content-type': 'application/json' },
+        new TextEncoder().encode('{"a":1}'),
+      )
+      expect(answer.body).toBe('{"a":1}')
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('takes the functions from a factory with forRootAsync', async () => {
+    const app = await startFunctions(
+      VeneerModule.forRootAsync({
+        useFactory: () => ({
+          render: () => Promise.reject(new Error('no')),
+          functions: { nothing: fixtureFunctions.nothing },
+        }),
+      }),
+    )
+    try {
+      const answer = await app.post(
+        'http://app.test/_veneer/fn/nothing',
+        {
+          host: 'app.test',
+          origin: 'http://app.test',
+          'content-type': 'application/json',
+          'veneer-function': '1',
+        },
+        new TextEncoder().encode('{"args":{}}'),
+      )
+      expect(answer.body).toBe('{"ok":true,"value":null,"refresh":false}')
+    } finally {
+      await app.close()
+    }
+  })
+})
+
+async function fetchPage(url: string, path: string, headers: Record<string, string>) {
+  const response = await fetch(`${url}${path}`, { headers, redirect: 'manual' })
+  return {
+    status: response.status,
+    headers: Object.fromEntries(response.headers),
+    body: await response.text(),
+  }
+}

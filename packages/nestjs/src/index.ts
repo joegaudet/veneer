@@ -5,8 +5,16 @@
 // - Factory providers (`useFactory`, `inject`): https://docs.nestjs.com/fundamentals/custom-providers
 // - The library-specific response (`@Res()`): https://docs.nestjs.com/controllers#library-specific-approach
 //
+// - The HTTP adapter (`HttpAdapterHost`, `httpAdapter.use`): https://docs.nestjs.com/faq/http-adapter
+//
 // The module uses no decorator: a factory provider makes the service. So the package needs no
 // decorator config, and an app injects `VeneerService` by its class.
+//
+// The server functions are not a controller: `app.init()` adds the body parser of Nest before
+// the routes, so a controller gets a body that the parser read, with its own size limit and
+// errors. A factory provider adds the middleware to the Express app when `HttpAdapterHost` gets
+// the adapter (`init$`). That is before `app.init()`, so the middleware is before the body parser
+// (`init()` in @nestjs/core/nest-application.js).
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
   Logger,
@@ -14,15 +22,33 @@ import {
   type InjectionToken,
   type ModuleMetadata,
 } from '@nestjs/common'
-import { createVeneerHost, type VeneerHost, type VeneerHostOptions } from '@veneer-ts/ssr'
-
-export type { VeneerHostOptions as VeneerOptions } from '@veneer-ts/ssr'
+import { HttpAdapterHost } from '@nestjs/core'
+import {
+  createFunctionHandler,
+  createVeneerHost,
+  functionsMiddleware,
+  type VeneerFunctionOptions,
+  type VeneerHost,
+  type VeneerHostOptions,
+} from '@veneer-ts/ssr'
 
 /** The injection token of the options of `VeneerModule`. */
 export const VENEER_OPTIONS: InjectionToken = Symbol('VENEER_OPTIONS')
 
-/** The request of the Express platform (`@Req()`): Nest gives an Express request. */
-export type NestRequest = IncomingMessage & { originalUrl?: string }
+/**
+ * The request of the Express platform (`@Req()`): Nest gives an Express request, and Express adds
+ * `originalUrl` and `protocol`.
+ */
+export type NestRequest = IncomingMessage & { originalUrl?: string; protocol?: string }
+
+/**
+ * The options of `VeneerModule`: the pages, and the server functions. With `functions`, the
+ * module adds `POST /_veneer/fn/<name>` to the Express app, before the body parser of Nest. The
+ * middleware runs before the middleware of `main.ts` and outside the pipeline of Nest, so no
+ * guard, interceptor or filter applies to a call: do the authorization in `context` or in the
+ * function.
+ */
+export interface VeneerOptions extends VeneerHostOptions, VeneerFunctionOptions<NestRequest> {}
 
 /** The options of one page. */
 export interface RenderOptions {
@@ -57,11 +83,17 @@ export class VeneerService {
     const answer = await this.#host.page({
       url: req.originalUrl ?? req.url ?? '/',
       headers: req.headers,
+      // The scheme picks the name of the form cookie. Behind a TLS proxy, set `trust proxy`.
+      secure: req.protocol === 'https',
       props,
       status: options.status,
     })
     res.statusCode = answer.status
-    for (const [name, value] of Object.entries(answer.headers)) res.setHeader(name, value)
+    for (const [name, value] of Object.entries(answer.headers)) {
+      // `setHeader` replaces: keep each cookie that the app set before the render.
+      const before = name === 'set-cookie' ? res.getHeader(name) : undefined
+      res.setHeader(name, before === undefined ? value : [before].flat().map(String).concat(value))
+    }
     if (answer.redirect) {
       res.setHeader('location', answer.location)
       res.end()
@@ -77,7 +109,7 @@ export class VeneerService {
 }
 
 /** The options of `VeneerModule.forRoot()`. */
-export interface VeneerModuleOptions extends VeneerHostOptions {
+export interface VeneerModuleOptions extends VeneerOptions {
   /** Provide `VeneerService` to each module of the app. The default is `false`. */
   isGlobal?: boolean
 }
@@ -89,15 +121,29 @@ export interface VeneerModuleAsyncOptions {
   /** The providers that `useFactory` gets, in the same order. */
   inject?: InjectionToken[]
   /** Makes the options, for example from a config service. */
-  useFactory: (...args: never[]) => VeneerHostOptions | Promise<VeneerHostOptions>
+  useFactory: (...args: never[]) => VeneerOptions | Promise<VeneerOptions>
   /** Provide `VeneerService` to each module of the app. The default is `false`. */
   isGlobal?: boolean
 }
 
 const service = {
   provide: VeneerService,
-  useFactory: (options: VeneerHostOptions) => new VeneerService(options),
+  useFactory: (options: VeneerOptions) => new VeneerService(options),
   inject: [VENEER_OPTIONS],
+}
+
+/** Adds the middleware of the server functions to the Express app, when there are functions. */
+const functionRoute = {
+  provide: Symbol('VENEER_FUNCTIONS'),
+  useFactory: (options: VeneerOptions, adapterHost: HttpAdapterHost) => {
+    const { functions, allowedOrigins, logger = new Logger('Veneer'), context } = options
+    if (!functions) return
+    const handler = createFunctionHandler({ functions, allowedOrigins, logger })
+    adapterHost.init$.subscribe(() =>
+      adapterHost.httpAdapter.use(functionsMiddleware<NestRequest>(handler, context)),
+    )
+  },
+  inject: [VENEER_OPTIONS, HttpAdapterHost],
 }
 
 /**
@@ -114,7 +160,7 @@ export class VeneerModule {
     return {
       module: VeneerModule,
       global: isGlobal,
-      providers: [{ provide: VENEER_OPTIONS, useValue: veneer }, service],
+      providers: [{ provide: VENEER_OPTIONS, useValue: veneer }, service, functionRoute],
       exports: [VeneerService],
     }
   }
@@ -127,6 +173,7 @@ export class VeneerModule {
       providers: [
         { provide: VENEER_OPTIONS, useFactory: options.useFactory, inject: options.inject ?? [] },
         service,
+        functionRoute,
       ],
       exports: [VeneerService],
     }

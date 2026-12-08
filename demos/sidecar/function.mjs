@@ -9,10 +9,16 @@ import { createIslandRenderer } from '@veneer-ts/ssr/ember'
 import { PostLikes } from '../ssr-islands/islands.mjs'
 import { render as renderSsr } from '../ssr-islands/render.mjs'
 import { render as renderRouting } from '../typed-routing/render.mjs'
+import { render as renderFunctions } from '../server-functions/render.mjs'
 import { SyntaxDemo } from '../template-syntax/demo.mjs'
 
 // The page renderer of each demo, by the path of the URL, and the islands of each demo.
-const render = request => (request.url.startsWith('/routing/') ? renderRouting : renderSsr)(request)
+const render = request =>
+  (request.url.startsWith('/routing/')
+    ? renderRouting
+    : request.url.startsWith('/fn/')
+      ? renderFunctions
+      : renderSsr)(request)
 const renderIsland = createIslandRenderer({ islands: { PostLikes, SyntaxDemo } })
 
 let sidecar

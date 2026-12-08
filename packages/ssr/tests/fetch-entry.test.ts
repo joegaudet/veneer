@@ -73,11 +73,20 @@ describe('the bundles for a runtime with no Node API', () => {
   )
 })
 
+/** The exports of the root entry that need Node: the sidecar and the Node request bridge. */
+const NODE_ONLY = [
+  'createSidecar',
+  'createSidecarHandler',
+  'functionsMiddleware',
+  'nodeFunctionRequest',
+  'sendFunctionResponse',
+]
+
 describe('@veneer-ts/ssr/fetch', () => {
   it('has each export of the root entry, but the Node sidecar', () => {
     expect(Object.keys(fetchEntry).sort()).toEqual(
       Object.keys(rootEntry)
-        .filter(name => name !== 'createSidecar' && name !== 'createSidecarHandler')
+        .filter(name => !NODE_ONLY.includes(name))
         .sort(),
     )
     expect(fetchEntry.createVeneerHost).toBe(rootEntry.createVeneerHost)
@@ -88,25 +97,67 @@ describe('@veneer-ts/ssr/fetch', () => {
     expect(Object.keys(rootEntry).sort()).toEqual([
       'DEFAULT_FORWARD_HEADERS',
       'DEFAULT_SIDECAR_URL',
+      'FORM_CONTENT_TYPE',
+      'FORM_COOKIE',
+      'FORM_COOKIE_DELETE',
+      'FORM_COOKIE_DELETE_SECURE',
+      'FORM_COOKIE_SECURE',
+      'FUNCTION_PREFIX',
+      'FunctionCallError',
+      'FunctionResultError',
       'ISLAND_NAME',
       'IslandNotFoundError',
+      'MAX_FORM_COOKIE_JSON_BYTES',
+      'MAX_FUNCTION_BODY_BYTES',
+      'MAX_FUNCTION_DEPTH',
+      'ManifestError',
+      'PROPS_MEDIA_TYPE',
       'RenderRefusedError',
       'RenderRequestError',
       'RendererUnavailableError',
       'STATE_ID',
       'UnsafeRedirectError',
+      'camelToKebab',
+      'checkFunctionArgs',
+      'createFunctionHandler',
       'createSidecar',
       'createSidecarClient',
       'createSidecarHandler',
       'createVeneerHost',
       'fallbackPageHtml',
+      'formArgs',
+      'formCookie',
+      'formValues',
       'forwardedHeaders',
+      'functionManifest',
+      'functionResultJson',
+      'functionsMiddleware',
+      'isFunctionName',
       'isRendererUnavailable',
+      'isServerFunction',
       'islandMarkup',
+      'kebabToCamel',
+      'kebabToSnake',
+      'manifestJson',
+      'nodeFunctionRequest',
       'pageHtml',
+      'parseFormBody',
+      'parseFormState',
+      'parseFunctionBody',
+      'parseFunctionCall',
       'parseIslandRequest',
+      'parseManifest',
       'parseRenderRequest',
+      'propsAnswer',
+      'readFormCookie',
+      'renameKeys',
+      'returnPath',
+      'sendFunctionResponse',
+      'serverFunction',
+      'shapeResult',
+      'snakeToKebab',
       'stateScript',
+      'wantsProps',
     ])
   })
 })
