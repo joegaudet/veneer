@@ -1,0 +1,51 @@
+{
+  "about": "The names of functions and keys. The wire uses kebab case. TS uses camel case, and Ruby, Python and PHP use snake case. Each valid case converts in each direction.",
+  "valid": [
+    {
+      "kebab": "a",
+      "snake": "a",
+      "camel": "a"
+    },
+    {
+      "kebab": "echo",
+      "snake": "echo",
+      "camel": "echo"
+    },
+    {
+      "kebab": "post-id",
+      "snake": "post_id",
+      "camel": "postId"
+    },
+    {
+      "kebab": "create-comment",
+      "snake": "create_comment",
+      "camel": "createComment"
+    },
+    {
+      "kebab": "item2-id",
+      "snake": "item2_id",
+      "camel": "item2Id"
+    },
+    {
+      "kebab": "a-b-c",
+      "snake": "a_b_c",
+      "camel": "aBC"
+    }
+  ],
+  "invalidKebab": [
+    "",
+    "Echo",
+    "createComment",
+    "create_comment",
+    "-a",
+    "a-",
+    "a--b",
+    "2a",
+    "a-2",
+    "a.b",
+    "a b",
+    "é"
+  ],
+  "invalidSnake": ["", "Echo", "postId", "post-id", "_a", "a_", "a__b", "2a", "a_2"],
+  "invalidCamel": ["", "Echo", "A2", "post_id", "post-id", "2a", "é", "a b"]
+}

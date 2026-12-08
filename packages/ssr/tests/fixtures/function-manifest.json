@@ -1,0 +1,239 @@
+{
+  "functions": [
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "bad-result",
+      "result": {
+        "type": "integer"
+      },
+      "runtime": "host"
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "post-id": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "body",
+          "post-id"
+        ],
+        "type": "object"
+      },
+      "name": "create-comment",
+      "result": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "body",
+          "id"
+        ],
+        "type": "object"
+      },
+      "runtime": "host"
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "user-id": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "color": {
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "count": {
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "flag": {
+            "type": "boolean"
+          },
+          "note": {
+            "maxLength": 20,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ratio": {
+            "type": "number"
+          },
+          "tags": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "author",
+          "color",
+          "flag",
+          "ratio",
+          "tags",
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "echo",
+      "result": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "user-id": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "color": {
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "count": {
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "flag": {
+            "type": "boolean"
+          },
+          "note": {
+            "maxLength": 20,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ratio": {
+            "type": "number"
+          },
+          "tags": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "author",
+          "color",
+          "flag",
+          "ratio",
+          "tags",
+          "text"
+        ],
+        "type": "object"
+      },
+      "runtime": "host"
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "fail",
+      "result": {
+        "type": "null"
+      },
+      "runtime": "host"
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "leak",
+      "result": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "runtime": "host"
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "nothing",
+      "result": {
+        "type": "null"
+      },
+      "runtime": "host"
+    }
+  ],
+  "version": 1
+}

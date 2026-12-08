@@ -7,14 +7,43 @@
 // The root entry, `@veneer-ts/ssr`, has each export of this module, and `createSidecar` (the
 // sidecar server, which imports `node:http`).
 export type {
+  FunctionCall,
+  FunctionError,
+  FunctionErrorKind,
+  FunctionManifest,
+  FunctionObjectSchema,
+  FunctionResult,
+  FunctionSchema,
   IslandRequest,
   IslandResult,
   Render,
   RenderIsland,
   RenderRequest,
+  ManifestFunction,
   RenderResult,
   VeneerState,
 } from './contract.js'
+export {
+  camelToKebab,
+  checkFunctionArgs,
+  FUNCTION_PREFIX,
+  FunctionCallError,
+  FunctionResultError,
+  functionResultJson,
+  isFunctionName,
+  kebabToCamel,
+  kebabToSnake,
+  ManifestError,
+  manifestJson,
+  MAX_FUNCTION_BODY_BYTES,
+  MAX_FUNCTION_DEPTH,
+  parseFunctionBody,
+  parseFunctionCall,
+  parseManifest,
+  renameKeys,
+  shapeResult,
+  snakeToKebab,
+} from './functions.js'
 export { islandMarkup, IslandNotFoundError, ISLAND_NAME, type IslandMarkupParts } from './island.js'
 export { parseIslandRequest, parseRenderRequest, RenderRequestError } from './parse.js'
 export { stateScript, STATE_ID } from './state.js'

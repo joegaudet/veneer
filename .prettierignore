@@ -26,6 +26,9 @@ php/**/vendor/
 # The fixture apps of the codemod: the tests compare them byte for byte, and Prettier cannot
 # read a Veneer literal.
 packages/codemod/tests/fixtures/
+# The manifest of the server functions: each host command writes these bytes (manifestJson of
+# @veneer-ts/ssr), and the tests compare them byte for byte.
+packages/ssr/tests/fixtures/function-manifest.json
 # A Django template is written byte for byte: the same bytes as pageHtml of @veneer-ts/ssr.
 python/veneer-django/src/veneer_django/templates/
 

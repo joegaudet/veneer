@@ -51,5 +51,15 @@
       "assets": { "styles": ["/a.css?<x>&\"y\""] }
     },
     "html": "<!DOCTYPE html>\n<html lang=\"en&quot;&gt;&lt;x\">\n  <head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <link rel=\"stylesheet\" href=\"/a.css?&lt;x&gt;&amp;&quot;y&quot;\">\n  </head>\n  <body><div id=\"a&amp;b&quot;c\"><p>x</p></div><script type=\"application/json\" id=\"veneer-state\">{\"url\":\"/\",\"props\":{\"text\":\"\\u003c/script\\u003e\\u003cb\\u003e\\u0026\\u2028\"}}</script></body>\n</html>\n"
+  },
+  {
+    "name": "a page with the CSRF token of the host in the state",
+    "page": {
+      "head": "<title>Post</title>",
+      "body": "<main></main>",
+      "state": { "url": "/posts/1", "props": {}, "csrf": "k9+/Zx==" }
+    },
+    "options": {},
+    "html": "<!DOCTYPE html>\n<html>\n  <head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Post</title>\n  </head>\n  <body><main></main><script type=\"application/json\" id=\"veneer-state\">{\"url\":\"/posts/1\",\"props\":{},\"csrf\":\"k9+/Zx==\"}</script></body>\n</html>\n"
   }
 ]

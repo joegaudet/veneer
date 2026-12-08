@@ -34,7 +34,11 @@ CI runs `pnpm gate` and nothing else. `pnpm gate --from <step>` starts at a late
   trust boundaries for each request that a host sends), the Ember renderers for Node
   (`createEmberRenderer` and `createIslandRenderer` in `@veneer-ts/ssr/ember`), the render
   sidecar and its CLI (`veneer-sidecar`), and the Node hooks that resolve the bare Ember names
-  (`@veneer-ts/ssr/register`).
+  (`@veneer-ts/ssr/register`). The server function contract is in `functions.ts`:
+  `parseFunctionCall` and `parseFunctionBody` (the trust boundaries of a call), the manifest
+  (`parseManifest`, `manifestJson`), the schema check (`checkFunctionArgs`, `shapeResult`) and
+  the names (kebab case on the wire). Each host adapter runs the cases of
+  `tests/fixtures/function-calls.json`, `function-manifest.json` and `function-names.json`.
 - `@veneer-ts/ember`: a v2 addon. `VeneerService` gives a route the props of the host, on the
   server and in the browser. `bootIslands`, `<Head>` and `visitWithRehydration`. A shim on
   ember-source 7.4.x gives each island root its name in Ember Inspector (`island-names.ts`).
