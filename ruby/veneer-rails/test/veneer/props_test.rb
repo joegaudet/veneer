@@ -66,17 +66,20 @@ class PropsTest < Minitest::Test
     end
   end
 
+  # A case with a form state sends the veneer-form cookie of the form, and the answer deletes it.
   FIXTURE.fetch("answers").each_with_index do |entry, index|
     define_method("test_answer_#{entry.fetch("name")}") do
-      response = Rack::MockRequest.new(Rails.application).get(
-        "http://app.test#{entry.fetch("state").fetch("url")}",
-        { "HTTP_ACCEPT" => FIXTURE.fetch("mediaType"), "HTTP_X_PROPS_CASE" => index.to_s }
-      )
+      form = entry.fetch("state")["form"]
+      env = { "HTTP_ACCEPT" => FIXTURE.fetch("mediaType"), "HTTP_X_PROPS_CASE" => index.to_s }
+      env["HTTP_COOKIE"] = "veneer-form=#{[JSON.generate(form)].pack("m0").tr("+/", "-_").delete("=")}" if form
+      response = Rack::MockRequest.new(Rails.application).get("http://app.test#{entry.fetch("state").fetch("url")}", env)
 
       assert_equal entry.fetch("status"), response.status
       assert_equal entry.fetch("body").b, response.body.b
       assert_props_headers(response.headers)
       assert_empty @sidecar.requests
+      cookies = Array(response.headers["set-cookie"]).flat_map { |value| value.split("\n") }
+      assert_equal(form ? [FunctionFixtures.json("form-calls.json").fetch("deleteCookie")] : [], cookies.grep(/\Aveneer-form=/))
     end
   end
 

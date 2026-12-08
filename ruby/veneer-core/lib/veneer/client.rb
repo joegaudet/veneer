@@ -60,12 +60,14 @@ module Veneer
 
     # Renders one page. url is the path and the query of the page, for example
     # "/posts/1?tab=comments". headers are the request headers for the app, with names in lower
-    # case. props are the data of the page: values that JSON can hold.
+    # case. props are the data of the page: values that JSON can hold. csrf is the CSRF field of
+    # the host, { field:, token: }, and form is the form state of the veneer-form cookie
+    # (Veneer::Form.read_cookie). The request leaves out each one that is nil.
     #
     # Returns a Veneer::Result. Raises Veneer::RenderError when the sidecar refuses the request
     # (4xx), and Veneer::Unavailable when the sidecar cannot render it.
-    def render(url:, headers: {}, props: {})
-      Result.from_json(post_json("/render", { url:, headers:, props: }))
+    def render(url:, headers: {}, props: {}, csrf: nil, form: nil)
+      Result.from_json(post_json("/render", { url:, headers:, props:, csrf:, form: }.compact))
     end
 
     # Renders one island: one Ember component of the islands of the sidecar module

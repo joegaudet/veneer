@@ -290,9 +290,12 @@ end
 ```
 
 The route goes to `Veneer::FunctionsController`, which inherits from your `ApplicationController`.
-The controller does its checks before the filters of your app. With forgery protection, it
+The controller does its checks before the filters of your app. The one exception is the CSRF
+token of a form post: the controller checks it in the action, after it reads the body (see
+[Forms with no JavaScript](#forms-with-no-javascript)). With forgery protection, it
 checks the `Origin` (when it is there) and the CSRF token in `X-CSRF-Token`. `render_veneer` puts
-the token in the state script. With no forgery protection (for example
+the token (`csrf`) and the name of the CSRF field (`csrfField`, from
+`request_forgery_protection_token`, normally `authenticity_token`) in the state script. With no forgery protection (for example
 `config.action_controller.allow_forgery_protection = false`, or an `ActionController::API` app),
 the `Origin` must be there and be the site or an origin of `Veneer.config.allowed_origins`, and
 the header `Veneer-Function: 1` must be there. Else the answer is 403. The controller does
@@ -303,6 +306,32 @@ Write the manifest for the Ember build:
 ```sh
 bin/rails veneer:functions OUT=app/frontend/server-functions.json
 ```
+
+### Forms with no JavaScript
+
+A server form of the Ember app (`<ServerForm @fn={{createComment}}>`) posts
+`application/x-www-form-urlencoded` to the same route. `render_veneer` sends the CSRF field and
+the token to the sidecar as `csrf`, so the server render writes the hidden CSRF field of Rails in
+the form. With forgery protection, the controller checks the `Origin` (when it is there), and the
+token in `X-CSRF-Token` or in the field `request_forgery_protection_token`. It reads the token
+after the size check of the body. With no forgery protection, the `Origin` must be there, and
+`Veneer-Function: 1` is not necessary. A `multipart/form-data` body gets 415.
+
+The controller makes the args from the fields with the args schema of the function (see the
+README of veneer-core for the rules).
+
+- With `Veneer-Function: 1` (the JavaScript path of the form), the answer is the JSON of a call.
+- With no `Veneer-Function` header, the answer is `303 See Other` to the path of the
+  `_veneer_return` field (else `/`). On a 422 or a 500, the answer also sets the cookie
+  `veneer-form` for 60 seconds, with the error and the text of the fields (`Secure` on HTTPS).
+- 400, 403, 404, 413 and 415 are always the JSON of a call.
+
+The next `render_veneer` reads the cookie, sends its state to the sidecar as `form`, puts it in
+the state script after `csrf` and `csrfField`, and deletes the cookie. The props-only answer does
+the same.
+
+A page with `Referrer-Policy: no-referrer` makes the browser send `Origin: null` with a form post
+(https://fetch.spec.whatwg.org/#serializing-a-request-origin). The controller refuses it with 403. The default policy of Rails (`strict-origin-when-cross-origin`) sends the `Origin`.
 
 ### JS functions in the sidecar
 

@@ -156,4 +156,17 @@ class RackForwardTest < Minitest::Test
 
     assert_equal 200, status
   end
+
+  # A form post to a JS function: the args come from the form fields, and the answer is a 303.
+  def test_a_form_post_to_a_js_function
+    @sidecar.answer { [200, {}, '{"ok":true,"value":{"post-id":7,"text":"hi","user":null},"refresh":false}'] }
+    form = { "method" => "POST", "path" => "/_veneer/fn/echo-js", "body" => "_veneer_return=%2Fposts&post-id=7&text=hi",
+             "headers" => { "host" => "app.test", "origin" => "http://app.test",
+                            "content-type" => "application/x-www-form-urlencoded" } }
+
+    status, headers, = call(env(form), {})
+
+    assert_equal [303, "/posts"], [status, headers["location"]]
+    assert_equal({ "post-id" => 7, "text" => "hi" }, @sidecar.requests.first.json.fetch("args"))
+  end
 end

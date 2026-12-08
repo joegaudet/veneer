@@ -13,6 +13,8 @@ module Veneer
   # - url: the path and the query of the page, for example "/posts/1?tab=comments".
   # - headers: the request headers for the app (see Veneer.forwarded_headers).
   # - props: the data of the page: a Hash of JSON values.
+  # - csrf, form: the CSRF field of the host ({ field:, token: }) and the form state of the
+  #   veneer-form cookie, or nil (see Veneer::Client#render).
   # - client: the client of the sidecar. The default is a client with the configuration.
   #
   # Returns the Veneer::Result of the sidecar. When the sidecar is not available and
@@ -20,8 +22,8 @@ module Veneer
   # and returns Veneer::Result.fallback: the page for the browser. When the fallback is false, it
   # raises Veneer::Unavailable. When the sidecar refuses the request (4xx), it raises
   # Veneer::RenderError: a fallback does not help.
-  def self.render_page(url:, headers: {}, props: {}, client: Client.new)
-    client.render(url:, headers:, props:)
+  def self.render_page(url:, headers: {}, props: {}, csrf: nil, form: nil, client: Client.new)
+    client.render(url:, headers:, props:, csrf:, form:)
   rescue Unavailable => error
     raise unless config.fallback
 

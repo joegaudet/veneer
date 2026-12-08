@@ -46,7 +46,7 @@ class ForwardTest < Minitest::Test
   # The session cookie and the CSRF token of the state script of a page.
   def session_and_token
     response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1")
-    token = response.body[/,"csrf":"([^"]+)"\}<\/script>/, 1]
+    token = response.body[/,"csrf":"([^"]+)","csrfField":"authenticity_token"\}<\/script>/, 1]
     assert token, response.body
     [response.headers["set-cookie"].split(";").first, token]
   end

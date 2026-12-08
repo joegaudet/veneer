@@ -39,13 +39,13 @@ class FunctionsTest < Minitest::Test
   def session_and_token
     @sidecar.answer_json(200, PAGE)
     response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1")
-    token = response.body[/,"csrf":"([^"]+)"\}<\/script>/, 1]
+    token = response.body[/,"csrf":"([^"]+)","csrfField":"authenticity_token"\}<\/script>/, 1]
     assert token, response.body
     [response.headers["set-cookie"].split(";").first, token]
   end
 
-  def call(request, cookie:, token:)
-    env = Rack::MockRequest.env_for("http://app.test#{request.fetch("path")}", method: request.fetch("method"),
+  def call(request, cookie:, token:, scheme: "http")
+    env = Rack::MockRequest.env_for("#{scheme}://app.test#{request.fetch("path")}", method: request.fetch("method"),
                                                                               input: FunctionFixtures.body(request))
     env["HTTP_COOKIE"] = cookie if cookie
     request.fetch("headers").each do |name, value|
@@ -111,12 +111,91 @@ class FunctionsTest < Minitest::Test
       "headers" => { "host" => "app.test", "content-type" => "application/json", "x-csrf-token" => "{csrf}" }.merge(headers) }
   end
 
-  def test_the_state_script_has_the_csrf_token_after_the_props
+  def test_the_state_script_has_the_csrf_token_and_the_csrf_field_after_the_props
     _cookie, token = session_and_token
     response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1")
 
     assert_includes response.body, %(<script type="application/json" id="veneer-state">{"url":"/posts/1","props":{},"csrf":")
+    assert_includes response.body, %(,"csrfField":"authenticity_token"}</script>)
     refute_nil token
+  end
+
+  # The render request has the CSRF field and the token of the state, and the form state of the
+  # veneer-form cookie. The state has csrf, csrfField and form after the props, and the answer
+  # deletes the cookie.
+  def test_a_page_with_the_cookie_of_a_form_post_that_failed
+    entry = FormFixtures::FIXTURE.fetch("pageCookie").first
+    @sidecar.answer_json(200, PAGE)
+
+    response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1", "HTTP_COOKIE" => entry.fetch("cookie"))
+
+    request = @sidecar.requests.last.json
+    state = JSON.parse(response.body[%r{<script type="application/json" id="veneer-state">(.*?)</script>}, 1])
+    assert_equal %w[url props csrf csrfField form], state.keys
+    assert_equal entry.fetch("form"), state.fetch("form")
+    assert_equal entry.fetch("form"), request.fetch("form")
+    assert_equal({ "field" => "authenticity_token", "token" => state.fetch("csrf") }, request.fetch("csrf"))
+    assert_includes set_cookies(response.headers), FormFixtures::FIXTURE.fetch("deleteCookie")
+  end
+
+  def test_a_page_with_no_cookie_sets_no_form_cookie
+    @sidecar.answer_json(200, PAGE)
+
+    response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1")
+
+    refute @sidecar.requests.last.json.key?("form")
+    assert_empty set_cookies(response.headers).grep(/\Aveneer-form=/)
+  end
+
+  # Each Set-Cookie value: Rack 3 gives an Array or a String with a newline between the values.
+  def set_cookies(headers)
+    Array(headers["set-cookie"]).flat_map { |value| value.split("\n") }
+  end
+
+  # The form posts of form-calls.json. The fixture field authenticity_token is the default
+  # request_forgery_protection_token of Rails, so the test needs no map of the field.
+  def assert_form_answer(response, status, headers, body)
+    assert_equal response.fetch("status"), status
+    assert_equal response.fetch("body").b, body.b
+    expected = response.fetch("headers")
+    if expected.key?("content-type")
+      assert_match %r{\Aapplication/json(;|\z)}, headers["content-type"]
+    else
+      assert_equal expected.fetch("location"), headers["location"]
+    end
+    assert_equal "no-store", headers["cache-control"]
+    assert_equal [expected["set-cookie"]].compact, set_cookies(headers).grep(/\Aveneer-form=/)
+  end
+
+  FormFixtures.cases("csrf").each do |entry|
+    define_method("test_form_#{entry.fetch("name")}") do
+      cookie, token = session_and_token
+      request = FormFixtures.request(entry.fetch("request"), token:, field: "authenticity_token")
+
+      assert_form_answer(entry.fetch("response"), *call(request, cookie:, token:))
+    end
+  end
+
+  # With no forgery protection, a form post needs the Origin, and not Veneer-Function.
+  FormFixtures.cases("origin").each do |entry|
+    define_method("test_form_no_forgery_protection_#{entry.fetch("name")}") do
+      ActionController::Base.allow_forgery_protection = false
+      request = FormFixtures.request(entry.fetch("request"), token: "no-token")
+
+      assert_form_answer(entry.fetch("response"), *call(request, cookie: nil, token: "no-token"))
+    end
+  end
+
+  def test_the_form_cookie_is_secure_on_https
+    ActionController::Base.allow_forgery_protection = false
+    request = { "method" => "POST", "path" => "/_veneer/fn/fail", "body" => "_veneer_return=%2Fposts",
+                "headers" => { "origin" => "https://app.test", "content-type" => "application/x-www-form-urlencoded" } }
+
+    status, headers, = call(request, cookie: nil, token: "no-token", scheme: "https")
+
+    assert_equal 303, status
+    assert_equal "/posts", headers["location"]
+    assert set_cookies(headers).grep(/\Aveneer-form=/).first.end_with?("; HttpOnly; Secure")
   end
 
   def test_the_state_script_has_no_csrf_token_when_the_app_has_no_forgery_protection

@@ -20,7 +20,12 @@ module Veneer
     # The checks, in order: the Origin header must be there, and must be the site (the scheme
     # and the Host of the request) or an origin of Veneer.config.allowed_origins (403). The header
     # Veneer-Function: 1 must be there (403). Then the checks of Veneer::Functions.answer. Each
-    # answer is JSON, with Cache-Control: no-store. A request that is not a POST under the path
+    # answer is JSON, with Cache-Control: no-store.
+    #
+    # A form post (Content-Type application/x-www-form-urlencoded) needs the Origin check only:
+    # a plain HTML form cannot send Veneer-Function. Then the checks of
+    # Veneer::Functions.form_answer: with Veneer-Function: 1 the answer is JSON, else a 303 to the
+    # return path (the veneer-form cookie on a 422 or a 500, Secure on HTTPS). A request that is not a POST under the path
     # goes to the app. A function gets the Rack env as env.
     #
     # When a function raises, the message and the backtrace go to env["rack.logger"] (error),
@@ -45,8 +50,11 @@ module Veneer
         path = env["PATH_INFO"].to_s
         return @app.call(env) unless env["REQUEST_METHOD"] == "POST" && path.start_with?(@path)
 
+        name = path.delete_prefix(@path)
+        return form_answer(env, name) if allowed_origin?(env) && Veneer::Form.content_type?(env["CONTENT_TYPE"])
+
         status, json = if allowed_origin?(env) && env["HTTP_VENEER_FUNCTION"] == "1"
-                         answer(env, path.delete_prefix(@path))
+                         answer(env, name)
                        else
                          Veneer::Functions.refusal(403, "forbidden")
                        end
@@ -54,6 +62,16 @@ module Veneer
       end
 
       private
+
+      # A form post: the Origin is enough, a plain HTML form cannot send Veneer-Function.
+      def form_answer(env, name)
+        status, headers, body = Veneer::Functions.form_answer(
+          @table, name:, input: env["rack.input"], js: env["HTTP_VENEER_FUNCTION"] == "1",
+                  secure: env["rack.url_scheme"] == "https", log: ->(text) { log(env, text) },
+                  context: -> { @context.call(env) }
+        ) { |klass| klass.new(env:) }
+        [status, headers, body.empty? ? [] : [body]]
+      end
 
       def answer(env, name)
         Veneer::Functions.answer(@table, name:, content_type: env["CONTENT_TYPE"], input: env["rack.input"],

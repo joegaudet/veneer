@@ -62,6 +62,56 @@ class RackPropsTest < Minitest::Test
     end
   end
 
+  # The case with a form state: a Rack host has no CSRF token, so the state has no csrf and no
+  # csrfField. The request has the veneer-form cookie of the form, and the answer deletes it.
+  FIXTURE.fetch("answers").select { |entry| entry.fetch("state").key?("form") }.each do |entry|
+    define_method("test_answer_with_the_cookie_#{entry.fetch("name")}") do
+      state = entry.fetch("state")
+      cookie = "veneer-form=#{[JSON.generate(state.fetch("form"))].pack("m0").tr("+/", "-_").delete("=")}"
+      response = get(state.fetch("url"), { "HTTP_ACCEPT" => FIXTURE.fetch("mediaType"), "HTTP_COOKIE" => cookie },
+                     props: state.fetch("props"))
+      csrf = %(,"csrf":#{JSON.generate(state.fetch("csrf"))},"csrfField":#{JSON.generate(state.fetch("csrfField"))})
+
+      assert_equal entry.fetch("status"), response.status
+      assert_equal entry.fetch("body").sub(csrf, "").b, response.body.b
+      assert_equal FIXTURE.fetch("headers").merge("set-cookie" => Veneer::Form::COOKIE_DELETE), response.headers.to_h
+    end
+  end
+
+  PAGE_CASES = FunctionFixtures.json("page-html.json")
+
+  # A page render with the cookie: the render request has the form, the document is the
+  # page-html.json case with the form in the state, and the answer deletes the cookie.
+  def test_a_page_with_the_cookie_of_a_form_post_that_failed
+    entry = PAGE_CASES.find { |item| item.fetch("page").fetch("state").key?("form") }
+    page = entry.fetch("page")
+    form = page.fetch("state").fetch("form")
+    @sidecar.answer_json(200, PAGE.merge("head" => page.fetch("head"), "body" => page.fetch("body")))
+    cookie = "theme=dark; #{Veneer::Form.cookie(form, secure: false).split(";").first}"
+
+    response = get("/posts/1", { "HTTP_COOKIE" => cookie }, props: {})
+
+    assert_equal form, @sidecar.requests.last.json.fetch("form")
+    refute @sidecar.requests.last.json.key?("csrf")
+    assert_equal entry.fetch("html"), response.body
+    assert_equal Veneer::Form::COOKIE_DELETE, response.headers["set-cookie"]
+  end
+
+  def test_a_bad_cookie_is_deleted_and_the_state_has_no_form
+    response = get("/posts/1", { "HTTP_COOKIE" => "veneer-form=bad" }, props: {})
+
+    refute @sidecar.requests.last.json.key?("form")
+    refute_includes response.body, '"form"'
+    assert_equal Veneer::Form::COOKIE_DELETE, response.headers["set-cookie"]
+  end
+
+  def test_a_page_with_no_cookie_sends_no_form_and_sets_no_cookie
+    response = get("/posts/1", {}, props: {})
+
+    assert_equal %w[headers props url], @sidecar.requests.last.json.keys.sort
+    assert_nil response.headers["set-cookie"]
+  end
+
   def test_a_head_request_for_the_props_gets_no_body
     response = Rack::MockRequest.new(Rack::Lint.new(app(props: {}))).request(
       "HEAD", "/posts/1", { "HTTP_ACCEPT" => FIXTURE.fetch("mediaType") }

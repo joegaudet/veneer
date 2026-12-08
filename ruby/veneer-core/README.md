@@ -347,7 +347,8 @@ not a keyword: give it a default (`count: nil`), or use `**args`. In the block, 
 keys. Only the keys of the result schema go to the client.
 
 Serve the functions with the middleware. It refuses a call with no `Origin`, an `Origin` that is
-not the site or an origin of `allowed_origins`, and a call with no `Veneer-Function: 1` header.
+not the site or an origin of `allowed_origins`, and a JSON call with no `Veneer-Function: 1`
+header.
 
 ```ruby
 # config.ru
@@ -368,6 +369,32 @@ require_relative "functions/comment_functions"
 ```sh
 bundle exec rake veneer:functions OUT=frontend/server-functions.json
 ```
+
+### Forms with no JavaScript
+
+A server form of the Ember app (`<ServerForm @fn={{createComment}}>`) posts
+`application/x-www-form-urlencoded` to the same path. The middleware accepts a form post with
+the `Origin` check only, because a plain HTML form cannot send `Veneer-Function: 1`. A form post
+with no `Origin` gets 403. A `multipart/form-data` body gets 415.
+
+The middleware makes the args from the fields with the args schema of the function. A field name
+is a kebab key path (`post-id`, `author.name`). Repeated fields make a list. The text of an
+`integer`, `number`, `boolean` or integer `enum` field becomes that type, and an unchecked box is
+`false`. The fields that start with `_veneer_` are not args.
+
+- With `Veneer-Function: 1` (the JavaScript path of the form), the answer is the JSON of a call.
+- With no `Veneer-Function` header, the answer is `303 See Other` to the path of the
+  `_veneer_return` field (else `/`). On a 422 or a 500, the answer also sets the cookie
+  `veneer-form` for 60 seconds, with the error and the text of the fields (`Secure` on HTTPS).
+- 400, 403, 404, 413 and 415 are always the JSON of a call.
+
+The next page render (`Veneer::Rack.page`) reads the cookie, sends its state to the sidecar as
+`form`, puts it in the state script after the props, and deletes the cookie. The props-only
+answer does the same. The page then shows the errors and the values with no JavaScript.
+
+A page with `Referrer-Policy: no-referrer` makes the browser send `Origin: null` with a form post
+(https://fetch.spec.whatwg.org/#serializing-a-request-origin). The middleware refuses it with 403. Use a different policy, for example `strict-origin-when-cross-origin` (the default of the
+browsers), on a page with a server form.
 
 ### JS functions in the sidecar
 

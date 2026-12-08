@@ -62,6 +62,7 @@ module Veneer
       end
     end
 
+    # [the type name, nullable] of a schema that is not an enum. Veneer::Form uses it too.
     def self.type_of(schema)
       type = schema["type"]
       type.is_a?(Array) ? [type.first, true] : [type, false]
@@ -172,7 +173,7 @@ module Veneer
       end
     end
 
-    private_class_method :type_of, :safe_integer?, :type?, :count, :own_error, :size_error, :bound_error,
+    private_class_method :safe_integer?, :type?, :count, :own_error, :size_error, :bound_error,
                          :join, :check, :check_object, :walk
   end
 end

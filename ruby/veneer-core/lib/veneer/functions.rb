@@ -138,6 +138,38 @@ module Veneer
         run(definition, yield(klass), value, log)
       end
 
+      # The answer to a form post (Content-Type application/x-www-form-urlencoded) after the
+      # Origin check of the host: [status, headers, body]. The checks, in the order of the "about"
+      # of form-calls.json: the size (413), the form body (400), the CSRF token (403: csrf_ok gets
+      # the fields), the name (404), the args (422), then the run (500). With js (the header
+      # Veneer-Function: 1), the answer is the JSON of #answer. Else it is a 303 to the return
+      # path, with the veneer-form cookie on a 422 or a 500 (Secure when secure). 400, 403, 404
+      # and 413 are always JSON. csrf_field is the CSRF field that the args leave out.
+      def form_answer(table, name:, input:, js:, secure:, log:, csrf_field: nil, csrf_ok: ->(_fields) { true },
+                      context: -> { {} }, &instance)
+        bytes = input&.read(MAX_BODY_BYTES + 1) || +""
+        return json_answer(*refusal(413, "invalid")) if bytes.bytesize > MAX_BODY_BYTES
+
+        fields = Veneer::Form.parse_body(bytes)
+        return json_answer(*refusal(400, "invalid")) unless fields
+        return json_answer(*refusal(403, "forbidden")) unless csrf_ok.call(fields)
+
+        klass, definition = (table[name] if Veneer.function_name?(name))
+        return json_answer(*refusal(404, "not-found")) unless definition
+
+        ok, value = Veneer::Schema.check_args(definition.args, Veneer::Form.args(definition.args, fields, csrf_field))
+        error = { "kind" => "invalid", "fields" => value } unless ok
+        return json_answer(422, JSON.generate({ "ok" => false, "error" => error })) if error && js
+
+        unless error
+          status, json = klass == :js ? Veneer::JsFunctions.forward(definition, value, context, log) : run(definition, instance.call(klass), value, log)
+          return json_answer(status, json) if js
+
+          error = { "kind" => "failed" } unless status == 200
+        end
+        form_redirect(name, definition, fields, csrf_field, error, secure)
+      end
+
       def refusal(status, kind)
         [status, JSON.generate({ "ok" => false, "error" => { "kind" => kind } })]
       end
@@ -149,6 +181,21 @@ module Veneer
       end
 
       private
+
+      def json_answer(status, json)
+        [status, HEADERS.dup, json]
+      end
+
+      # The 303 of a form post to the return path, with the veneer-form cookie when error is set.
+      def form_redirect(name, definition, fields, csrf_field, error, secure)
+        path = Veneer::Form.return_path(fields.reverse.find { |field, _| field == "_veneer_return" }&.last)
+        headers = { "location" => path, "cache-control" => "no-store" }
+        if error
+          values = Veneer::Form.values(definition.args, fields, csrf_field)
+          headers["set-cookie"] = Veneer::Form.cookie({ "name" => name, "error" => error, "values" => values }, secure:)
+        end
+        [303, headers, ""]
+      end
 
       def own_functions
         @own_functions ||= {}

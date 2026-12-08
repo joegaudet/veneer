@@ -50,6 +50,10 @@ module Veneer
     # to the sidecar: the response is Veneer.props_answer with the state of the page (the URL and
     # the props) and the status argument, or 200. The HTML page has the header Vary: Accept.
     #
+    # When the request has the veneer-form cookie of a form post that failed, the sidecar gets
+    # its form state as form (Veneer::Form.read_cookie), the state gets it after the props, and
+    # the response deletes the cookie (Veneer::Form::COOKIE_DELETE), also when its value is bad.
+    #
     # When the URL of the request is not a path on this site (for example "//host/x"), the
     # response is 404 and no request goes to the sidecar. The response to a HEAD request has no
     # body.
@@ -60,23 +64,38 @@ module Veneer
       url = fullpath(env)
       return not_found(env) unless Veneer.site_path?(url)
 
+      form = Veneer::Form.read_cookie(env["HTTP_COOKIE"])
       if Veneer.wants_props?(env["HTTP_ACCEPT"])
-        answer_status, headers, json = Veneer.props_answer({ "url" => url, "props" => props }, status || 200)
-        return [answer_status, headers, body(env) { json }]
+        state = { "url" => url, "props" => props, "form" => form }.compact
+        answer_status, headers, json = Veneer.props_answer(state, status || 200)
+        return [answer_status, delete_form_cookie(env, headers), body(env) { json }]
       end
 
-      result = Veneer.render_page(url:, headers: Veneer.forwarded_headers(env), props:) do |error|
+      result = Veneer.render_page(url:, headers: Veneer.forwarded_headers(env), props:, form:) do |error|
         warn_log(env, "veneer: the sidecar is not available (#{error.message}). " \
                       "The page renders in the browser only.")
       end
-      headers = result.headers.except("location")
+      headers = delete_form_cookie(env, result.headers.except("location"))
       return redirect(result, headers) if result.redirect?
 
       headers["content-type"] = HTML
       # The same URL gives the props-only answer for another Accept header.
       headers["vary"] = [headers["vary"], "Accept"].compact.join(", ")
+      result = result.with(state: result.state.merge("form" => form)) if form
       [status || result.status, headers, body(env) { Veneer.page_html(result, assets:, lang:, root_id:) }]
     end
+
+    # The headers with the Set-Cookie value that deletes the veneer-form cookie, when the request
+    # has the cookie (also with a bad value).
+    def self.delete_form_cookie(env, headers)
+      return headers unless Veneer::Form.cookie?(env["HTTP_COOKIE"])
+
+      existing = headers["set-cookie"]
+      # shortcut: a Set-Cookie of the sidecar too gives an Array (Rack 3); Rack 2 needs a String
+      # with a newline. Change it if a Rack 2 app sets cookies from the Ember app.
+      headers.merge("set-cookie" => existing ? [*existing, Veneer::Form::COOKIE_DELETE] : Veneer::Form::COOKIE_DELETE)
+    end
+    private_class_method :delete_form_cookie
 
     # Renders one island for the request of env: the markup of Veneer.island_markup with the
     # server HTML of the component. Use it in each template engine (ERB, Haml, Slim, Hanami
