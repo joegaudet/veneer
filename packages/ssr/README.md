@@ -174,6 +174,10 @@ npx veneer-sidecar dist/ssr/ssr.js --functions app/js-functions.ts --token-file 
   `serverFunction` made. The wire name is the export name in kebab case, as `veneer manifest`
   writes it. A module with no server function, or with a schema that the manifest cannot have,
   stops the CLI with code 2. Without `--functions`, `/function` gives 404.
+- `--functions` needs a token (see "The token"), also on a loopback address and also with
+  `--allow-no-token`. The function trusts the `context` of the body, for example the user. Without
+  a token, each process that can connect could call a function as any user. With no token, the
+  CLI stops with code 2, and `createSidecar({ functions })` throws a `TypeError`.
 - `veneer manifest --runtime js` writes the entries with `"runtime": "js"`. The host merges them
   into the manifest of its own functions, and sends each call of a `js` function to the sidecar.
 - The host does each check of the contract first (the Origin or the CSRF token, the name, the
@@ -187,13 +191,23 @@ npx veneer-sidecar dist/ssr/ssr.js --functions app/js-functions.ts --token-file 
 - Then the sidecar does the steps of the contract again: a name that it does not have gives 404,
   args that the schema refuses give 422 with the fields, an error of the function or a value that
   the result schema refuses gives 500 `failed`, and a pass gives 200. The body has the bytes of
-  `functionResultJson`. The function gets `run(args, { context, refresh })`, with camel case
-  keys, as on a Node host.
+  `functionResultJson`. The function gets `run(args, { context, refresh, signal })`, with camel
+  case keys, as on a Node host.
 - `--function-timeout <ms>` (`functionTimeoutMs`, default 10000) is the time limit of one call.
-  After it, the answer is 500 `failed` and `onError` gets the error. The function runs on.
+  After it, `signal` aborts, the answer is 500 `failed` and `onError` gets the error.
 - `--max-functions <n>` (`maxRunningFunctions`, default 8) is the most calls that run at one time.
-  Over it, the answer is 503 (`{ "error": "busy" }`). A call holds its place until its function
-  ends, also after its time limit.
+  Over it, the answer is 503 (`{ "error": "busy" }`) and `onError` gets one error. A call holds
+  its place until its function ends, also after its time limit.
+- Each limit is a whole number from 1 to 2147483647. A different value stops the CLI with code 2,
+  and `createSidecar` throws a `TypeError`.
+- A function must obey `signal`: give it to `fetch` or to the database client, or check
+  `signal.aborted` between the steps of the work. A function that does not obey it runs on after
+  the time limit, and holds its place. The time limit does not stop CPU work that holds the event
+  loop: while that work runs, the sidecar cannot answer a request.
+- On a Node host (`createFunctionHandler`), `signal` is the `signal` of the `Request`. On Hono and
+  Next.js, it aborts when the runtime aborts the request, for example when the client closes the
+  connection. The Express, Fastify and NestJS adapters give a `Request` with no signal: it never
+  aborts.
 - The host gives the client the answer of the sidecar for 200, 404, 422 and 500. Each other
   answer, a refused connection or a timeout gives the client 500 `failed`.
   `tests/fixtures/function-forward.json` has the cases of the sidecar and of a host.
@@ -237,8 +251,10 @@ not start with no token on a host that is not a loopback address (`127.0.0.0/8`,
 code 2 and tells you what to do.
 
 To start with no token on such a host, for example on a private network that you trust, add
-`--allow-no-token`. The CLI then writes a warning to stderr. The rule is in the CLI only:
-`createSidecar` does not know the address that you give to `listen()`.
+`--allow-no-token`. The CLI then writes a warning to stderr: each computer that can connect can
+render, and the HTML can show the props and the data that the app reads. The rule is in the CLI
+only: `createSidecar` does not know the address that you give to `listen()`. `--allow-no-token`
+does not start the server functions: `--functions` always needs a token.
 
 ### An error in a route template
 
@@ -401,6 +417,10 @@ It gives `page(request)` and `island(call)`. Each adapter takes the same options
 - `url` is the path and the query of the request. `props` is a JSON object. The renderer gets
   the JSON form of the props (`JSON.parse(JSON.stringify(props))`), the same props that the
   browser reads from the state script. For example, a `Date` becomes its ISO string.
+- When `url` is not a path on this site (`//host/x`, `/\host`, a space or a control character),
+  it gives 404 with `content-type: text/plain; charset=utf-8` and the text `Not Found`. It
+  sends no request to the renderer and gives no props answer, as the Rails, Django and Laravel
+  hosts do.
 - It gives `{ redirect: false, status, headers, html }`: the document of `pageHtml()`, the
   status of the result (or `status`), and the headers of the result with
   `content-type: text/html; charset=utf-8` and `vary: Accept`.

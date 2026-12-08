@@ -92,6 +92,7 @@ interface Sent {
   url: string
   headers: Record<string, string>
   credentials: RequestCredentials | undefined
+  mode: RequestMode | undefined
 }
 
 /**
@@ -100,13 +101,14 @@ interface Sent {
  */
 function fakeHost(props: () => Promise<Response> | Response) {
   const sent: Sent[] = []
-  vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+  vi.stubGlobal('fetch', async (url: string | URL, init: RequestInit = {}) => {
     const method = init.method ?? 'GET'
     sent.push({
       method,
-      url,
+      url: String(url),
       headers: init.headers as Record<string, string>,
       credentials: init.credentials,
+      mode: init.mode,
     })
     if (method === 'POST')
       return new Response(JSON.stringify({ ok: true, value: { id: 3 }, refresh: true }))
@@ -133,10 +135,20 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-/** Boots the app at the URL of `OLD` in a happy-dom page with the state script of `OLD`. */
-async function boot() {
+/** An answer of the fake `fetch` with the `redirected` and `url` of a real answer. */
+const answered = (response: Response, redirected: boolean, url: string) =>
+  Object.defineProperties(response, {
+    redirected: { value: redirected },
+    url: { value: url },
+  })
+
+/**
+ * Boots the app at the URL of `OLD` in a happy-dom page with the state script of `OLD`. `at` is
+ * the URL of the page in the browser, if it is not the URL of `OLD`.
+ */
+async function boot(at = OLD.url) {
   page = openPage(stateScript(OLD))
-  page.window.history.replaceState(null, '', OLD.url)
+  page.window.history.replaceState(null, '', at)
   const into = page.document.createElement('div')
   into.id = 'root'
   page.document.body.appendChild(into)
@@ -169,13 +181,45 @@ describe('VeneerService#refresh', () => {
     expect(sent).toEqual([
       {
         method: 'GET',
-        url: '/posts/1?tab=x',
+        url: 'http://localhost/posts/1?tab=x',
         headers: { Accept: PROPS_MEDIA_TYPE },
         credentials: 'same-origin',
+        mode: 'same-origin',
       },
     ])
     expect(veneer.props).toEqual(NEW.props)
     expect(text()).toEqual(['New', '2'])
+  })
+
+  it('sends the full URL of the page with no hash', async () => {
+    const sent = fakeHost(() => json(NEW))
+    const { veneer } = await boot(`${OLD.url}#comments`)
+    await veneer.refresh()
+    expect(sent.map(call => call.url)).toEqual(['http://localhost/posts/1?tab=x'])
+  })
+
+  // A relative URL that starts with `//` is a URL of a different host.
+  it('stays on the origin of the page for a path that starts with //', async () => {
+    const sent = fakeHost(() => json(NEW))
+    const { veneer } = await boot('http://localhost//evil.example/posts/1')
+    await veneer.refresh()
+    expect(sent.map(call => [call.url, call.mode])).toEqual([
+      ['http://localhost//evil.example/posts/1', 'same-origin'],
+    ])
+  })
+
+  // After a redirect the answer is the state of a different page: the browser loads that page.
+  it.each([
+    ['a redirected answer', true, 'http://localhost/login'],
+    ['an answer of a different origin', false, 'http://evil.example/posts/1?tab=x'],
+  ])('reloads the page for %s, and keeps the props', async (_name, redirected, url) => {
+    const reload = vi.fn()
+    fakeHost(() => answered(json(NEW), redirected, url))
+    const { veneer } = await boot()
+    vi.spyOn(globalThis.location, 'reload').mockImplementation(reload)
+    await veneer.refresh()
+    expect(reload).toHaveBeenCalledOnce()
+    expect(veneer.props).toEqual(OLD.props)
   })
 
   // A function can delete the record of the page. The host then answers the page with 404 and

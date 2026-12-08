@@ -272,22 +272,35 @@ describe('veneer-sidecar --functions', () => {
     expect((await callFunction(base, 'echo-js', { text: 'Hi' })).status).toBe(404)
   }, 20_000)
 
+  it('stops with --functions and no token, also with --allow-no-token', async () => {
+    for (const extra of [[], ['--allow-no-token']]) {
+      const error = await stopped([app, '--port', '0', '--functions', jsFunctions, ...extra])
+      expect(error.message).toMatch(
+        /^exit 2: veneer-sidecar: --functions needs a token, because a function trusts the context that the host sends\./,
+      )
+      expect(error.message).toContain(`--token-file <path> or the env var VENEER_SIDECAR_TOKEN`)
+    }
+  }, 20_000)
+
   it('stops with a message for a functions module with no server function', async () => {
-    const error = await stopped([app, '--port', '0', '--functions', app])
+    const error = await stopped([app, '--port', '0', '--functions', app], {
+      VENEER_SIDECAR_TOKEN: TOKEN,
+    })
     expect(error.message).toMatch(
       /^exit 2: veneer-sidecar: .*blog-app\.mjs exports no server function \(serverFunction of @veneer-ts\/ssr\)/,
     )
   }, 20_000)
 
-  it('stops with the usage for a limit that is not a whole number above 0', async () => {
+  it('stops with the usage for a limit that is not a whole number from 1 to 2147483647', async () => {
     for (const [flag, value] of [
       ['--function-timeout', '0'],
       ['--function-timeout', 'soon'],
+      ['--function-timeout', '2147483648'],
       ['--max-functions', '1.5'],
     ] as const) {
       const error = await stopped([app, '--port', '0', '--functions', jsFunctions, flag, value])
       expect(error.message).toMatch(
-        new RegExp(`^exit 2: veneer-sidecar: ${flag} must be a whole number above 0`),
+        new RegExp(`^exit 2: veneer-sidecar: ${flag} must be a whole number from 1 to 2147483647`),
       )
       expect(error.message).toContain('usage: veneer-sidecar <module>')
     }
@@ -328,7 +341,9 @@ describe('veneer-sidecar: the loopback rule', () => {
     ])
     expect((await render(url.replace('0.0.0.0', '127.0.0.1'))).status).toBe(200)
     expect(output()).toContain(
-      'veneer-sidecar: the host 0.0.0.0 is not a loopback address, and the sidecar has no token.',
+      'veneer-sidecar: the host 0.0.0.0 is not a loopback address, and the sidecar has no token. ' +
+        'Each computer that can connect to the sidecar can render with it, and the HTML can show ' +
+        'the props and the data that the app reads. Server functions (--functions) always need a token.',
     )
   }, 20_000)
 

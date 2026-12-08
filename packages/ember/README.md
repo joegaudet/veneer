@@ -248,9 +248,10 @@ A server function can ask the page to load its data again (`refresh()` in the fu
 host). Then the call refreshes the page before its promise resolves, so `serverAction` stays
 pending until the page has the new data:
 
-1. `refresh()` of the `veneer` service sends `GET` for the URL of the page
-   (`location.pathname + location.search`) with `Accept: application/vnd.veneer.props+json`
-   (`PROPS_MEDIA_TYPE`) and `credentials: 'same-origin'`.
+1. `refresh()` of the `veneer` service sends `GET` for the full URL of the page with no hash
+   (`location.href`) with `Accept: application/vnd.veneer.props+json` (`PROPS_MEDIA_TYPE`),
+   `credentials: 'same-origin'` and `mode: 'same-origin'`. A relative URL is not safe: a path
+   that starts with `//` is a URL of a different host.
 2. The host runs the page action and answers the state of the page as JSON, with no render.
    The service reads it with the checks of `readState`.
 3. The service replaces the props and the CSRF token. The next call sends the new token.
@@ -268,6 +269,9 @@ pending until the page has the new data:
   error goes to `console.error` with the message `veneer: the refresh of the page failed.` When
   the props answer fails (no answer, a 5xx status, or a body that is not a state),
   the page keeps its props. A direct call of `veneer.refresh()` rejects with the error.
+- When the answer comes after a redirect (`response.redirected`), or from a different origin,
+  it is the state of a different page. The service then reloads the page (`location.reload()`)
+  and does not change the props.
 - When two refreshes run at the same time, the last one that started wins.
 
 ## License

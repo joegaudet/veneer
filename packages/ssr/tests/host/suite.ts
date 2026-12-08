@@ -236,6 +236,17 @@ export function hostSuite(framework: string, mount: MountHost): void {
         expect(response.body).toContain('<body><main><h1>Not found</h1></main><script')
       })
 
+      it('answers 404 for a URL that is not a path on this site, with no render and no props answer', async () => {
+        const app = await open(renderers)
+        const before = ember.pages.length
+        for (const accept of ['text/html', 'application/vnd.veneer.props+json']) {
+          const response = await app.get('//evil.example/posts/1', { ...english, accept })
+          expect([response.status, response.body]).toEqual([404, 'Not Found'])
+          expect(response.headers['content-type']).toBe('text/plain; charset=utf-8')
+        }
+        expect(ember.pages).toHaveLength(before)
+      })
+
       it('answers with the status of the host', async () => {
         const app = await open(renderers)
         const response = await app.get('/form', english)

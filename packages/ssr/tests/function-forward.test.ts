@@ -97,11 +97,81 @@ describe('POST /function of the sidecar', () => {
   })
 
   it('answers 503 while maxRunningFunctions calls run, also after their time limit', async () => {
-    const base = await sidecarWith({ maxRunningFunctions: 1, functionTimeoutMs: 20 })
+    const onError = vi.fn()
+    const base = await sidecarWith({ maxRunningFunctions: 1, functionTimeoutMs: 20, onError })
     // slow-js answers 500 after 20 ms, and runs on for 1 second.
     expect((await call(base, callOf('slow-js'))).status).toBe(500)
+    onError.mockClear()
     const busy = await call(base, callOf('refresh-js'))
     expect([busy.status, await busy.text()]).toEqual([503, '{"error":"busy"}'])
+    expect(onError.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          message:
+            'busy: maxRunningFunctions (1) calls run, so the server function refresh-js did not run',
+        }),
+      ],
+    ])
+  })
+
+  it('aborts the signal of the run at the time limit, so a function that obeys it frees its place', async () => {
+    const seen: { aborted: boolean; reason: unknown }[] = []
+    const obey = serverFunction({
+      args: z.object({}),
+      result: z.null(),
+      run: (_args, { signal }) =>
+        new Promise<null>((_done, fail) => {
+          seen.push({ aborted: signal.aborted, reason: undefined })
+          signal.addEventListener('abort', () => {
+            seen.push({ aborted: signal.aborted, reason: signal.reason })
+            fail(signal.reason)
+          })
+        }),
+    })
+    const base = await sidecarWith({
+      functions: { obey, refreshJs: jsFunctions.refreshJs },
+      functionTimeoutMs: 20,
+      maxRunningFunctions: 1,
+    })
+    expect((await call(base, callOf('obey'))).status).toBe(500)
+    await new Promise(done => setTimeout(done, 10))
+    expect(seen).toEqual([
+      { aborted: false, reason: undefined },
+      {
+        aborted: true,
+        reason: expect.objectContaining({
+          message: 'the server function obey did not end in 20 ms',
+        }),
+      },
+    ])
+    expect((await call(base, callOf('refresh-js'))).status).toBe(200)
+  })
+
+  it('refuses functions with no token: the context of the body is the identity that the function trusts', () => {
+    expect(() => createSidecarHandler({ render, functions: jsFunctions })).toThrow(
+      new TypeError(
+        'veneer-sidecar: functions need a token: without it, each host that can connect can call a function with any context',
+      ),
+    )
+    expect(() => createSidecarHandler({ render })).not.toThrow()
+  })
+
+  it.each([
+    ['functionTimeoutMs', 0],
+    ['functionTimeoutMs', 1.5],
+    ['functionTimeoutMs', 2_147_483_648],
+    ['functionTimeoutMs', Number.NaN],
+    ['maxRunningFunctions', -1],
+    ['maxRunningFunctions', Infinity],
+  ] as const)('refuses %s %s', (option, value) => {
+    expect(() =>
+      createSidecarHandler({
+        render,
+        functions: jsFunctions,
+        token: sidecar.token,
+        [option]: value,
+      }),
+    ).toThrow(new TypeError(`${option} must be a whole number from 1 to 2147483647, not ${value}`))
   })
 
   it('keeps no unhandled rejection of a function that fails after its time limit', async () => {
@@ -129,7 +199,9 @@ describe('POST /function of the sidecar', () => {
       result: z.null(),
       run: () => null,
     })
-    expect(() => createSidecarHandler({ render, functions: { bad } })).toThrow(/bad\.args/)
+    expect(() =>
+      createSidecarHandler({ render, functions: { bad }, token: sidecar.token }),
+    ).toThrow(/bad\.args/)
   })
 })
 

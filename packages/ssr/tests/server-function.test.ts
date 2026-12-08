@@ -127,6 +127,50 @@ describe('createFunctionHandler', () => {
   })
 })
 
+describe('the signal of a run on a Node host', () => {
+  const signals: AbortSignal[] = []
+  const handler = createFunctionHandler({
+    functions: {
+      keep: serverFunction({
+        args: none,
+        result: z.null(),
+        run: (_args, { signal }) => {
+          signals.push(signal)
+          return null
+        },
+      }),
+    },
+  })
+  const post = (signal?: AbortSignal) =>
+    handler(
+      new Request('http://app.test/_veneer/fn/keep', {
+        method: 'POST',
+        headers: {
+          origin: 'http://app.test',
+          'veneer-function': '1',
+          'content-type': 'application/json',
+        },
+        body: '{"args":{}}',
+        ...(signal ? { signal } : {}),
+      }),
+      'keep',
+    )
+
+  it('is the signal of the request: it aborts when the client aborts the request', async () => {
+    const client = new AbortController()
+    expect((await post(client.signal)).status).toBe(200)
+    expect(signals.at(-1)!.aborted).toBe(false)
+    client.abort()
+    expect(signals.at(-1)!.aborted).toBe(true)
+  })
+
+  it('never aborts for a request with no signal, as from nodeFunctionRequest', async () => {
+    expect((await post()).status).toBe(200)
+    expect(signals.at(-1)).toBeInstanceOf(AbortSignal)
+    expect(signals.at(-1)!.aborted).toBe(false)
+  })
+})
+
 describe('the body of a refused call', () => {
   /** A body stream that records a cancel. */
   function body() {

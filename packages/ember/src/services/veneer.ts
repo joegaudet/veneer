@@ -103,15 +103,32 @@ export default class VeneerService extends Service {
    *
    * It rejects when the answer has a 5xx status or is not a state: the page then
    * keeps its props. When two refreshes run at the same time, the last one that started wins.
+   *
+   * The request goes to the full URL of the page, with no hash, in the `same-origin` mode: a
+   * relative path that starts with `//` would go to a different host. After a redirect, or for
+   * an answer of a different origin, the answer is the state of a different page: the browser
+   * then loads the page again (`location.reload()`).
    */
   async refresh(): Promise<void> {
     if (this.#request) throw new Error('veneer: refresh() runs in the browser only')
     const id = ++this.#refreshes
-    const url = `${globalThis.location.pathname}${globalThis.location.search}`
-    const response = await globalThis.fetch(url, {
+    const { location } = globalThis
+    const target = new URL(location.href)
+    target.hash = ''
+    const url = `${target.pathname}${target.search}`
+    const response = await globalThis.fetch(target, {
       headers: { Accept: PROPS_MEDIA_TYPE },
       credentials: 'same-origin',
+      mode: 'same-origin',
     })
+    // `response.url` is empty for a `Response` that the page makes, not for an answer of fetch.
+    if (
+      response.redirected ||
+      (response.url !== '' && new URL(response.url).origin !== location.origin)
+    ) {
+      location.reload()
+      return
+    }
     // A 4xx answer with a valid state is a page too, for example a 404 after a function deleted
     // the record of the page. `readState` refuses a 4xx answer that is not a state.
     if (response.status >= 500)

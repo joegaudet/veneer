@@ -134,6 +134,8 @@ function varyAccept(result: RenderResult): string {
  * with the forwarded headers and the fallback. It is the Node form of `render_veneer` and
  * `veneer_island` of Rails, and of `veneer_django.render` and `veneer_django.island`.
  *
+ * - When the URL of the request is not a path on this site (for example `//host/x`), `page()`
+ *   gives 404 with the text `Not Found`, and sends no request to the renderer.
  * - `page()` gives the HTML document of `pageHtml()`, with the status of the result, or of the
  *   request. A result with a 3xx status and a `location` gives a redirect. A location that is
  *   not a path on this site throws an `UnsafeRedirectError`.
@@ -166,6 +168,13 @@ export function createVeneerHost(options: VeneerHostOptions): VeneerHost {
   return {
     async page(request) {
       const { url } = request
+      if (!isSitePath(url))
+        return {
+          redirect: false,
+          status: 404,
+          headers: { 'content-type': 'text/plain; charset=utf-8' },
+          html: 'Not Found',
+        }
       const props = jsonProps(request.props)
       const accept = forwardedHeaders(request.headers, ['accept'])['accept']
       if (wantsProps(accept)) {

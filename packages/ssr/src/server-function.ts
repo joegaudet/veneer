@@ -46,6 +46,13 @@ export interface FunctionTools<C> {
   context: C
   /** Asks the page to load its data again after the call. */
   refresh(): void
+  /**
+   * Aborts when the call stops: in the sidecar at `functionTimeoutMs`; on a Node host, the
+   * `signal` of the `Request`. A function that does slow work gives it to `fetch` or a database
+   * client, or checks it, and stops when it aborts. The signal does not stop CPU work that holds
+   * the event loop.
+   */
+  signal: AbortSignal
 }
 
 /** A server function. `serverFunction` makes one. */
@@ -208,12 +215,14 @@ export interface FunctionCaller {
   has(name: string): boolean
   /**
    * The name (404), the args (422), then the run with the context and the result (500 on an
-   * error, with no detail). `wrap` gets the promise of the run, for example to add a time limit.
+   * error, with no detail). The run gets `signal`. `wrap` gets the promise of the run, for
+   * example to add a time limit.
    */
   call(
     name: string,
     args: Record<string, unknown>,
     context: () => unknown,
+    signal: AbortSignal,
     wrap?: (run: Promise<unknown>) => Promise<unknown>,
   ): Promise<CallOutcome>
 }
@@ -236,7 +245,7 @@ export function functionCaller(functions: Record<string, unknown>): FunctionCall
   const has = (name: string) => isFunctionName(name) && entries.has(name)
   return {
     has,
-    async call(name, args, context, wrap = run => run) {
+    async call(name, args, context, signal, wrap = run => run) {
       if (!has(name)) return { status: 404, result: refusal('not-found') }
       const entry = entries.get(name)!
       const checked = checkFunctionArgs(entry.args, args)
@@ -254,6 +263,7 @@ export function functionCaller(functions: Record<string, unknown>): FunctionCall
             refresh: () => {
               refresh = true
             },
+            signal,
           }),
         )
         const value = await wrap(run)
@@ -375,7 +385,9 @@ export function createFunctionHandler(options: FunctionHandlerOptions): Function
       // Bad UTF-8, a body that is not JSON, or a body that stops before its end.
       return refuse(400, 'invalid')
     }
-    const outcome = await caller.call(name, args, async () => context?.())
+    // The signal of a `Request` that Hono or Next.js gives aborts when the client goes, where the
+    // runtime does that. `nodeFunctionRequest` gives a `Request` with no signal: it never aborts.
+    const outcome = await caller.call(name, args, async () => context?.(), request.signal)
     if ('error' in outcome) logFailure(logger, name, outcome.error)
     return answer(outcome.status, outcome.result)
   }

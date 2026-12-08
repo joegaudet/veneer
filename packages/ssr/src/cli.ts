@@ -67,11 +67,14 @@ if (values.help || positionals.length !== 1) {
   process.exit(values.help ? 0 : 2)
 }
 
-/** The number of a limit option: a whole number above 0. Else the CLI stops. */
+/** The largest delay of `setTimeout`, as in `createSidecar`. */
+const MAX_LIMIT = 2_147_483_647
+
+/** The number of a limit option: a whole number from 1 to MAX_LIMIT. Else the CLI stops. */
 function limit(name: 'function-timeout' | 'max-functions'): number {
   const value = Number(values[name])
-  if (!Number.isSafeInteger(value) || value < 1)
-    stop(`--${name} must be a whole number above 0, not ${values[name]}`)
+  if (!Number.isInteger(value) || value < 1 || value > MAX_LIMIT)
+    stop(`--${name} must be a whole number from 1 to ${MAX_LIMIT}, not ${values[name]}`)
   return value
 }
 const functionTimeoutMs = limit('function-timeout')
@@ -109,10 +112,19 @@ function readToken(file: string | undefined): string | undefined {
 const token = readToken(values['token-file'])
 delete process.env[TOKEN_ENV]
 
+// A function trusts the `context` of the body: with no token, each local process could call it
+// as any user. --allow-no-token does not change this.
+if (token === undefined && values.functions !== undefined)
+  stop(
+    '--functions needs a token, because a function trusts the context that the host sends. ' +
+      `Give a token with --token-file <path> or the env var ${TOKEN_ENV}.`,
+  )
+
 if (token === undefined && !isLoopbackHost(values.host)) {
   const risk =
     `the host ${values.host} is not a loopback address, and the sidecar has no token. ` +
-    'Each computer that can connect to the sidecar can render with it.'
+    'Each computer that can connect to the sidecar can render with it, and the HTML can show ' +
+    'the props and the data that the app reads. Server functions (--functions) always need a token.'
   if (!values['allow-no-token'])
     stop(
       `${risk} Give a token with --token-file <path> or the env var ${TOKEN_ENV}, ` +
