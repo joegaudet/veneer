@@ -134,7 +134,7 @@ the knowledge base. Do not write a new plan in Markdown.
 
 ## The site
 
-`docs/site/` is the marketing page at https://joegaudet.com/veneer/. It follows the Ember
+`docs/site/` is the marketing page at https://ember-workbench.dev/veneer/. It follows the Ember
 Workbench brand rules: https://ember-workbench.dev/BRAND.md. Read them before a change to the
 site. `pnpm site:build` copies the knowledge base into `docs/site/docs/`. After a change to the
 headline, render `docs/site/social-card.png` again from `docs/site/social-card.html`.

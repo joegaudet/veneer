@@ -1,6 +1,6 @@
 # @veneer-ts/query-params
 
-Typed query params for [Veneer](https://joegaudet.com/veneer/) and stock Ember 6.8 or later. A
+Typed query params for [Veneer](https://ember-workbench.dev/veneer/) and stock Ember 6.8 or later. A
 definition gives a codec and a default for each param. The package reads the URL into typed
 values, keeps the default values out of the URL, and changes the URL through the public router
 service. It does not patch Ember.

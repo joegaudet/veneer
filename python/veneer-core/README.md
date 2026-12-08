@@ -1,6 +1,6 @@
 # veneer-core
 
-The Python core of [Veneer](https://joegaudet.com/veneer/). The name of the distribution is
+The Python core of [Veneer](https://ember-workbench.dev/veneer/). The name of the distribution is
 `veneer-core`, and the import name is `veneer`. It has no web framework. A host loads
 the data for a page and sends it as props to the Veneer render sidecar. The sidecar renders the
 Ember app in Node. The host sends the HTML to the browser, with the props in a state script. The

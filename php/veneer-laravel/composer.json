@@ -3,7 +3,7 @@
   "description": "The Laravel adapter of Veneer: render an Ember app on the server with the Veneer render sidecar.",
   "type": "library",
   "license": "MIT",
-  "homepage": "https://joegaudet.com/veneer/",
+  "homepage": "https://ember-workbench.dev/veneer/",
   "authors": [
     {
       "name": "Joe Gaudet",
