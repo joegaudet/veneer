@@ -22,7 +22,7 @@ classifiers = [
 test = ["httpx2", "pytest>=8", "ruff>=0.6"]
 
 [project.urls]
-Homepage = "https://joegaudet.com/veneer/"
+Homepage = "https://ember-workbench.dev/veneer/"
 Source = "https://github.com/joegaudet/veneer"
 
 [tool.hatch.build.targets.wheel]

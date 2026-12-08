@@ -1,6 +1,6 @@
 # @veneer-ts/codemod
 
-The `veneer` command moves an Ember app to [Veneer](https://joegaudet.com/veneer/), and moves it
+The `veneer` command moves an Ember app to [Veneer](https://ember-workbench.dev/veneer/), and moves it
 back. For each file that `veneer adopt` changes, it writes a test in the app. The test shows that
 the change is safe.
 

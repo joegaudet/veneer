@@ -8,3 +8,7 @@ allowBuilds:
   deno: false
   esbuild: true
   workerd: false
+
+# One Playwright: @harnessed-ts/playwright needs @playwright/test, and `next` takes it as a peer.
+overrides:
+  '@playwright/test': 1.63.0

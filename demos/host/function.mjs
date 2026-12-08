@@ -14,7 +14,7 @@ let listener
 export default function handler(request, response) {
   listener ??= getRequestListener(
     createHost({
-      // The explainers are at ember-workbench.dev/veneer/ and, for old links, joegaudet.com/veneer/.
+      // The explainers are at ember-workbench.dev/veneer/ and, for old links, ember-workbench.dev/veneer/.
       parentOrigin:
         process.env['DEMO_PARENT_ORIGIN'] ?? 'https://ember-workbench.dev https://joegaudet.com',
       ...sidecarSettings(process.env),
