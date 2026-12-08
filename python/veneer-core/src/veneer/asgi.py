@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping
+from dataclasses import replace
 from typing import Any
 from urllib.parse import quote
 
@@ -168,15 +169,28 @@ async def read_body(receive: Receive, limit: int) -> bytes | None:
             return b"".join(chunks)
 
 
-def functions(registry: Any, app: Any, *, allowed_origins: Iterable[str] = ()) -> Any:
+def functions(
+    registry: Any,
+    app: Any,
+    *,
+    allowed_origins: Iterable[str] = (),
+    config: Config | None = None,
+    context: Callable[[Scope], Any] | None = None,
+) -> Any:
     """An ASGI app that serves `POST /_veneer/fn/<name>` with the server functions of
     `registry` (a `veneer.functions.Functions`), and sends each other request to `app`. It does
     the checks of `veneer.wsgi.functions()`. A function gets the scope and its args, and
     `registry.refresh(scope)` asks for a refresh. A sync function runs in a thread.
+
+    A function of the JS manifest goes to the sidecar of `config`, as in
+    `veneer.wsgi.functions()`, with the async client. `context(scope)` gives the context; it
+    can be a sync or an async function.
     """
     from . import functions as fn
 
     allowed = tuple(allowed_origins)
+    config = config or Config()
+    client = replace(config, timeout=config.function_timeout).async_client()
 
     async def call(scope: Scope, receive: Receive, name: str) -> fn.Answer:
         headers = request_headers(scope)
@@ -188,6 +202,8 @@ def functions(registry: Any, app: Any, *, allowed_origins: Iterable[str] = ()) -
         args = fn.read_args(entry, await read_body(receive, fn.MAX_BODY_BYTES))
         if isinstance(args, fn.Answer):
             return args
+        if entry.runtime == "js":
+            return await fn.forward_async(client, entry, args, context, scope)
         return await fn.run_async(entry, scope, args)
 
     async def asgi_app(scope: Scope, receive: Receive, send: Send) -> None:

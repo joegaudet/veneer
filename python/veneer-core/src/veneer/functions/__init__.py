@@ -26,12 +26,17 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import json
 import logging
+import os
 import typing
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from dataclasses import dataclass
 from typing import Any
 
+from ..errors import Unavailable
+from ..state import Encoder, to_json
+from .manifest import ManifestError, read_js_manifest
 from .schema import SchemaError, json_schema
 from .wire import (
     MAX_BODY_BYTES,
@@ -54,6 +59,7 @@ __all__ = [
     "Answer",
     "Entry",
     "Functions",
+    "ManifestError",
     "SchemaError",
 ]
 
@@ -88,21 +94,29 @@ FAILED = _refusal(500, "failed")
 
 @dataclass(frozen=True)
 class Entry:
-    """One declared function: its wire name, the Python function, and its schemas."""
+    """One declared function: its wire name, the Python function, and its schemas. A function
+    of the JS manifest has the runtime `"js"`, no `fn` and no `model`: the sidecar runs it.
+    """
 
     name: str
-    fn: Callable[..., Any]
+    fn: Callable[..., Any] | None
     #: The Pydantic type of the `args` parameter, or None for a function with no args.
     model: Any
     args: dict[str, Any]
     result: dict[str, Any]
+    runtime: str = "host"
 
     @property
     def is_async(self) -> bool:
         return inspect.iscoroutinefunction(self.fn)
 
     def manifest(self) -> dict[str, Any]:
-        return {"name": self.name, "runtime": "host", "args": self.args, "result": self.result}
+        return {
+            "name": self.name,
+            "runtime": self.runtime,
+            "args": self.args,
+            "result": self.result,
+        }
 
 
 def _canonical(value: Any, key: str = "") -> Any:
@@ -114,10 +128,31 @@ def _canonical(value: Any, key: str = "") -> Any:
 
 
 class Functions:
-    """A registry of server functions. `@functions.function` declares one function."""
+    """A registry of server functions. `@functions.function` declares one function.
 
-    def __init__(self) -> None:
+    `js_manifest` is the path of the JS manifest (`veneer manifest <module> --runtime js`): the
+    functions that the render sidecar runs. See `load_js_manifest()`.
+    """
+
+    def __init__(self, *, js_manifest: str | os.PathLike[str] | None = None) -> None:
         self.entries: dict[str, Entry] = {}
+        if js_manifest is not None:
+            self.load_js_manifest(js_manifest)
+
+    def load_js_manifest(self, path: str | os.PathLike[str]) -> None:
+        """Adds the functions of the JS manifest at `path`. A call of one of them goes to the
+        sidecar (`POST /function`) after the checks of the host, and the manifest of the
+        registry has them. A bad file is a `ManifestError`, and a name that the registry has
+        already is a `ValueError`: the host stops at boot.
+        """
+        entries = read_js_manifest(path)
+        for item in entries:
+            if item["name"] in self.entries:
+                raise ValueError(f"two server functions have the name {item['name']}")
+        for item in entries:
+            self.entries[item["name"]] = Entry(
+                item["name"], None, None, item["args"], item["result"], "js"
+            )
 
     def function(self, fn: Callable[..., Any]) -> Callable[..., Any]:
         """Declares `fn` as a server function, and returns it as it is.
@@ -199,8 +234,8 @@ def lookup(functions: Functions, name: str, content_type: str | None) -> Entry |
 
 def read_args(entry: Entry, body: bytes | None) -> Any:
     """The args of a call, as the function gets them (a Pydantic model, or None for a function
-    with no args), or the `Answer` of a refusal. `body` is None when the body is larger than
-    `MAX_BODY_BYTES` (413).
+    with no args; the checked dict for a JS function), or the `Answer` of a refusal. `body` is
+    None when the body is larger than `MAX_BODY_BYTES` (413).
     """
     if body is None:
         return TOO_LARGE
@@ -212,6 +247,9 @@ def read_args(entry: Entry, body: bytes | None) -> Any:
         return Answer(
             422, answer_json({"ok": False, "error": {"kind": "invalid", "fields": fields}})
         )
+    if entry.runtime == "js":
+        # The sidecar gets the checked args, with the keys of the wire (kebab case).
+        return value
     args = rename_keys(entry.args, value)
     if entry.model is None:
         return None
@@ -300,3 +338,116 @@ def read_limited(read: Callable[[int], bytes], limit: int = MAX_BODY_BYTES) -> b
         if size > limit:
             return None
         chunks.append(chunk)
+
+
+# ---------- a call of a JS function: the forward to the sidecar ----------
+
+#: A callback of the app that gives the context of a JS function: a JSON object.
+Context = Callable[[Any], Any]
+
+
+def _is_strings(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def is_contract_answer(status: int, body: bytes) -> bool:
+    """True when `body` is the body of the contract for `status` (200, 404, 422 or 500), as
+    `isContractAnswer` of the reference forwarder of `@veneer-ts/ssr` checks it.
+    """
+    try:
+        value = json.loads(body.decode("utf-8"), parse_constant=_refuse_constant)
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(value, dict):
+        return False
+    keys = sorted(value)
+    if status == 200:
+        return (
+            keys == ["ok", "refresh", "value"]
+            and value["ok"] is True
+            and isinstance(value["refresh"], bool)
+        )
+    error = value.get("error")
+    if keys != ["error", "ok"] or value["ok"] is not False or not isinstance(error, dict):
+        return False
+    error_keys = sorted(error)
+    if status == 404:
+        return error_keys == ["kind"] and error["kind"] == "not-found"
+    if status == 500:
+        return error_keys == ["kind"] and error["kind"] == "failed"
+    if status == 422:
+        return (
+            error_keys == ["fields", "kind"]
+            and error["kind"] == "invalid"
+            and isinstance(error["fields"], dict)
+            and all(_is_strings(item) for item in error["fields"].values())
+        )
+    return False
+
+
+def _refuse_constant(name: str) -> Any:
+    raise ValueError(f"{name} is not JSON")
+
+
+def function_body(entry: Entry, args: Any, context: Any, encoder: Encoder = None) -> bytes:
+    """The body of `POST /function` of the sidecar: `{"name", "args", "context"}`. It raises a
+    `TypeError` or a `ValueError` for a context that is not a JSON object.
+    """
+    if not isinstance(context, Mapping):
+        raise TypeError(f"the context must be a JSON object, not {type(context).__name__}")
+    payload = {"name": entry.name, "args": args, "context": dict(context)}
+    return to_json(payload, encoder).encode("utf-8")
+
+
+def _context_failed(entry: Entry, error: Exception) -> Answer:
+    logger.error("the context of the server function %s failed: %r", entry.name, error)
+    return FAILED
+
+
+def relay(entry: Entry, sent: tuple[int, bytes] | Unavailable) -> Answer:
+    """The answer of the host for the answer of the sidecar: its status and its bytes when they
+    are the contract. Each other answer, and no answer, gives 500 and one log line. The log
+    line never has the token: the message of `Unavailable` has only the URL and the cause.
+    """
+    if isinstance(sent, Unavailable):
+        logger.error("the sidecar call of the server function %s failed: %s", entry.name, sent)
+        return FAILED
+    status, body = sent
+    if is_contract_answer(status, body):
+        return Answer(status, body)
+    logger.error("the sidecar answered %s for the server function %s", status, entry.name)
+    return FAILED
+
+
+def forward(client: Any, entry: Entry, args: Any, context: Context | None, target: Any) -> Answer:
+    """Sends a call of a JS function to the sidecar with the sync client (`veneer.Client`), in
+    a sync host (WSGI, Django). `context(target)` gives the context; None gives `{}`.
+    """
+    try:
+        value = {} if context is None else context(target)
+        body = function_body(entry, args, value, client.encoder)
+    except Exception as error:
+        return _context_failed(entry, error)
+    try:
+        return relay(entry, client.function(body))
+    except Unavailable as error:
+        return relay(entry, error)
+
+
+async def forward_async(
+    client: Any, entry: Entry, args: Any, context: Context | None, target: Any
+) -> Answer:
+    """The async form of `forward()`, with `veneer.aio.AsyncClient`. The context callback can
+    be sync or async.
+    """
+    try:
+        value = {} if context is None else context(target)
+        if inspect.isawaitable(value):
+            value = await value
+        body = function_body(entry, args, value, client.encoder)
+    except Exception as error:
+        return _context_failed(entry, error)
+    try:
+        return relay(entry, await client.function(body))
+    except Unavailable as error:
+        return relay(entry, error)

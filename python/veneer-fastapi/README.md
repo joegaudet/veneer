@@ -119,6 +119,39 @@ async def post_detail(request: Request, id: int):
   the sidecar. This is an error of the host, so there is no fallback. A 401 also raises
   `RenderError`: the message tells that the client has no token, or that its token is incorrect.
 
+## JS server functions
+
+The sidecar runs functions only with a token (`--token-file <path>` or
+`VENEER_SIDECAR_TOKEN`), because a function trusts the context that the host sends.
+
+A server function can run in the render sidecar, in JavaScript (`veneer-sidecar --functions
+<module>`). Load its manifest (`veneer manifest <module> --runtime js`) before you make the
+router:
+
+```python
+from veneer_fastapi import Config, functions
+
+functions.load_js_manifest("frontend/js-functions.json")
+app.include_router(
+    functions.router(
+        config=Config(function_timeout=12),
+        context=lambda request: {"user": request.session.get("user_id")},
+    )
+)
+```
+
+- A bad file raises `ManifestError`, and a name that is also a Python function raises
+  `ValueError`. `python -m veneer.functions <module>` writes one manifest with the two kinds of
+  function.
+- The route does each check first (the Origin, the name, the content type, the size, the body and
+  the args, with the schema of the JS manifest). Then it calls `context` with the request (a sync
+  or an async function; with no `context`, the context is `{}`), and posts
+  `{"name", "args", "context"}` to `POST /function` of the sidecar of `config`, with its token.
+- The route gives the client the status and the body of the sidecar when they are the contract
+  (200, 404, 422 or 500). Each other answer (401, 503, a refused connection, no answer in
+  `function_timeout`) and a context that is not a JSON object give 500
+  `{"ok":false,"error":{"kind":"failed"}}` and one log line on the logger `veneer`, with no token.
+
 ## The document
 
 The core package writes the document with `veneer.document()`. It has the same bytes as

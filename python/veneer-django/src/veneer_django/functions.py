@@ -11,8 +11,10 @@ urlpatterns = [path("_veneer/fn/<str:name>", veneer_django.functions_view)]
 ```
 
 The core package (`veneer.functions`) does the checks and the answers. This module adds the
-CSRF check of Django. The app config imports the `functions` module of each installed app, so
-`manage.py veneer_functions` and the view know each function.
+CSRF check of Django. A function of the JS manifest (the setting
+`VENEER["JS_FUNCTIONS_MANIFEST"]`) goes to the sidecar, with the context of
+`VENEER["FUNCTION_CONTEXT"]`. The app config imports the `functions` module of each installed
+app, so `manage.py veneer_functions` and the view know each function.
 """
 
 from __future__ import annotations
@@ -20,11 +22,16 @@ from __future__ import annotations
 from typing import Any
 
 from django.conf import settings
+from django.core.serializers.json import DjangoJSONEncoder
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
 from django.middleware.csrf import CsrfViewMiddleware
+from django.utils.module_loading import import_string
 from django.views.decorators.csrf import csrf_exempt
+from veneer import Client
 from veneer import functions as fn
 from veneer.functions import Functions
+
+from .conf import veneer_settings
 
 #: The server functions of the Django project.
 registry = Functions()
@@ -67,4 +74,31 @@ def functions_view(request: HttpRequest, name: str) -> HttpResponse:
     args: Any = fn.read_args(entry, fn.read_limited(request.read))
     if isinstance(args, fn.Answer):
         return _response(args)
+    if entry.runtime == "js":
+        return _response(_forward(entry, args, request))
     return _response(fn.run(entry, request, args))
+
+
+def _forward(entry: fn.Entry, args: Any, request: HttpRequest) -> fn.Answer:
+    """Sends a call of a JS function to the sidecar of the setting `VENEER`."""
+    config = veneer_settings()
+    client = Client(
+        config["SIDECAR_URL"],
+        timeout=config["FUNCTION_TIMEOUT"],
+        encoder=DjangoJSONEncoder,
+        token=config["TOKEN"],
+    )
+    return fn.forward(client, entry, args, _context(config["FUNCTION_CONTEXT"]), request)
+
+
+def _context(setting: Any) -> Any:
+    """The context callback of the setting. A dotted path is imported in the callback, so a bad
+    path gives 500 and a log line, as a bad context does.
+    """
+    if not isinstance(setting, str):
+        return setting
+
+    def imported(request: HttpRequest) -> Any:
+        return import_string(setting)(request)
+
+    return imported

@@ -12,6 +12,9 @@ async def create_comment(args: NewComment, user: User = Depends(current_user)) -
 app.include_router(functions.router(allowed_origins=["https://blog.example"]))
 ```
 
+A function of the JS manifest (`functions.load_js_manifest(path)`) goes to the sidecar of the
+`config` of `router()`, with the context that its `context(request)` gives.
+
 The core package (`veneer.functions`) does the checks and the answers. Each function gets one
 route, so FastAPI gives it its dependencies. The route class does each check before FastAPI
 solves the dependencies, so a dependency runs only for a call that passed the checks. See
@@ -24,14 +27,16 @@ import inspect
 import typing
 from collections.abc import Callable, Coroutine, Iterable
 from contextvars import ContextVar
+from dataclasses import replace
 from typing import Any
 
 import veneer.asgi
 from fastapi import APIRouter, Request, Response
 from fastapi.routing import APIRoute
 from starlette.concurrency import run_in_threadpool
+from veneer import Config
 from veneer import functions as fn
-from veneer.functions import Entry, Functions
+from veneer.functions import Context, Entry, Functions
 
 #: The refresh flag of the call that runs now: a list, so a sync function in a thread of the
 #: threadpool (which runs in a copy of the context) sets the same flag.
@@ -112,6 +117,17 @@ def _endpoint(entry: Entry) -> Callable[..., Any]:
     return endpoint
 
 
+def _js_endpoint(entry: Entry, client: Any, context: Context | None) -> Callable[..., Any]:
+    """The endpoint of one function of the JS manifest: the forward to the sidecar."""
+
+    async def endpoint(veneer_request: Request) -> Response:
+        args = veneer_request.state.veneer_args
+        return _response(await fn.forward_async(client, entry, args, context, veneer_request))
+
+    endpoint.veneer_name = entry.name
+    return endpoint
+
+
 async def _not_declared(name: str) -> Response:
     return _response(fn.NOT_FOUND)
 
@@ -130,17 +146,33 @@ class FastAPIFunctions(Functions):
         except LookupError:
             raise RuntimeError("functions.refresh() runs only in a server function") from None
 
-    def router(self, *, allowed_origins: Iterable[str] = ()) -> APIRouter:
+    def router(
+        self,
+        *,
+        allowed_origins: Iterable[str] = (),
+        config: Config | None = None,
+        context: Context | None = None,
+    ) -> APIRouter:
         """A router with `POST /_veneer/fn/<name>` for each declared function. The Origin must
         be the site of the request or one of `allowed_origins`, and the header
         `Veneer-Function: 1` is necessary: a call with no Origin gets 403. Declare the
-        functions before you call this method.
+        functions, and load the JS manifest, before you call this method.
+
+        A function of the JS manifest goes to the sidecar of `config` (its `sidecar_url`, its
+        `token` and its `function_timeout`; the default is `Config()`). `context(request)`
+        gives its context: a JSON object. It can be a sync or an async function. With no
+        `context`, the context is `{}`.
         """
         attributes = {"registry": self, "allowed_origins": tuple(allowed_origins)}
         router = APIRouter(route_class=type("VeneerRoute", (_Route,), attributes))
+        config = config or Config()
+        client = replace(config, timeout=config.function_timeout).async_client()
         for entry in self.entries.values():
             path = fn.PREFIX + entry.name
-            router.add_api_route(path, _endpoint(entry), methods=["POST"], include_in_schema=False)
+            endpoint = (
+                _js_endpoint(entry, client, context) if entry.runtime == "js" else _endpoint(entry)
+            )
+            router.add_api_route(path, endpoint, methods=["POST"], include_in_schema=False)
         catch_all = fn.PREFIX + "{name:path}"
         router.add_api_route(catch_all, _not_declared, methods=["POST"], include_in_schema=False)
         return router

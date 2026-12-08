@@ -1,0 +1,165 @@
+"""The reader of a manifest file: a port of `parseManifest` in `packages/ssr/src/functions.ts`,
+with the same messages. A host reads the JS manifest (`veneer manifest <module> --runtime js`)
+with `read_js_manifest()`, and merges its entries into its own manifest.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from typing import Any
+
+from .wire import _has_type, is_function_name
+
+TYPE_NAMES = ["string", "integer", "number", "boolean", "null", "array", "object"]
+_KEYS = {
+    "string": ["minLength", "maxLength"],
+    "integer": ["minimum", "maximum"],
+    "number": ["minimum", "maximum"],
+    "boolean": [],
+    "null": [],
+    "array": ["items", "minItems", "maxItems"],
+    "object": ["properties", "required", "additionalProperties"],
+}
+_COUNTS = ["minLength", "maxLength", "minItems", "maxItems"]
+_PAIRS = [("minLength", "maxLength"), ("minimum", "maximum"), ("minItems", "maxItems")]
+
+
+class ManifestError(ValueError):
+    """A manifest that does not keep the contract. The message names the path."""
+
+
+def _is_count(value: Any) -> bool:
+    return _has_type("integer", value) and value >= 0
+
+
+def _read_schema(value: Any, path: str) -> None:
+    """Checks that `value` is a schema of the subset. It raises a `ManifestError` with the path."""
+
+    def fail(message: str) -> ManifestError:
+        return ManifestError(f"{path}: {message}")
+
+    if not isinstance(value, dict):
+        raise fail("a schema must be an object")
+    if "enum" in value:
+        for key in value:
+            if key != "enum":
+                raise fail(f'an enum has no key "{key}"')
+        values = value["enum"]
+        if not isinstance(values, list) or not values:
+            raise fail("enum must be a list of values")
+        for item in values:
+            if not isinstance(item, str) and not _has_type("integer", item):
+                raise fail("each enum value must be a string or an integer")
+        if len(set(values)) != len(values):
+            raise fail("enum has a value two times")
+        return
+    if "type" not in value:
+        key = next(iter(value), None)
+        raise fail(
+            "a schema must have a type or an enum"
+            if key is None
+            else f'a schema has no key "{key}"'
+        )
+    kind = value["type"]
+    pair = isinstance(kind, list) and len(kind) == 2 and kind[1] == "null" and kind[0] != "null"
+    name = kind[0] if pair else kind
+    if name not in TYPE_NAMES:
+        raise fail(f'type must be one of {", ".join(TYPE_NAMES)}, or [<type>, "null"]')
+    if isinstance(kind, list) and not pair:
+        raise fail('type can be a list only as [<type>, "null"]')
+    for key in value:
+        if key != "type" and key not in _KEYS[name]:
+            raise fail(f'a schema of type {name} has no key "{key}"')
+    for key in _COUNTS:
+        if key in value and not _is_count(value[key]):
+            raise fail(f"{key} must be an integer of 0 or more")
+    for key in ("minimum", "maximum"):
+        if key in value and not _has_type("number", value[key]):
+            raise fail(f"{key} must be a number")
+    for low, high in _PAIRS:
+        if low in value and high in value and value[low] > value[high]:
+            raise fail(f"{low} must not be more than {high}")
+    if name == "array":
+        if "items" not in value:
+            raise fail("an array schema must have items")
+        _read_schema(value["items"], f"{path}.items")
+    if name == "object":
+        if value.get("additionalProperties") is not False:
+            raise fail("additionalProperties must be false")
+        properties = value.get("properties")
+        if not isinstance(properties, dict):
+            raise fail("properties must be an object")
+        required = value.get("required")
+        if not isinstance(required, list):
+            raise fail("required must be a list")
+        for key, child in properties.items():
+            if not is_function_name(key):
+                raise fail(f'property "{key}" must be in kebab case')
+            _read_schema(child, f"{path}.properties.{key}")
+        for key in required:
+            if not isinstance(key, str) or key not in properties:
+                raise fail(f'required has "{key}", not a property')
+        if len(set(required)) != len(required):
+            raise fail("required has a key two times")
+
+
+def parse_manifest(value: Any) -> dict[str, Any]:
+    """Checks a manifest and each schema in it, and returns it. It raises a `ManifestError` that
+    names the path, for example `create-comment.args.properties.body: …`.
+    """
+    if not isinstance(value, dict):
+        raise ManifestError("a manifest must be an object")
+    for key in value:
+        if key not in ("version", "functions"):
+            raise ManifestError(f'a manifest has no key "{key}"')
+    if value.get("version") != 1 or not _has_type("integer", value.get("version")):
+        raise ManifestError("version must be 1")
+    entries = value.get("functions")
+    if not isinstance(entries, list):
+        raise ManifestError("functions must be a list")
+    seen: set[str] = set()
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            raise ManifestError(f"functions.{index} must be an object")
+        name = entry.get("name")
+        if not is_function_name(name):
+            raise ManifestError(f"functions.{index}: name must be in kebab case")
+        for key in entry:
+            if key not in ("name", "runtime", "args", "result"):
+                raise ManifestError(f'{name}: a function has no key "{key}"')
+        if name in seen:
+            raise ManifestError(f"two functions have the name {name}")
+        seen.add(name)
+        if entry.get("runtime") not in ("host", "js"):
+            raise ManifestError(f'{name}: runtime must be "host" or "js"')
+        _read_schema(entry.get("args"), f"{name}.args")
+        if entry["args"].get("type") != "object":
+            raise ManifestError(f"{name}.args: args must be an object schema that cannot be null")
+        _read_schema(entry.get("result"), f"{name}.result")
+    return value
+
+
+def _refuse_constant(name: str) -> Any:
+    raise ValueError(f"{name} is not JSON")
+
+
+def read_js_manifest(path: str | os.PathLike[str]) -> list[dict[str, Any]]:
+    """The entries of the JS manifest file at `path`. Each entry must have `"runtime": "js"`.
+    It raises a `ManifestError` with the path of the file, so the host stops at boot.
+    """
+    try:
+        with open(path, encoding="utf-8") as file:
+            value = json.loads(file.read(), parse_constant=_refuse_constant)
+    except (OSError, ValueError) as error:
+        raise ManifestError(
+            f"{path}: the JS manifest is not JSON or cannot be read: {error}"
+        ) from error
+    try:
+        entries = parse_manifest(value)["functions"]
+        for entry in entries:
+            if entry["runtime"] != "js":
+                raise ManifestError(f'{entry["name"]}: runtime must be "js" in a JS manifest')
+    except ManifestError as error:
+        raise ManifestError(f"{path}: {error}") from None
+    return entries

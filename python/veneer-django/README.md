@@ -49,6 +49,9 @@ VENEER = {
     "FORWARD_HEADERS": ["accept-language"],
     "FALLBACK": True,
     "TEMPLATE": "veneer/page.html",
+    "JS_FUNCTIONS_MANIFEST": None,
+    "FUNCTION_CONTEXT": None,
+    "FUNCTION_TIMEOUT": 12,
 }
 ```
 
@@ -62,6 +65,22 @@ VENEER = {
 - `FALLBACK`: when the sidecar is not available, send the page with no server HTML. See
   [The fallback](#the-fallback).
 - `TEMPLATE`: the template of the page.
+- `JS_FUNCTIONS_MANIFEST`: the path of the JS manifest (`veneer manifest <module> --runtime js`):
+  the server functions that the sidecar runs. The app reads the file when it starts. A bad file
+  raises `ManifestError`, and a name that is also a Python function raises `ValueError`.
+  `manage.py veneer_functions` writes one manifest with the two kinds of function.
+- `FUNCTION_CONTEXT`: a callable, or the dotted path of a callable, that gets the request and
+  gives the context of a JS function: a JSON object, for example `{"user": request.user.pk}`.
+  `None` gives `{}`.
+- `FUNCTION_TIMEOUT`: the time, in seconds, to wait for the sidecar for a call of a JS function.
+  The sidecar stops a function after 10 s, so the default is more.
+
+A call of a JS function gets each check of the view first: the CSRF token, the name, the content
+type, the size, the body and the args (422, with the schema of the JS manifest). Then the view
+posts `{"name", "args", "context"}` to `POST /function` of the sidecar, with the token. It gives
+the client the status and the body of the sidecar when they are the contract (200, 404, 422 or
+500). Each other answer, and a context that is not a JSON object, gives 500
+`{"ok":false,"error":{"kind":"failed"}}` and one log line on the logger `veneer`, with no token.
 
 An unknown key raises `ImproperlyConfigured`.
 

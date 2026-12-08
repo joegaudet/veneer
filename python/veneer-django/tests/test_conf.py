@@ -15,6 +15,9 @@ def test_the_defaults(monkeypatch):
         "FORWARD_HEADERS": ["accept-language"],
         "FALLBACK": True,
         "TEMPLATE": "veneer/page.html",
+        "JS_FUNCTIONS_MANIFEST": None,
+        "FUNCTION_CONTEXT": None,
+        "FUNCTION_TIMEOUT": 12,
     }
 
 

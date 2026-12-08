@@ -18,6 +18,7 @@ from __future__ import annotations
 import http
 import logging
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import replace
 from typing import Any
 from urllib.parse import quote
 
@@ -206,7 +207,12 @@ def _read_body(environ: Environ) -> bytes | None:
 
 
 def functions(
-    registry: Any, app: Callable[..., Any], *, allowed_origins: Iterable[str] = ()
+    registry: Any,
+    app: Callable[..., Any],
+    *,
+    allowed_origins: Iterable[str] = (),
+    config: Config | None = None,
+    context: Callable[[Environ], Any] | None = None,
 ) -> Callable[..., Any]:
     """A WSGI app that serves `POST /_veneer/fn/<name>` with the server functions of
     `registry` (a `veneer.functions.Functions`), and sends each other request to `app`.
@@ -215,10 +221,17 @@ def functions(
     `Veneer-Function: 1` is necessary: a call with no Origin gets 403. Then the declared name
     (404), the content type (415), the size (413), the body (400) and the args (422). A
     function gets the environ and its args, and `registry.refresh(environ)` asks for a refresh.
+
+    A function of the JS manifest of the registry goes to the sidecar of `config` (its
+    `sidecar_url`, its `token` and its `function_timeout`), with the context that
+    `context(environ)` gives: a JSON object, for example `{"user": 3}`. With no `context`, the
+    context is `{}`.
     """
     from . import functions as fn
 
     allowed = tuple(allowed_origins)
+    config = config or Config()
+    client = replace(config, timeout=config.function_timeout).client()
 
     def call(environ: Environ, name: str) -> fn.Answer:
         headers = request_headers(environ)
@@ -230,6 +243,8 @@ def functions(
         args = fn.read_args(entry, _read_body(environ))
         if isinstance(args, fn.Answer):
             return args
+        if entry.runtime == "js":
+            return fn.forward(client, entry, args, context, environ)
         return fn.run(entry, environ, args)
 
     def wsgi_app(environ: Environ, start_response: StartResponse) -> Iterable[bytes]:
