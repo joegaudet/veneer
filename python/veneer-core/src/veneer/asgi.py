@@ -17,7 +17,7 @@ async def app(scope, receive, send):
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any
 from urllib.parse import quote
 
@@ -30,6 +30,7 @@ logger = logging.getLogger("veneer")
 
 Scope = Mapping[str, Any]
 Send = Callable[[dict[str, Any]], Awaitable[None]]
+Receive = Callable[[], Awaitable[dict[str, Any]]]
 
 
 def request_url(scope: Scope) -> str:
@@ -120,3 +121,67 @@ async def island(
         fallback=config.fallback,
         logger=logger,
     )
+
+
+def site(scope: Scope) -> str:
+    """The origin of the site of the request: the scheme and the host, for example
+    `https://blog.example`.
+    """
+    host = request_headers(scope).get("host")
+    if host is None:
+        server = scope.get("server") or ("", None)
+        host = server[0] if server[1] is None else f"{server[0]}:{server[1]}"
+    return f"{scope.get('scheme', 'http')}://{host}"
+
+
+async def read_body(receive: Receive, limit: int) -> bytes | None:
+    """The body of the request, or None when it has more than `limit` bytes. It stops at the
+    first chunk over the limit, so a large body is not read into memory.
+    """
+    chunks: list[bytes] = []
+    size = 0
+    while True:
+        message = await receive()
+        if message["type"] != "http.request":
+            return b"".join(chunks)
+        chunk = message.get("body", b"")
+        size += len(chunk)
+        if size > limit:
+            return None
+        chunks.append(chunk)
+        if not message.get("more_body", False):
+            return b"".join(chunks)
+
+
+def functions(registry: Any, app: Any, *, allowed_origins: Iterable[str] = ()) -> Any:
+    """An ASGI app that serves `POST /_veneer/fn/<name>` with the server functions of
+    `registry` (a `veneer.functions.Functions`), and sends each other request to `app`. It does
+    the checks of `veneer.wsgi.functions()`. A function gets the scope and its args, and
+    `registry.refresh(scope)` asks for a refresh. A sync function runs in a thread.
+    """
+    from . import functions as fn
+
+    allowed = tuple(allowed_origins)
+
+    async def call(scope: Scope, receive: Receive, name: str) -> fn.Answer:
+        headers = request_headers(scope)
+        if not fn.origin_host_check(headers, site(scope), allowed):
+            return fn.FORBIDDEN
+        entry = fn.lookup(registry, name, headers.get("content-type"))
+        if isinstance(entry, fn.Answer):
+            return entry
+        args = fn.read_args(entry, await read_body(receive, fn.MAX_BODY_BYTES))
+        if isinstance(args, fn.Answer):
+            return args
+        return await fn.run_async(entry, scope, args)
+
+    async def asgi_app(scope: Scope, receive: Receive, send: Send) -> None:
+        path = scope.get("path", "")
+        if scope["type"] != "http" or scope["method"] != "POST" or not path.startswith(fn.PREFIX):
+            await app(scope, receive, send)
+            return
+        answer = await call(scope, receive, path[len(fn.PREFIX) :])
+        length = ("content-length", str(len(answer.body)))
+        await _send(send, answer.status, [*fn.HEADERS, length], answer.body)
+
+    return asgi_app

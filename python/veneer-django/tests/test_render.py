@@ -21,7 +21,9 @@ def page(response):
     return response.content.decode("utf-8")
 
 
-def test_success_renders_the_page_with_the_head_the_body_and_the_state(veneer, sidecar, rf):
+def test_success_renders_the_page_with_the_head_the_body_and_the_state(
+    veneer, sidecar, rf, csrf_token
+):
     result = sidecar.answer_result()
     response = veneer_django.render(rf.get("/posts/1"), {"post": {"id": 1, "title": "Post 1"}})
     assert response.status_code == 200
@@ -30,7 +32,7 @@ def test_success_renders_the_page_with_the_head_the_body_and_the_state(veneer, s
     head = html[html.index("<head>") : html.index("</head>")]
     assert result["head"] in head
     assert f'<div id="veneer-root">{result["body"]}</div>' in html
-    assert state_script(result["state"]) in html
+    assert state_script({**result["state"], "csrf": csrf_token}) in html
     assert html.index("veneer-root") < html.index('id="veneer-state"') < html.index("</body>")
 
 
@@ -190,14 +192,15 @@ def no_sidecar(settings, refused_url):
     return settings.VENEER
 
 
-def test_fallback_renders_an_empty_root_and_the_state(no_sidecar, rf, caplog):
+def test_fallback_renders_an_empty_root_and_the_state(no_sidecar, rf, caplog, csrf_token):
     props = {"post": {"id": 1, "title": "Post 1"}}
     with caplog.at_level(logging.WARNING, logger="veneer_django"):
         response = veneer_django.render(rf.get("/posts/1", {"tab": "comments"}), props)
     assert response.status_code == 200
     html = page(response)
     assert '<div id="veneer-root"></div>' in html
-    assert state_script({"url": "/posts/1?tab=comments", "props": props}) in html
+    state = {"url": "/posts/1?tab=comments", "props": props, "csrf": csrf_token}
+    assert state_script(state) in html
     [record] = caplog.records
     assert record.levelno == logging.WARNING
     assert record.name == "veneer_django"
@@ -208,11 +211,11 @@ def test_fallback_keeps_the_status_argument(no_sidecar, rf):
     assert veneer_django.render(rf.get("/posts/9"), status=404).status_code == 404
 
 
-def test_fallback_on_a_500_of_the_sidecar(veneer, sidecar, rf):
+def test_fallback_on_a_500_of_the_sidecar(veneer, sidecar, rf, csrf_token):
     sidecar.answer_json(500, {"error": "the render failed"})
     response = veneer_django.render(rf.get("/"), {"a": 1})
     assert response.status_code == 200
-    assert state_script({"url": "/", "props": {"a": 1}}) in page(response)
+    assert state_script({"url": "/", "props": {"a": 1}, "csrf": csrf_token}) in page(response)
 
 
 def test_without_fallback_unavailable_goes_up(settings, refused_url, rf):
@@ -221,7 +224,7 @@ def test_without_fallback_unavailable_goes_up(settings, refused_url, rf):
         veneer_django.render(rf.get("/"))
 
 
-def test_fallback_with_props_that_are_a_mapping_but_not_a_dict(no_sidecar, rf):
+def test_fallback_with_props_that_are_a_mapping_but_not_a_dict(no_sidecar, rf, csrf_token):
     props = types.MappingProxyType({"a": 1})
     response = veneer_django.render(rf.get("/"), props)
-    assert state_script({"url": "/", "props": {"a": 1}}) in page(response)
+    assert state_script({"url": "/", "props": {"a": 1}, "csrf": csrf_token}) in page(response)

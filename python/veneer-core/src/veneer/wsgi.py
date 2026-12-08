@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import http
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 from urllib.parse import quote
 
@@ -151,3 +151,76 @@ def island(
         fallback=config.fallback,
         logger=logger,
     )
+
+
+def site(environ: Environ) -> str:
+    """The origin of the site of the request: the scheme and the host, as a browser sends it in
+    the Origin header, for example `https://blog.example`.
+    """
+    scheme = environ.get("wsgi.url_scheme", "http")
+    host = environ.get("HTTP_HOST")
+    if not host:
+        port = environ.get("SERVER_PORT", "")
+        default = port == ("443" if scheme == "https" else "80")
+        host = environ.get("SERVER_NAME", "") + ("" if default or not port else f":{port}")
+    return f"{scheme}://{host}"
+
+
+def _read_body(environ: Environ) -> bytes | None:
+    from .functions import read_limited
+
+    stream = environ["wsgi.input"]
+    if environ.get("wsgi.input_terminated"):
+        return read_limited(stream.read)
+    # PEP 3333: an app must not read more than CONTENT_LENGTH bytes.
+    try:
+        left = max(0, int(environ.get("CONTENT_LENGTH") or 0))
+    except ValueError:
+        left = 0
+
+    def read(size: int) -> bytes:
+        nonlocal left
+        chunk = stream.read(min(size, left)) if left else b""
+        left -= len(chunk)
+        return chunk
+
+    return read_limited(read)
+
+
+def functions(
+    registry: Any, app: Callable[..., Any], *, allowed_origins: Iterable[str] = ()
+) -> Callable[..., Any]:
+    """A WSGI app that serves `POST /_veneer/fn/<name>` with the server functions of
+    `registry` (a `veneer.functions.Functions`), and sends each other request to `app`.
+
+    The Origin must be the site of the request or one of `allowed_origins`, and the header
+    `Veneer-Function: 1` is necessary: a call with no Origin gets 403. Then the declared name
+    (404), the content type (415), the size (413), the body (400) and the args (422). A
+    function gets the environ and its args, and `registry.refresh(environ)` asks for a refresh.
+    """
+    from . import functions as fn
+
+    allowed = tuple(allowed_origins)
+
+    def call(environ: Environ, name: str) -> fn.Answer:
+        headers = request_headers(environ)
+        if not fn.origin_host_check(headers, site(environ), allowed):
+            return fn.FORBIDDEN
+        entry = fn.lookup(registry, name, headers.get("content-type"))
+        if isinstance(entry, fn.Answer):
+            return entry
+        args = fn.read_args(entry, _read_body(environ))
+        if isinstance(args, fn.Answer):
+            return args
+        return fn.run(entry, environ, args)
+
+    def wsgi_app(environ: Environ, start_response: StartResponse) -> Iterable[bytes]:
+        path = environ.get("PATH_INFO", "")
+        if environ.get("REQUEST_METHOD") != "POST" or not path.startswith(fn.PREFIX):
+            return app(environ, start_response)
+        answer = call(environ, path[len(fn.PREFIX) :])
+        length = ("content-length", str(len(answer.body)))
+        start_response(status_line(answer.status), [*fn.HEADERS, length])
+        return [answer.body]
+
+    return wsgi_app

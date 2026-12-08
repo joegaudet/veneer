@@ -1,0 +1,295 @@
+"""Server functions: a Python function that an Ember component calls with a typed import.
+
+```python
+from pydantic import BaseModel, Field
+from veneer.functions import Functions
+
+class NewComment(BaseModel):
+    post_id: int = Field(ge=1)
+    body: str = Field(min_length=1, max_length=2000)
+
+functions = Functions()
+
+@functions.function
+def create_comment(environ, args: NewComment) -> CommentOut:
+    functions.refresh(environ)
+    return CommentOut(...)
+```
+
+`veneer.wsgi.functions()` and `veneer.asgi.functions()` serve `POST /_veneer/fn/<name>`, and
+`python -m veneer.functions <module>[:attr] --out <file>` writes the manifest. Pydantic makes
+only the JSON Schema of the manifest: the Veneer check (`wire.check_args`) checks the args, then
+the args become the Pydantic model. Install `veneer-core[functions]` (Pydantic).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import inspect
+import logging
+import typing
+from collections.abc import Callable, Iterable, Mapping, MutableMapping
+from dataclasses import dataclass
+from typing import Any
+
+from .schema import SchemaError, json_schema
+from .wire import (
+    MAX_BODY_BYTES,
+    PREFIX,
+    CallError,
+    answer_json,
+    check_args,
+    is_function_name,
+    parse_body,
+    pretty_json,
+    rename_keys,
+    shape_result,
+    snake_to_kebab,
+)
+
+__all__ = [
+    "HEADERS",
+    "MAX_BODY_BYTES",
+    "PREFIX",
+    "Answer",
+    "Entry",
+    "Functions",
+    "SchemaError",
+]
+
+#: The logger of the functions that fail.
+logger = logging.getLogger("veneer")
+
+#: The headers of each answer.
+HEADERS = (("content-type", "application/json"), ("cache-control", "no-store"))
+#: The key of a WSGI environ or an ASGI scope that `Functions.refresh()` sets.
+REFRESH_KEY = "veneer.refresh"
+
+
+@dataclass(frozen=True)
+class Answer:
+    """The status and the body bytes of an answer of the endpoint."""
+
+    status: int
+    body: bytes
+
+
+def _refusal(status: int, kind: str) -> Answer:
+    return Answer(status, answer_json({"ok": False, "error": {"kind": kind}}))
+
+
+FORBIDDEN = _refusal(403, "forbidden")
+NOT_FOUND = _refusal(404, "not-found")
+UNSUPPORTED = _refusal(415, "invalid")
+TOO_LARGE = _refusal(413, "invalid")
+BAD_BODY = _refusal(400, "invalid")
+FAILED = _refusal(500, "failed")
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One declared function: its wire name, the Python function, and its schemas."""
+
+    name: str
+    fn: Callable[..., Any]
+    #: The Pydantic type of the `args` parameter, or None for a function with no args.
+    model: Any
+    args: dict[str, Any]
+    result: dict[str, Any]
+
+    @property
+    def is_async(self) -> bool:
+        return inspect.iscoroutinefunction(self.fn)
+
+    def manifest(self) -> dict[str, Any]:
+        return {"name": self.name, "runtime": "host", "args": self.args, "result": self.result}
+
+
+def _canonical(value: Any, key: str = "") -> Any:
+    if isinstance(value, list):
+        return sorted(value) if key == "required" else [_canonical(item) for item in value]
+    if isinstance(value, dict):
+        return {name: _canonical(value[name], name) for name in sorted(value)}
+    return value
+
+
+class Functions:
+    """A registry of server functions. `@functions.function` declares one function."""
+
+    def __init__(self) -> None:
+        self.entries: dict[str, Entry] = {}
+
+    def function(self, fn: Callable[..., Any]) -> Callable[..., Any]:
+        """Declares `fn` as a server function, and returns it as it is.
+
+        The wire name is the name of `fn` in kebab case. The `args` parameter has a Pydantic
+        model (or no `args` parameter: the function has no args). The return annotation gives
+        the result schema: a model, `None`, or a type such as `int`. A type that the schema
+        subset cannot give is an error (`SchemaError`) here, not on a call.
+        """
+        name = snake_to_kebab(fn.__name__)
+        if name in self.entries:
+            raise ValueError(f"two server functions have the name {name}")
+        hints = typing.get_type_hints(fn, include_extras=True)
+        params = inspect.signature(fn).parameters
+        if "return" not in hints:
+            raise SchemaError(f"{name}: the function must have a return annotation")
+        model = hints.get("args") if "args" in params else None
+        if "args" in params and model is None:
+            raise SchemaError(f"{name}.args: the args parameter must have a Pydantic model")
+        args = json_schema(model, f"{name}.args") if model is not None else _no_args()
+        if args.get("type") != "object":
+            raise SchemaError(f"{name}.args: args must be a model that cannot be None")
+        result = json_schema(hints["return"], f"{name}.result", mode="serialization")
+        self.entries[name] = Entry(name, fn, model, args, result)
+        return fn
+
+    def refresh(self, target: Any) -> None:
+        """Asks the client to get the props of the page again after the call. `target` is the
+        WSGI environ, the ASGI scope or the request that the function got.
+        """
+        if isinstance(target, MutableMapping):
+            target[REFRESH_KEY] = True
+        else:
+            target.veneer_refresh = True
+
+    def manifest(self) -> dict[str, Any]:
+        """The manifest: the args and the result schema of each function."""
+        functions = [self.entries[name].manifest() for name in sorted(self.entries)]
+        return {"version": 1, "functions": functions}
+
+    def manifest_json(self) -> str:
+        """The bytes of the manifest file, as `manifestJson` of `@veneer-ts/ssr` writes them."""
+        return pretty_json(_canonical(self.manifest())) + "\n"
+
+
+def _no_args() -> dict[str, Any]:
+    return {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
+
+
+# ---------- the steps of a call, in the order of the contract ----------
+
+
+def origin_allowed(origin: str | None, site: str, allowed_origins: Iterable[str] = ()) -> bool:
+    """True when the Origin is the site (scheme and host) or a configured origin. A host that
+    checks the Origin refuses a call with no Origin.
+    """
+    return origin is not None and (origin == site or origin in allowed_origins)
+
+
+def origin_host_check(
+    headers: Mapping[str, str], site: str, allowed_origins: Iterable[str] = ()
+) -> bool:
+    """The checks of a host with no CSRF token: the Origin, then `Veneer-Function: 1`."""
+    return (
+        origin_allowed(headers.get("origin"), site, allowed_origins)
+        and headers.get("veneer-function") == "1"
+    )
+
+
+def lookup(functions: Functions, name: str, content_type: str | None) -> Entry | Answer:
+    """The declared function of a name (404), then the content type (415)."""
+    entry = functions.entries.get(name) if is_function_name(name) else None
+    if entry is None:
+        return NOT_FOUND
+    if (content_type or "").split(";")[0].strip().lower() != "application/json":
+        return UNSUPPORTED
+    return entry
+
+
+def read_args(entry: Entry, body: bytes | None) -> Any:
+    """The args of a call, as the function gets them (a Pydantic model, or None for a function
+    with no args), or the `Answer` of a refusal. `body` is None when the body is larger than
+    `MAX_BODY_BYTES` (413).
+    """
+    if body is None:
+        return TOO_LARGE
+    try:
+        value, fields = check_args(entry.args, parse_body(body))
+    except CallError:
+        return BAD_BODY
+    if fields:
+        return Answer(
+            422, answer_json({"ok": False, "error": {"kind": "invalid", "fields": fields}})
+        )
+    args = rename_keys(entry.args, value)
+    if entry.model is None:
+        return None
+    from pydantic import TypeAdapter, ValidationError
+
+    try:
+        return TypeAdapter(entry.model).validate_python(args)
+    except ValidationError as error:
+        # The Veneer check passed, so a validator of the model refused the args.
+        fields = {
+            ".".join(str(part).replace("_", "-") for part in item["loc"]): [item["msg"]]
+            for item in error.errors()
+        }
+        return Answer(
+            422, answer_json({"ok": False, "error": {"kind": "invalid", "fields": fields}})
+        )
+
+
+def finish(entry: Entry, value: Any, refresh: bool) -> Answer:
+    """The answer of a function that returned `value`. A value that does not match the result
+    schema gives 500, and a log line.
+    """
+    try:
+        shaped = shape_result(entry.result, value)
+    except ValueError:
+        logger.exception("the server function %s returned a value of the wrong form", entry.name)
+        return FAILED
+    return Answer(200, answer_json({"ok": True, "value": shaped, "refresh": refresh}))
+
+
+def _arguments(entry: Entry, target: Any, args: Any) -> tuple[Any, ...]:
+    return (target,) if entry.model is None else (target, args)
+
+
+def _take_refresh(target: Any) -> bool:
+    if isinstance(target, MutableMapping):
+        return bool(target.pop(REFRESH_KEY, False))
+    return bool(getattr(target, "veneer_refresh", False))
+
+
+def run(entry: Entry, target: Any, args: Any) -> Answer:
+    """Runs a function in a sync host (WSGI, Django). An async function runs in a new event
+    loop. An exception gives 500 and a log line, with no detail in the answer.
+    """
+    try:
+        value = entry.fn(*_arguments(entry, target, args))
+        if inspect.iscoroutine(value):
+            value = asyncio.run(value)
+    except Exception:
+        logger.exception("the server function %s failed", entry.name)
+        return FAILED
+    return finish(entry, value, _take_refresh(target))
+
+
+async def run_async(entry: Entry, target: Any, args: Any) -> Answer:
+    """Runs a function in an async host (ASGI). A sync function runs in a thread."""
+    try:
+        if entry.is_async:
+            value = await entry.fn(*_arguments(entry, target, args))
+        else:
+            value = await asyncio.to_thread(entry.fn, *_arguments(entry, target, args))
+    except Exception:
+        logger.exception("the server function %s failed", entry.name)
+        return FAILED
+    return finish(entry, value, _take_refresh(target))
+
+
+def read_limited(read: Callable[[int], bytes], limit: int = MAX_BODY_BYTES) -> bytes | None:
+    """Reads a body with `read(size)` until the end, or None when it has more than `limit`
+    bytes. It stops at `limit + 1` bytes, so a large body is not read into memory.
+    """
+    chunks: list[bytes] = []
+    size = 0
+    while True:
+        chunk = read(min(65_536, limit + 1 - size))
+        if not chunk:
+            return b"".join(chunks)
+        size += len(chunk)
+        if size > limit:
+            return None
+        chunks.append(chunk)

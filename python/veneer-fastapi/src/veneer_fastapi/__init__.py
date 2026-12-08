@@ -3,6 +3,7 @@
 from veneer import Config, RenderError, Unavailable, UnsafeRedirect, VeneerError
 
 from .responses import island, render
+from .server_functions import functions
 from .templating import install, veneer_island
 
 __all__ = [
@@ -11,6 +12,7 @@ __all__ = [
     "Unavailable",
     "UnsafeRedirect",
     "VeneerError",
+    "functions",
     "install",
     "island",
     "render",

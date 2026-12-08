@@ -17,8 +17,8 @@ def veneer_settings(settings, sidecar):
     return settings.VENEER
 
 
-def test_the_default_template_is_the_document_of_the_core(veneer_settings, sidecar, rf):
+def test_the_default_template_is_the_document_of_the_core(veneer_settings, sidecar, rf, csrf_token):
     result = sidecar.answer_result()
     response = veneer_django.render(rf.get("/posts/1"))
-    page = veneer.Page(200, result["head"], result["body"], result["state"])
+    page = veneer.Page(200, result["head"], result["body"], {**result["state"], "csrf": csrf_token})
     assert response.content.decode("utf-8") == veneer.document(page, root_id="veneer-root")

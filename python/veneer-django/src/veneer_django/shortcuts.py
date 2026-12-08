@@ -15,6 +15,7 @@ import veneer
 from django import shortcuts
 from django.core.exceptions import DisallowedRedirect
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
+from django.middleware.csrf import get_token
 from django.utils.safestring import SafeString, mark_safe
 
 from . import client
@@ -119,6 +120,7 @@ def _page(
         **(context or {}),
         "veneer_head": mark_safe(head),
         "veneer_body": mark_safe(body),
-        "veneer_state": state_script(state),
+        # The client sends the CSRF token in the X-CSRF-Token header of a server function call.
+        "veneer_state": state_script({**state, "csrf": get_token(request)}),
     }
     return shortcuts.render(request, template_name, values, status=status)
