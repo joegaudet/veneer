@@ -125,6 +125,36 @@ export function parseFunctionBody(text: string): { args: Record<string, unknown>
   return { args: body['args'] }
 }
 
+/** A call that a host sends to `POST /function` of the sidecar. */
+export interface ForwardedCall {
+  name: string
+  args: Record<string, unknown>
+  context: Record<string, unknown>
+}
+
+/**
+ * Reads the JSON body of `POST /function` of the sidecar: an object with only the keys `name`
+ * (a string), `args` (an object) and `context` (an object). The args have the depth limit of a
+ * call body. It throws a `FunctionCallError` (400) otherwise. It does not check the name: the
+ * sidecar answers 404 for a name that it does not have.
+ */
+export function parseForwardedCall(body: unknown): ForwardedCall {
+  if (
+    !isPlainObject(body) ||
+    Object.keys(body).sort().join() !== 'args,context,name' ||
+    typeof body['name'] !== 'string' ||
+    !isPlainObject(body['args']) ||
+    !isPlainObject(body['context'])
+  )
+    throw new FunctionCallError(
+      'the body must be an object with the keys name (a string), args (an object) and context (an object)',
+    )
+  // `{"args": …}` of the call body is one level, so the args can have one level less.
+  if (depthOver(body['args'], MAX_FUNCTION_DEPTH - 1))
+    throw new FunctionCallError(`the args have more than ${MAX_FUNCTION_DEPTH - 1} levels`)
+  return { name: body['name'], args: body['args'], context: body['context'] }
+}
+
 // ---------- the schema subset ----------
 
 type TypeName = 'string' | 'integer' | 'number' | 'boolean' | 'null' | 'array' | 'object'

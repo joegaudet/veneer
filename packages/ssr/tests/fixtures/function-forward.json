@@ -1,0 +1,843 @@
+{
+  "about": [
+    "The reference for a Ruby, Python or PHP host that sends a call of a \"js\" function to the render sidecar (POST /function), and for the sidecar itself.",
+    "\"manifest\" is the JS manifest that `veneer manifest <module> --runtime js` writes for the functions of packages/ssr/tests/functions/js-functions.ts. The host merges its entries into the manifest of its own functions (function-manifest.json). A name in both manifests is an error.",
+    "\"sidecar\": the sidecar runs with the functions of js-functions.ts and functionTimeoutMs. Each case is the body of POST /function (with Authorization: Bearer <token> and Content-Type: application/json), then the status and the bytes of the answer.",
+    "\"host\": each case is a call of the client, as in function-calls.json (\"{csrf}\" is a correct CSRF token of the session; the cases pass and fail the same on a host that checks the Origin and on a host that checks the CSRF token), and \"context\", the JSON object that the context callback of the app gives.",
+    "For a \"js\" function, the host does each check of function-calls.json (the Origin or the CSRF token, the name, the content type, the size, the JSON body, the schema with 422) with the schema of the JS manifest. Then it calls the context callback, and posts {\"name\", \"args\", \"context\"} to <sidecar URL>/function: \"args\" are the checked args, in kebab case. \"sidecarRequest\" is that body, or null when the host sends no request. Compare it as parsed JSON: the order of the keys and the escapes of the bytes can be different.",
+    "The request to the sidecar has the headers Authorization: Bearer <token> and Content-Type: application/json. The host never writes the token in a log line or an error message.",
+    "\"sidecarAnswer\" is the answer of a fake sidecar: a status and the body bytes, \"refused\" (the connection is refused) or \"timeout\" (no answer in the time limit of the host client, hostTimeoutMs in the test).",
+    "The host gives the client the status and the body bytes of the sidecar when the status is 200, 404, 422 or 500 and the body has the form of the contract for that status: 200 {\"ok\": true, \"value\": <any>, \"refresh\": <boolean>}; 404 {\"ok\": false, \"error\": {\"kind\": \"not-found\"}}; 422 {\"ok\": false, \"error\": {\"kind\": \"invalid\", \"fields\": {<path>: [<string>, …]}}}; 500 {\"ok\": false, \"error\": {\"kind\": \"failed\"}}. Each other answer (401, 503, 400, an other status, a body that is not JSON or not of that form, a refused connection, a timeout) gives the client 500 {\"ok\":false,\"error\":{\"kind\":\"failed\"}}, and the host logs the cause.",
+    "Each answer to the client has Content-Type: application/json (a charset parameter is permitted) and Cache-Control: no-store."
+  ],
+  "functions": {
+    "echo-js": "Returns its args and \"user\": the user of the context, or null when the context has no user.",
+    "fail-js": "Throws an error with the message \"secret: the sidecar password is hunter2\". The answer must not contain this message.",
+    "refresh-js": "Asks for a refresh and returns null.",
+    "slow-js": "Returns null after 1 second: longer than the time limits of the tests."
+  },
+  "manifest": {
+    "version": 1,
+    "functions": [
+      {
+        "name": "echo-js",
+        "runtime": "js",
+        "args": {
+          "additionalProperties": false,
+          "properties": {
+            "post-id": {
+              "type": "integer"
+            },
+            "text": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": ["text"],
+          "type": "object"
+        },
+        "result": {
+          "additionalProperties": false,
+          "properties": {
+            "post-id": {
+              "type": "integer"
+            },
+            "text": {
+              "type": "string"
+            },
+            "user": {
+              "type": ["string", "null"]
+            }
+          },
+          "required": ["text", "user"],
+          "type": "object"
+        }
+      },
+      {
+        "name": "fail-js",
+        "runtime": "js",
+        "args": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+        },
+        "result": {
+          "type": "null"
+        }
+      },
+      {
+        "name": "refresh-js",
+        "runtime": "js",
+        "args": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+        },
+        "result": {
+          "type": "null"
+        }
+      },
+      {
+        "name": "slow-js",
+        "runtime": "js",
+        "args": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+        },
+        "result": {
+          "type": "null"
+        }
+      }
+    ]
+  },
+  "sidecar": {
+    "token": "the-sidecar-token-of-the-fixture-0123456789",
+    "functionTimeoutMs": 100,
+    "cases": [
+      {
+        "name": "a call that passes, with the user of the context",
+        "body": "{\"name\":\"echo-js\",\"args\":{\"text\":\"Hi\",\"post-id\":3},\"context\":{\"user\":\"ann\"}}",
+        "response": {
+          "status": 200,
+          "body": "{\"ok\":true,\"value\":{\"post-id\":3,\"text\":\"Hi\",\"user\":\"ann\"},\"refresh\":false}"
+        }
+      },
+      {
+        "name": "an empty context: the function gets {}",
+        "body": "{\"name\":\"echo-js\",\"args\":{\"text\":\"Hi\"},\"context\":{}}",
+        "response": {
+          "status": 200,
+          "body": "{\"ok\":true,\"value\":{\"text\":\"Hi\",\"user\":null},\"refresh\":false}"
+        }
+      },
+      {
+        "name": "a function that asks for a refresh",
+        "body": "{\"name\":\"refresh-js\",\"args\":{},\"context\":{}}",
+        "response": {
+          "status": 200,
+          "body": "{\"ok\":true,\"value\":null,\"refresh\":true}"
+        }
+      },
+      {
+        "name": "a name that the functions module does not declare",
+        "body": "{\"name\":\"nope-js\",\"args\":{},\"context\":{}}",
+        "response": {
+          "status": 404,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"not-found\"}}"
+        }
+      },
+      {
+        "name": "a name that is not in kebab case",
+        "body": "{\"name\":\"echoJs\",\"args\":{},\"context\":{}}",
+        "response": {
+          "status": 404,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"not-found\"}}"
+        }
+      },
+      {
+        "name": "args that the schema refuses",
+        "body": "{\"name\":\"echo-js\",\"args\":{\"text\":\"\",\"x\":1},\"context\":{}}",
+        "response": {
+          "status": 422,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"text\":[\"must have 1 character or more\"],\"x\":[\"is not allowed\"]}}}"
+        }
+      },
+      {
+        "name": "a function that throws: no detail in the answer",
+        "body": "{\"name\":\"fail-js\",\"args\":{},\"context\":{}}",
+        "response": {
+          "status": 500,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        }
+      },
+      {
+        "name": "a function that does not end in functionTimeoutMs",
+        "body": "{\"name\":\"slow-js\",\"args\":{},\"context\":{}}",
+        "response": {
+          "status": 500,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        }
+      },
+      {
+        "name": "a body with no context",
+        "body": "{\"name\":\"echo-js\",\"args\":{\"text\":\"Hi\"}}",
+        "response": {
+          "status": 400,
+          "body": "{\"error\":\"the body must be an object with the keys name (a string), args (an object) and context (an object)\"}"
+        }
+      },
+      {
+        "name": "a context that is not an object",
+        "body": "{\"name\":\"echo-js\",\"args\":{\"text\":\"Hi\"},\"context\":[\"ann\"]}",
+        "response": {
+          "status": 400,
+          "body": "{\"error\":\"the body must be an object with the keys name (a string), args (an object) and context (an object)\"}"
+        }
+      },
+      {
+        "name": "a name that is not a string",
+        "body": "{\"name\":7,\"args\":{},\"context\":{}}",
+        "response": {
+          "status": 400,
+          "body": "{\"error\":\"the body must be an object with the keys name (a string), args (an object) and context (an object)\"}"
+        }
+      },
+      {
+        "name": "args that are not an object",
+        "body": "{\"name\":\"echo-js\",\"args\":\"Hi\",\"context\":{}}",
+        "response": {
+          "status": 400,
+          "body": "{\"error\":\"the body must be an object with the keys name (a string), args (an object) and context (an object)\"}"
+        }
+      },
+      {
+        "name": "a key that the shape does not have",
+        "body": "{\"name\":\"echo-js\",\"args\":{\"text\":\"Hi\"},\"context\":{},\"user\":\"ann\"}",
+        "response": {
+          "status": 400,
+          "body": "{\"error\":\"the body must be an object with the keys name (a string), args (an object) and context (an object)\"}"
+        }
+      },
+      {
+        "name": "a body that is not JSON",
+        "body": "{\"name\":",
+        "response": {
+          "status": 400,
+          "body": "{\"error\":\"the body is not JSON\"}"
+        }
+      }
+    ]
+  },
+  "host": {
+    "token": "the-sidecar-token-of-the-fixture-0123456789",
+    "hostTimeoutMs": 200,
+    "hostManifest": "function-manifest.json",
+    "cases": [
+      {
+        "name": "a call that passes: the bytes of the sidecar go to the client",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\",\"post-id\":3}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "echo-js",
+          "args": {
+            "post-id": 3,
+            "text": "Hi"
+          },
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": {
+          "status": 200,
+          "body": "{\"ok\":true,\"value\":{\"post-id\":3,\"text\":\"Hi\",\"user\":\"ann\"},\"refresh\":false}"
+        },
+        "response": {
+          "status": 200,
+          "body": "{\"ok\":true,\"value\":{\"post-id\":3,\"text\":\"Hi\",\"user\":\"ann\"},\"refresh\":false}"
+        }
+      },
+      {
+        "name": "a function that asks for a refresh",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/refresh-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{}}"
+        },
+        "context": {},
+        "sidecarRequest": {
+          "name": "refresh-js",
+          "args": {},
+          "context": {}
+        },
+        "sidecarAnswer": {
+          "status": 200,
+          "body": "{\"ok\":true,\"value\":null,\"refresh\":true}"
+        },
+        "response": {
+          "status": 200,
+          "body": "{\"ok\":true,\"value\":null,\"refresh\":true}"
+        }
+      },
+      {
+        "name": "an optional key that the call does not send is not in the args",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "echo-js",
+          "args": {
+            "text": "Hi"
+          },
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": {
+          "status": 200,
+          "body": "{\"ok\":true,\"value\":{\"text\":\"Hi\",\"user\":\"ann\"},\"refresh\":false}"
+        },
+        "response": {
+          "status": 200,
+          "body": "{\"ok\":true,\"value\":{\"text\":\"Hi\",\"user\":\"ann\"},\"refresh\":false}"
+        }
+      },
+      {
+        "name": "a host function is not sent to the sidecar",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/nothing",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{}}"
+        },
+        "context": {},
+        "sidecarRequest": null,
+        "response": {
+          "status": 200,
+          "body": "{\"ok\":true,\"value\":null,\"refresh\":false}"
+        }
+      },
+      {
+        "name": "args that the schema of the JS manifest refuses: the host answers 422",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"\",\"post-id\":\"3\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": null,
+        "response": {
+          "status": 422,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"post-id\":[\"must be an integer\"],\"text\":[\"must have 1 character or more\"]}}}"
+        }
+      },
+      {
+        "name": "an Origin of a different site",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "https://evil.example",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": null,
+        "response": {
+          "status": 403,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"forbidden\"}}"
+        }
+      },
+      {
+        "name": "no CSRF token and no Veneer-Function header",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": null,
+        "response": {
+          "status": 403,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"forbidden\"}}"
+        }
+      },
+      {
+        "name": "a name that is in neither manifest",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/nope-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": null,
+        "response": {
+          "status": 404,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"not-found\"}}"
+        }
+      },
+      {
+        "name": "the sidecar refuses the args (422): the answer goes through",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "echo-js",
+          "args": {
+            "text": "Hi"
+          },
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": {
+          "status": 422,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"text\":[\"must have 3 characters or more\"]}}}"
+        },
+        "response": {
+          "status": 422,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"invalid\",\"fields\":{\"text\":[\"must have 3 characters or more\"]}}}"
+        }
+      },
+      {
+        "name": "the sidecar does not have the function (404): the answer goes through",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "echo-js",
+          "args": {
+            "text": "Hi"
+          },
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": {
+          "status": 404,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"not-found\"}}"
+        },
+        "response": {
+          "status": 404,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"not-found\"}}"
+        }
+      },
+      {
+        "name": "the function fails in the sidecar (500)",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/fail-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "fail-js",
+          "args": {},
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": {
+          "status": 500,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        },
+        "response": {
+          "status": 500,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        }
+      },
+      {
+        "name": "the sidecar refuses the token (401)",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "echo-js",
+          "args": {
+            "text": "Hi"
+          },
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": {
+          "status": 401,
+          "body": "{\"error\":\"unauthorized\"}"
+        },
+        "response": {
+          "status": 500,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        }
+      },
+      {
+        "name": "the sidecar is busy (503)",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "echo-js",
+          "args": {
+            "text": "Hi"
+          },
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": {
+          "status": 503,
+          "body": "{\"error\":\"busy\"}"
+        },
+        "response": {
+          "status": 500,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        }
+      },
+      {
+        "name": "the sidecar refuses the body (400)",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "echo-js",
+          "args": {
+            "text": "Hi"
+          },
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": {
+          "status": 400,
+          "body": "{\"error\":\"the body must be an object with the keys name (a string), args (an object) and context (an object)\"}"
+        },
+        "response": {
+          "status": 500,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        }
+      },
+      {
+        "name": "a sidecar with no --functions (404 that is not the contract)",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "echo-js",
+          "args": {
+            "text": "Hi"
+          },
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": {
+          "status": 404,
+          "body": "{\"error\":\"not found\"}"
+        },
+        "response": {
+          "status": 500,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        }
+      },
+      {
+        "name": "a 200 body that is not the contract",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "echo-js",
+          "args": {
+            "text": "Hi"
+          },
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": {
+          "status": 200,
+          "body": "{\"ok\":true,\"value\":null}"
+        },
+        "response": {
+          "status": 500,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        }
+      },
+      {
+        "name": "a body that is not JSON",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "echo-js",
+          "args": {
+            "text": "Hi"
+          },
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": {
+          "status": 200,
+          "body": "<html>Bad Gateway</html>"
+        },
+        "response": {
+          "status": 500,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        }
+      },
+      {
+        "name": "a status that is not in the contract (502)",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "echo-js",
+          "args": {
+            "text": "Hi"
+          },
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": {
+          "status": 502,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        },
+        "response": {
+          "status": 500,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        }
+      },
+      {
+        "name": "the sidecar refuses the connection",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/echo-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{\"text\":\"Hi\"}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "echo-js",
+          "args": {
+            "text": "Hi"
+          },
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": "refused",
+        "response": {
+          "status": 500,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        }
+      },
+      {
+        "name": "the sidecar does not answer in the time limit of the host",
+        "request": {
+          "method": "POST",
+          "path": "/_veneer/fn/slow-js",
+          "headers": {
+            "host": "app.test",
+            "origin": "http://app.test",
+            "content-type": "application/json",
+            "veneer-function": "1",
+            "x-csrf-token": "{csrf}"
+          },
+          "body": "{\"args\":{}}"
+        },
+        "context": {
+          "user": "ann"
+        },
+        "sidecarRequest": {
+          "name": "slow-js",
+          "args": {},
+          "context": {
+            "user": "ann"
+          }
+        },
+        "sidecarAnswer": "timeout",
+        "response": {
+          "status": 500,
+          "body": "{\"ok\":false,\"error\":{\"kind\":\"failed\"}}"
+        }
+      }
+    ]
+  }
+}

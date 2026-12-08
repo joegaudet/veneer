@@ -175,17 +175,97 @@ function functionsOf(functions: Record<string, unknown>): Map<string, ServerFunc
  * The manifest of the server functions of a module (`import * as functions`): each export that
  * `serverFunction` made. Other exports are ignored. It throws a `ManifestError` that names the
  * path when a schema has a part that the subset does not have. `manifestJson` gives its bytes.
+ * `runtime` is the runtime of each entry: `host` (the default) for the functions of a Node host,
+ * `js` for the functions that the render sidecar runs for a Ruby, Python or PHP host.
  */
-export function functionManifest(functions: Record<string, unknown>): FunctionManifest {
+export function functionManifest(
+  functions: Record<string, unknown>,
+  runtime: ManifestFunction['runtime'] = 'host',
+): FunctionManifest {
   return parseManifest({
     version: 1,
     functions: [...functionsOf(functions)].map(([name, fn]) => ({
       name,
-      runtime: 'host',
+      runtime,
       args: jsonSchemaOf(fn.args, 'input', `${name}.args`),
       result: jsonSchemaOf(fn.result, 'output', `${name}.result`),
     })),
   })
+}
+
+// ---------- the call ----------
+
+/** The status and the answer of a call. `error` is there when the function failed (500). */
+export interface CallOutcome {
+  status: number
+  result: FunctionResult
+  error?: unknown
+}
+
+/** The steps of a call after the body: `has` for the name, `call` for the rest. */
+export interface FunctionCaller {
+  /** True for the name on the wire of a function of the module. */
+  has(name: string): boolean
+  /**
+   * The name (404), the args (422), then the run with the context and the result (500 on an
+   * error, with no detail). `wrap` gets the promise of the run, for example to add a time limit.
+   */
+  call(
+    name: string,
+    args: Record<string, unknown>,
+    context: () => unknown,
+    wrap?: (run: Promise<unknown>) => Promise<unknown>,
+  ): Promise<CallOutcome>
+}
+
+const refusal = (kind: 'forbidden' | 'not-found' | 'invalid' | 'failed'): FunctionResult => ({
+  ok: false,
+  error: { kind },
+})
+
+/**
+ * The calls of the server functions of a module. The Node handler and the sidecar use it. It
+ * converts each schema when it starts, so a schema that the subset does not have throws a
+ * `ManifestError` here, not on a call.
+ */
+export function functionCaller(functions: Record<string, unknown>): FunctionCaller {
+  const runs = functionsOf(functions)
+  const entries = new Map<string, ManifestFunction>(
+    functionManifest(functions).functions.map(entry => [entry.name, entry]),
+  )
+  const has = (name: string) => isFunctionName(name) && entries.has(name)
+  return {
+    has,
+    async call(name, args, context, wrap = run => run) {
+      if (!has(name)) return { status: 404, result: refusal('not-found') }
+      const entry = entries.get(name)!
+      const checked = checkFunctionArgs(entry.args, args)
+      if (!checked.ok)
+        return {
+          status: 422,
+          result: { ok: false, error: { kind: 'invalid', fields: checked.fields } },
+        }
+      let refresh = false
+      try {
+        // In a promise chain, so a `run` that throws at once also gives a rejected promise.
+        const run = Promise.resolve().then(async () =>
+          runs.get(name)!.run(renameKeys(entry.args, checked.value, kebabToCamel), {
+            context: await context(),
+            refresh: () => {
+              refresh = true
+            },
+          }),
+        )
+        const value = await wrap(run)
+        return {
+          status: 200,
+          result: { ok: true, value: shapeResult(entry.result, value, kebabToCamel), refresh },
+        }
+      } catch (error) {
+        return { status: 500, result: refusal('failed'), error }
+      }
+    },
+  }
 }
 
 // ---------- the handler ----------
@@ -231,7 +311,7 @@ const HEADERS = { 'content-type': 'application/json', 'cache-control': 'no-store
 const answer = (status: number, result: FunctionResult): Response =>
   new Response(functionResultJson(result), { status, headers: HEADERS })
 const refuse = (status: number, kind: 'forbidden' | 'not-found' | 'invalid' | 'failed') =>
-  answer(status, { ok: false, error: { kind } })
+  answer(status, refusal(kind))
 
 /**
  * The bytes of a body, or `undefined` when it has more than `MAX_FUNCTION_BODY_BYTES`. It counts
@@ -268,10 +348,7 @@ function logFailure(logger: VeneerLogger, name: string, error: unknown): void {
  * does not have throws a `ManifestError` here, not on a call.
  */
 export function createFunctionHandler(options: FunctionHandlerOptions): FunctionHandler {
-  const runs = functionsOf(options.functions)
-  const entries = new Map<string, ManifestFunction>(
-    functionManifest(options.functions).functions.map(entry => [entry.name, entry]),
-  )
+  const caller = functionCaller(options.functions)
   const allowed = new Set(options.allowedOrigins ?? [])
   const logger = options.logger ?? console
 
@@ -286,8 +363,7 @@ export function createFunctionHandler(options: FunctionHandlerOptions): Function
     if (origin === null || (origin !== new URL(request.url).origin && !allowed.has(origin)))
       return unread(403, 'forbidden')
     if (request.headers.get('veneer-function') !== '1') return unread(403, 'forbidden')
-    const entry = isFunctionName(name) ? entries.get(name) : undefined
-    if (entry === undefined) return unread(404, 'not-found')
+    if (!caller.has(name)) return unread(404, 'not-found')
     const type = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
     if (type !== 'application/json') return unread(415, 'invalid')
     let args: Record<string, unknown>
@@ -299,25 +375,8 @@ export function createFunctionHandler(options: FunctionHandlerOptions): Function
       // Bad UTF-8, a body that is not JSON, or a body that stops before its end.
       return refuse(400, 'invalid')
     }
-    const checked = checkFunctionArgs(entry.args, args)
-    if (!checked.ok)
-      return answer(422, { ok: false, error: { kind: 'invalid', fields: checked.fields } })
-    try {
-      let refresh = false
-      const value = await runs.get(name)!.run(renameKeys(entry.args, checked.value, kebabToCamel), {
-        context: await context?.(),
-        refresh: () => {
-          refresh = true
-        },
-      })
-      return answer(200, {
-        ok: true,
-        value: shapeResult(entry.result, value, kebabToCamel),
-        refresh,
-      })
-    } catch (error) {
-      logFailure(logger, name, error)
-      return refuse(500, 'failed')
-    }
+    const outcome = await caller.call(name, args, async () => context?.())
+    if ('error' in outcome) logFailure(logger, name, outcome.error)
+    return answer(outcome.status, outcome.result)
   }
 }

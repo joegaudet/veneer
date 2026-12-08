@@ -1,7 +1,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { checkToken, tokenCheck } from './auth.js'
 import type { Render, RenderIsland } from './contract.js'
+import { FunctionCallError, functionResultJson, parseForwardedCall } from './functions.js'
 import { parseIslandRequest, parseRenderRequest, RenderRequestError } from './parse.js'
+import { functionCaller, type FunctionCaller } from './server-function.js'
 
 export interface SidecarOptions {
   /** The renderer, for example `createEmberRenderer({ app })`. */
@@ -11,6 +13,20 @@ export interface SidecarOptions {
    * answers 404 at `/island`.
    */
   renderIsland?: RenderIsland
+  /**
+   * The module of the server functions that the sidecar runs for a Ruby, Python or PHP host:
+   * `import * as functions from './functions.js'`, with each function made by `serverFunction`.
+   * Without it, the sidecar answers 404 at `/function`.
+   */
+  functions?: Record<string, unknown>
+  /**
+   * The time limit of one function call, in milliseconds. The default is 10000. After it, the
+   * answer is 500 `failed`; the function runs on, and holds its place in `maxRunningFunctions`
+   * until it ends.
+   */
+  functionTimeoutMs?: number
+  /** The most function calls that run at one time. The default is 8. Over it, the answer is 503. */
+  maxRunningFunctions?: number
   /** The largest request body, in bytes. The default is 1 MB. */
   maxBodyBytes?: number
   /** Gets each error of a render. The default writes it to stderr. */
@@ -46,8 +62,14 @@ const send = (
   status: number,
   body: unknown,
   headers: Record<string, string> = {},
+): void => sendText(response, status, JSON.stringify(body), headers)
+
+const sendText = (
+  response: ServerResponse,
+  status: number,
+  text: string,
+  headers: Record<string, string> = {},
 ): void => {
-  const text = JSON.stringify(body)
   response.writeHead(status, {
     ...headers,
     'content-type': 'application/json; charset=utf-8',
@@ -60,6 +82,52 @@ const send = (
 const isIslandNotFound = (error: unknown): error is Error =>
   // By name: a Vite SSR bundle can have its own copy of the class.
   error instanceof Error && error.name === 'IslandNotFoundError'
+
+/** The status and the body text of an answer of `POST /function`. */
+type FunctionAnswer = [status: number, text: string]
+
+/**
+ * The answer of `POST /function` for its JSON body: the shape (400), the busy check (503), then
+ * the steps of the contract (404, 422, 500 or 200), with the time limit on the run.
+ */
+function functionRoute(
+  caller: FunctionCaller,
+  timeoutMs: number,
+  maxRunning: number,
+  onError: (error: unknown) => void,
+): (json: unknown) => Promise<FunctionAnswer> {
+  let running = 0
+  // The place of a call is free when its run ends, not when the answer goes out.
+  const limit = (name: string) => (run: Promise<unknown>) => {
+    running++
+    const free = () => {
+      running--
+    }
+    run.then(free, free)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<never>((_done, fail) => {
+      timer = setTimeout(
+        () => fail(new Error(`the server function ${name} did not end in ${timeoutMs} ms`)),
+        timeoutMs,
+      )
+    })
+    return Promise.race([run, late]).finally(() => clearTimeout(timer))
+  }
+  return async json => {
+    let call
+    try {
+      call = parseForwardedCall(json)
+    } catch (error) {
+      if (error instanceof FunctionCallError) return [400, JSON.stringify({ error: error.message })]
+      throw error
+    }
+    if (running >= maxRunning) return [503, JSON.stringify({ error: 'busy' })]
+    const { name, args, context } = call
+    const outcome = await caller.call(name, args, () => context, limit(name))
+    if ('error' in outcome) onError(outcome.error)
+    return [outcome.status, functionResultJson(outcome.result)]
+  }
+}
 
 /** The request handler of the sidecar: the listener of `createServer()`. */
 export type SidecarHandler = (request: IncomingMessage, response: ServerResponse) => Promise<void>
@@ -79,6 +147,14 @@ export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
     '/render': json => render(parseRenderRequest(json)),
   }
   if (renderIsland) routes['/island'] = json => renderIsland(parseIslandRequest(json))
+  const callFunction =
+    options.functions &&
+    functionRoute(
+      functionCaller(options.functions),
+      options.functionTimeoutMs ?? 10_000,
+      options.maxRunningFunctions ?? 8,
+      onError,
+    )
 
   return async (request, response) => {
     const path = (request.url ?? '/').split('?')[0]!
@@ -92,7 +168,8 @@ export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
     if (!authorized(request.headers.authorization))
       return send(response, 401, { error: 'unauthorized' }, { 'www-authenticate': 'Bearer' })
     const route = Object.hasOwn(routes, path) ? routes[path] : undefined
-    if (!route) return send(response, 404, { error: 'not found' })
+    if (!route && !(path === '/function' && callFunction))
+      return send(response, 404, { error: 'not found' })
     if (request.method !== 'POST') return send(response, 405, { error: 'use POST' })
 
     let text: string
@@ -109,6 +186,7 @@ export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
     } catch {
       return send(response, 400, { error: 'the body is not JSON' })
     }
+    if (!route) return sendText(response, ...(await callFunction!(json)))
     try {
       send(response, 200, await route(json))
     } catch (error) {
@@ -124,7 +202,9 @@ export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
 /**
  * The render sidecar: a Node HTTP server next to the Rails or Django server. The host posts a
  * `RenderRequest` as JSON to `POST /render` and gets a `RenderResult`. With `renderIsland`, the
- * host posts an `IslandRequest` to `POST /island` and gets an `IslandResult`. `GET /health`
+ * host posts an `IslandRequest` to `POST /island` and gets an `IslandResult`. With `functions`,
+ * the host posts `{"name", "args", "context"}` to `POST /function` and gets the status and the
+ * body of the server function contract. `GET /health`
  * answers `ok`. With `token`, each other request must have the token: the sidecar checks it
  * before the path, the method and the body. A missing or bad token gives 401, with no detail.
  * Without `token`, listen on a loopback address only: the sidecar trusts each host that can

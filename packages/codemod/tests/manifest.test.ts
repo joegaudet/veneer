@@ -6,12 +6,20 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { manifestJson, parseManifest } from '@veneer-ts/ssr'
 
 const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url))
 const ssr = new URL('../../ssr/', import.meta.url)
 // The six functions of the fixture, declared with Zod. Node loads the TypeScript module itself.
 const fixtureFunctions = fileURLToPath(new URL('tests/functions/fixture-functions.ts', ssr))
 const manifestText = readFileSync(new URL('tests/fixtures/function-manifest.json', ssr), 'utf8')
+// The four JS functions of fixtures/function-forward.json, and the manifest of that fixture.
+const jsFunctions = fileURLToPath(new URL('tests/functions/js-functions.ts', ssr))
+const forwardManifest = (
+  JSON.parse(readFileSync(new URL('tests/fixtures/function-forward.json', ssr), 'utf8')) as {
+    manifest: unknown
+  }
+).manifest
 
 let temp = ''
 beforeEach(() => {
@@ -50,6 +58,35 @@ describe('veneer manifest', () => {
     expect(readFileSync(join(temp, 'server-functions.json'), 'utf8')).toBe(manifestText)
     expect(result.stdout).toBe(
       'veneer manifest: wrote 6 functions to server-functions.json: bad-result, create-comment, echo, fail, leak, nothing\n',
+    )
+  })
+
+  it('writes the entries with "runtime": "js" for --runtime js: the JS manifest of function-forward.json', () => {
+    const result = veneer('manifest', jsFunctions, '--runtime', 'js', '--out', 'js-functions.json')
+    expect(result.stderr).toBe('')
+    expect(result.status).toBe(0)
+    expect(readFileSync(join(temp, 'js-functions.json'), 'utf8')).toBe(
+      manifestJson(parseManifest(forwardManifest)),
+    )
+    expect(result.stdout).toBe(
+      'veneer manifest: wrote 4 functions to js-functions.json: echo-js, fail-js, refresh-js, slow-js\n',
+    )
+  })
+
+  it('writes "runtime": "host" with --runtime host, the default', () => {
+    expect(
+      veneer('manifest', fixtureFunctions, '--runtime', 'host', '--out', 'm.json').status,
+    ).toBe(0)
+    expect(readFileSync(join(temp, 'm.json'), 'utf8')).toBe(manifestText)
+  })
+
+  it('refuses a runtime that is not host or js', () => {
+    const result = veneer('manifest', fixtureFunctions, '--runtime', 'ruby', '--out', 'm.json')
+    expect(result.status).toBe(2)
+    expect(result.stderr).toMatch(/^veneer: --runtime must be host or js, not ruby/)
+    expect(existsSync(join(temp, 'm.json'))).toBe(false)
+    expect(veneer('functions', 'm.json', '--runtime', 'js', '--out', 'f.ts').stderr).toMatch(
+      /^veneer: only manifest has --runtime/,
     )
   })
 

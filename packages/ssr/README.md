@@ -157,7 +157,46 @@ curl -X POST http://127.0.0.1:4300/island \
 ```
 
 `VENEER_PORT` and `VENEER_HOST` set the defaults of `--port` and `--host`.
-`createSidecar({ render, renderIsland?, token? })` gives the same server, for a Node host.
+`createSidecar({ render, renderIsland?, functions?, token? })` gives the same server, for a Node
+host.
+
+### JS server functions for a Ruby, Python or PHP host
+
+A Ruby, Python or PHP host can call a server function that is written in TypeScript. The sidecar
+runs it.
+
+```bash
+npx veneer manifest app/js-functions.ts --runtime js --out js-functions.json
+npx veneer-sidecar dist/ssr/ssr.js --functions app/js-functions.ts --token-file /run/secrets/veneer-token
+```
+
+- `--functions <module>` loads the module and serves `POST /function` for each export that
+  `serverFunction` made. The wire name is the export name in kebab case, as `veneer manifest`
+  writes it. A module with no server function, or with a schema that the manifest cannot have,
+  stops the CLI with code 2. Without `--functions`, `/function` gives 404.
+- `veneer manifest --runtime js` writes the entries with `"runtime": "js"`. The host merges them
+  into the manifest of its own functions, and sends each call of a `js` function to the sidecar.
+- The host does each check of the contract first (the Origin or the CSRF token, the name, the
+  body and the schema). Then it posts the body
+  `{ "name": "echo-js", "args": { "post-id": 3 }, "context": { "user": "ann" } }`, with the
+  token and `Content-Type: application/json`. The args are the checked args, in kebab case.
+  `context` is a JSON object that the app gives.
+- The sidecar checks the token, the size and the JSON first, as for `/render`. A body that is not
+  an object with only `name` (a string), `args` (an object) and `context` (an object) gives 400
+  (`{ "error": "…" }`).
+- Then the sidecar does the steps of the contract again: a name that it does not have gives 404,
+  args that the schema refuses give 422 with the fields, an error of the function or a value that
+  the result schema refuses gives 500 `failed`, and a pass gives 200. The body has the bytes of
+  `functionResultJson`. The function gets `run(args, { context, refresh })`, with camel case
+  keys, as on a Node host.
+- `--function-timeout <ms>` (`functionTimeoutMs`, default 10000) is the time limit of one call.
+  After it, the answer is 500 `failed` and `onError` gets the error. The function runs on.
+- `--max-functions <n>` (`maxRunningFunctions`, default 8) is the most calls that run at one time.
+  Over it, the answer is 503 (`{ "error": "busy" }`). A call holds its place until its function
+  ends, also after its time limit.
+- The host gives the client the answer of the sidecar for 200, 404, 422 and 500. Each other
+  answer, a refused connection or a timeout gives the client 500 `failed`.
+  `tests/fixtures/function-forward.json` has the cases of the sidecar and of a host.
 
 ### The token
 

@@ -233,6 +233,67 @@ describe('veneer-sidecar with a token', () => {
   }, 20_000)
 })
 
+const jsFunctions = fileURLToPath(new URL('./functions/js-functions.ts', import.meta.url))
+const callFunction = (base: string, name: string, args: object = {}) =>
+  fetch(`${base}/function`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ name, args, context: { user: 'ann' } }),
+  })
+
+describe('veneer-sidecar --functions', () => {
+  it('serves the server functions of a module at /function, with the time limit and the limit of running calls', async () => {
+    const base = await startCli(
+      [
+        app,
+        '--port',
+        '0',
+        '--functions',
+        jsFunctions,
+        '--function-timeout',
+        '100',
+        '--max-functions',
+        '1',
+      ],
+      { VENEER_SIDECAR_TOKEN: TOKEN },
+    )
+    const echo = await callFunction(base, 'echo-js', { text: 'Hi', 'post-id': 3 })
+    expect([echo.status, await echo.text()]).toEqual([
+      200,
+      '{"ok":true,"value":{"post-id":3,"text":"Hi","user":"ann"},"refresh":false}',
+    ])
+    expect((await callFunction(base, 'slow-js')).status).toBe(500)
+    // slow-js runs on for 1 second, so the one place is not free.
+    expect((await callFunction(base, 'refresh-js')).status).toBe(503)
+  }, 20_000)
+
+  it('answers 404 at /function with no --functions', async () => {
+    const base = await startCli([app, '--port', '0'], { VENEER_SIDECAR_TOKEN: TOKEN })
+    expect((await callFunction(base, 'echo-js', { text: 'Hi' })).status).toBe(404)
+  }, 20_000)
+
+  it('stops with a message for a functions module with no server function', async () => {
+    const error = await stopped([app, '--port', '0', '--functions', app])
+    expect(error.message).toMatch(
+      /^exit 2: veneer-sidecar: .*blog-app\.mjs exports no server function \(serverFunction of @veneer-ts\/ssr\)/,
+    )
+  }, 20_000)
+
+  it('stops with the usage for a limit that is not a whole number above 0', async () => {
+    for (const [flag, value] of [
+      ['--function-timeout', '0'],
+      ['--function-timeout', 'soon'],
+      ['--max-functions', '1.5'],
+    ] as const) {
+      const error = await stopped([app, '--port', '0', '--functions', jsFunctions, flag, value])
+      expect(error.message).toMatch(
+        new RegExp(`^exit 2: veneer-sidecar: ${flag} must be a whole number above 0`),
+      )
+      expect(error.message).toContain('usage: veneer-sidecar <module>')
+    }
+  }, 20_000)
+})
+
 describe('veneer-sidecar: the loopback rule', () => {
   it('refuses to listen on a host that is not a loopback address with no token', async () => {
     for (const host of ['0.0.0.0', '::', '10.1.2.3', 'sidecar.internal']) {

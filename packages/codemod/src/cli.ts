@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // veneer <adopt|eject> [path] [--features <list>] [--no-tests] [--dry-run]
-// veneer manifest <module> --out <file>
+// veneer manifest <module> [--runtime host|js] --out <file>
 // veneer functions <manifest> --out <file> [--check]
 //
 // `adopt` moves an Ember app to Veneer and writes a test for each file that it changes. `eject`
@@ -25,7 +25,7 @@ import { TEST_SCRIPT } from './written-tests.js'
 
 const usage = `usage: veneer adopt [path] [--features <list>] [--no-tests] [--dry-run]
        veneer eject [path] [--dry-run]
-       veneer manifest <module> --out <file>
+       veneer manifest <module> [--runtime host|js] --out <file>
        veneer functions <manifest> --out <file> [--check]
 
   adopt         Move the Ember app in path (default: the current folder) to Veneer. For each
@@ -48,6 +48,8 @@ const usage = `usage: veneer adopt [path] [--features <list>] [--no-tests] [--dr
                   ember-source  use the Veneer build of ember-source (never a default)
   --no-tests    adopt: write no tests.
   --dry-run     Show a diff of each change. Write no file.
+  --runtime     manifest: the runtime of each function. host (the default): the host runs it.
+                js: the render sidecar runs it for a Ruby, Python or PHP host.
   --out         manifest: the file of the manifest, for example server-functions.json.
                 functions: the file of the module, for example app/server-functions.ts.
   --check       functions: write nothing. Exit 1 when the module is missing or is not the
@@ -71,6 +73,7 @@ function parse() {
         tests: { type: 'boolean', default: true },
         'dry-run': { type: 'boolean', default: false },
         out: { type: 'string' },
+        runtime: { type: 'string' },
         check: { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
@@ -145,8 +148,10 @@ async function manifest(): Promise<never> {
   const [, modulePath, ...more] = positionals
   if (modulePath === undefined || more.length > 0) stop('manifest needs one module')
   if (values.out === undefined) stop('manifest needs --out <file>')
+  const runtime = values.runtime ?? 'host'
+  if (runtime !== 'host' && runtime !== 'js') stop(`--runtime must be host or js, not ${runtime}`)
   try {
-    const names = await writeFunctionManifest(modulePath, values.out)
+    const names = await writeFunctionManifest(modulePath, values.out, runtime)
     console.log(
       `veneer manifest: wrote ${names.length} ${names.length === 1 ? 'function' : 'functions'} to ${values.out}: ${names.join(', ')}`,
     )
@@ -183,6 +188,7 @@ function functions(): never {
 
 const [command, path = '.', ...rest] = positionals
 if (command !== 'functions' && values.check) stop('only functions has --check')
+if (command !== 'manifest' && values.runtime !== undefined) stop('only manifest has --runtime')
 if (command === 'manifest') await manifest()
 if (command === 'functions') functions()
 if (command !== 'adopt' && command !== 'eject') stop(`unknown command "${command ?? ''}"`)

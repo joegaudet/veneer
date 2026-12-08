@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 // veneer-sidecar <module> [--port 4300] [--host 127.0.0.1] [--token-file <path>] [--allow-no-token]
+//                [--functions <module>] [--function-timeout <ms>] [--max-functions <n>]
 //
 // Starts the render sidecar for the `render` export of <module>: a Vite SSR bundle of the app,
 // or a module that Node runs as it is. The bare Ember names resolve to ember-source, so a module
 // with no bundle also runs. An optional `renderIsland` export serves `POST /island`.
+// --functions serves `POST /function` for each export of its module that `serverFunction` made:
+// the JS functions that a Ruby, Python or PHP host sends to the sidecar. The wire name is the
+// export name in kebab case, as `veneer manifest` writes it.
 //
 // The token comes from the file of --token-file, or else from the env var VENEER_SIDECAR_TOKEN.
 // There is no --token option: the process list (`ps`) shows each argument to each user of the
@@ -16,10 +20,11 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { checkToken, isLoopbackHost, TOKEN_ENV } from './auth.js'
 import type { HookData } from './hooks.js'
-import { createSidecar, type Render, type RenderIsland } from './index.js'
+import { createSidecar, functionManifest, type Render, type RenderIsland } from './index.js'
 
 const usage =
-  'usage: veneer-sidecar <module> [--port 4300] [--host 127.0.0.1] [--token-file <path>] [--allow-no-token]'
+  'usage: veneer-sidecar <module> [--port 4300] [--host 127.0.0.1] [--token-file <path>] [--allow-no-token]\n' +
+  '                      [--functions <module>] [--function-timeout <ms>] [--max-functions <n>]'
 
 /** Writes the message and the usage to stderr, and stops with the code 2. */
 function stop(message: string): never {
@@ -46,6 +51,9 @@ try {
       host: { type: 'string', default: process.env['VENEER_HOST'] ?? '127.0.0.1' },
       'token-file': { type: 'string' },
       'allow-no-token': { type: 'boolean', default: false },
+      functions: { type: 'string' },
+      'function-timeout': { type: 'string', default: '10000' },
+      'max-functions': { type: 'string', default: '8' },
       help: { type: 'boolean', default: false },
     },
   })
@@ -58,6 +66,16 @@ if (values.help || positionals.length !== 1) {
   console.log(usage)
   process.exit(values.help ? 0 : 2)
 }
+
+/** The number of a limit option: a whole number above 0. Else the CLI stops. */
+function limit(name: 'function-timeout' | 'max-functions'): number {
+  const value = Number(values[name])
+  if (!Number.isSafeInteger(value) || value < 1)
+    stop(`--${name} must be a whole number above 0, not ${values[name]}`)
+  return value
+}
+const functionTimeoutMs = limit('function-timeout')
+const maxRunningFunctions = limit('max-functions')
 
 /** The token, if checkToken() accepts it. Else the CLI stops: the message does not show it. */
 function check(token: string, source: string): string {
@@ -117,9 +135,24 @@ if (module.renderIsland !== undefined && typeof module.renderIsland !== 'functio
   process.exit(2)
 }
 
+/** The module of --functions. Else the CLI stops when it has no server function. */
+async function loadFunctions(path: string): Promise<Record<string, unknown>> {
+  const functions = (await import(pathToFileURL(resolve(path)).href)) as Record<string, unknown>
+  try {
+    if (functionManifest(functions).functions.length === 0)
+      stop(`${path} exports no server function (serverFunction of @veneer-ts/ssr)`)
+  } catch (error) {
+    // A ManifestError names the export or the path of the schema.
+    stop(`${path}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  return functions
+}
+const functions = values.functions === undefined ? undefined : await loadFunctions(values.functions)
+
 const server = createSidecar({
   render: module.render as Render,
   ...(module.renderIsland ? { renderIsland: module.renderIsland as RenderIsland } : {}),
+  ...(functions ? { functions, functionTimeoutMs, maxRunningFunctions } : {}),
   ...(token === undefined ? {} : { token }),
 })
 server.listen(Number(values.port), values.host, () => {

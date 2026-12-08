@@ -12,7 +12,7 @@ the change is safe.
 ```sh
 veneer adopt [path] [--features <list>] [--no-tests] [--dry-run]
 veneer eject [path] [--dry-run]
-veneer manifest <module> --out <file>
+veneer manifest <module> [--runtime host|js] --out <file>
 veneer functions <manifest> --out <file> [--check]
 ```
 
@@ -23,7 +23,9 @@ veneer functions <manifest> --out <file> [--check]
   `literals,strings,vite,service`.
 - `--no-tests` tells `adopt` to write no tests.
 - `--dry-run` shows a unified diff of each change. It writes no file.
-- `manifest` writes the manifest of the server functions of a Node host.
+- `manifest` writes the manifest of the server functions of a Node host. With `--runtime js`, each
+  entry has `"runtime": "js"`: the render sidecar runs these functions for a Ruby, Python or PHP
+  host (`veneer-sidecar --functions`).
 - `functions` writes the typed module of the server functions for the Ember app, from the
   manifest of the host. Each export calls `serverFunction` of `@veneer-ts/ember`, with the types
   of the args and of the value in camel case. The module is the same for the same manifest. With
