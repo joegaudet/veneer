@@ -10,16 +10,16 @@
 // takes some minutes and needs the pnpm version of ember.js, which corepack gives.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { delimiter, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { PACKAGE, emberTag, readPatches, rewriteManifest, veneerVersion } from './lib.mjs'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 
-function run(command, args, cwd) {
+function run(command, args, cwd, env) {
   console.log(`$ ${command} ${args.join(' ')}`)
-  const { status } = spawnSync(command, args, { cwd, stdio: 'inherit' })
+  const { status } = spawnSync(command, args, { cwd, env, stdio: 'inherit' })
   if (status !== 0) throw new Error(`${command} ${args.join(' ')} failed (${status})`)
 }
 
@@ -33,6 +33,17 @@ export function publishedVersions() {
   if (result.status !== 0) return []
   const value = JSON.parse(result.stdout || '[]')
   return Array.isArray(value) ? value : [value]
+}
+
+/**
+ * The env for the ember.js build. The scripts of ember.js run a bare `pnpm`, which must be the
+ * pnpm that ember.js pins, not the first pnpm on PATH (in CI, the pnpm of this repository). A
+ * corepack shim of pnpm in `binDir`, first on PATH, gives the pinned version.
+ */
+export function pinnedPnpmEnv(binDir, env = process.env) {
+  mkdirSync(binDir, { recursive: true })
+  run('corepack', ['enable', '--install-directory', binDir, 'pnpm'], undefined, env)
+  return { ...env, PATH: `${binDir}${delimiter}${env.PATH}`, COREPACK_ENABLE_DOWNLOAD_PROMPT: '0' }
 }
 
 /** Applies each patch. Stops at a required patch that does not apply. */
@@ -90,8 +101,9 @@ function main() {
   console.log(`applied: ${applied.map(patch => patch.name).join(', ')}`)
   if (values['apply-only']) return
 
-  run('corepack', ['pnpm', 'install', '--frozen-lockfile'], dir)
-  run('corepack', ['pnpm', 'build'], dir)
+  const env = pinnedPnpmEnv(resolve(values.work, '.corepack-bin'))
+  run('corepack', ['pnpm', 'install', '--frozen-lockfile'], dir, env)
+  run('corepack', ['pnpm', 'build'], dir, env)
   // The patch must be in the build: @ember/helper exports createContext.
   const helper = readFileSync(join(dir, 'dist/prod/packages/@ember/helper/index.js'), 'utf8')
   if (!/\bcreateContext\b/.test(helper)) throw new Error('the build has no createContext')

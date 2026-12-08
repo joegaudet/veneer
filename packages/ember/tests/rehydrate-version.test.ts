@@ -6,6 +6,8 @@ import { createEmberRenderer } from '@veneer-ts/ssr/ember'
 import { renderRequest } from '@veneer-ts/test-support'
 import { visitWithRehydration } from '@veneer-ts/ember'
 import { openPage, type Page } from './support/dom'
+import { harnessEnv } from './support/harness-env'
+import { MainHarness } from './support/harnesses'
 
 // A version of Ember that the shim does not support.
 vi.mock('@ember/version', () => ({ VERSION: '7.5.0' }))
@@ -59,7 +61,10 @@ describe('visitWithRehydration on a version that the shim does not support', () 
     expect(warn).toHaveBeenCalledWith(
       'veneer: rehydration supports ember-source 7.4.x, not 7.5.0. The app renders again.',
     )
-    expect(root.querySelectorAll('h1')).toHaveLength(1)
+    const app = new MainHarness(harnessEnv(page))
+    await app.headings.should.equal(1)
+    await app.heading.should.equal('Home')
+    // A new node: the server DOM is gone.
     expect(root.querySelector('h1')).not.toBe(server)
     expect(root.innerHTML).not.toContain('%+b')
     expect(root.querySelector('#veneer-state')).not.toBeNull()

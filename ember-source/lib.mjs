@@ -95,7 +95,7 @@ export function rewriteManifest(manifest, { version, patches }) {
       url: 'git+https://github.com/joegaudet/veneer.git',
       directory: 'ember-source',
     },
-    homepage: 'https://joegaudet.com/veneer/',
+    homepage: 'https://ember-workbench.dev/veneer/',
     publishConfig: { access: 'public' },
     veneer: {
       upstream: { name: UPSTREAM, version: manifest.version, tag: emberTag(manifest.version) },

@@ -1,6 +1,6 @@
 # @veneer-ts/router
 
-A typed router for [Veneer](https://joegaudet.com/veneer/). The `veneer-routes` command reads
+A typed router for [Veneer](https://ember-workbench.dev/veneer/). The `veneer-routes` command reads
 the router file of an Ember app and writes the route names and their dynamic segments as
 TypeScript types. `typedRouter` uses these types to check each call to `transitionTo`,
 `replaceWith`, `urlFor` and `isActive`. The app runs on stock Ember: the typed router calls the

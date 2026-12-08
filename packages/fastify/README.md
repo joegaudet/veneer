@@ -1,6 +1,6 @@
 # @veneer-ts/fastify
 
-[Veneer](https://joegaudet.com/veneer/) for Fastify. A Fastify route loads the data of a page
+[Veneer](https://ember-workbench.dev/veneer/) for Fastify. A Fastify route loads the data of a page
 and gives it to the Ember app as props. The Ember app renders the page on the server, and the
 reply sends the HTML document. The app in the browser starts from the same props, and does not
 fetch the data again.

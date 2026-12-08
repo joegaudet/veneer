@@ -13,7 +13,7 @@ Gem::Specification.new do |spec|
     to the Veneer render sidecar. The sidecar renders the Ember app in Node. The gem writes the
     HTML and the state of the page into a Rails layout.
   TEXT
-  spec.homepage = "https://joegaudet.com/veneer/"
+  spec.homepage = "https://ember-workbench.dev/veneer/"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.2"
 

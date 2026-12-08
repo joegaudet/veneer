@@ -1,4 +1,4 @@
-// The messages between an explainer page (joegaudet.com/veneer/demos/<name>/) and its demo in the
+// The messages between an explainer page (ember-workbench.dev/veneer/demos/<name>/) and its demo in the
 // frame (veneer.ember-workbench.dev). The explainer sends a step; the demo shows that step, then sends
 // its state. Each side reads a message only from the one origin that it expects
 // (https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns).

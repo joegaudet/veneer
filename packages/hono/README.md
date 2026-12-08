@@ -1,6 +1,6 @@
 # @veneer-ts/hono
 
-[Veneer](https://joegaudet.com/veneer/) for Hono. A Hono handler loads the data of a page and
+[Veneer](https://ember-workbench.dev/veneer/) for Hono. A Hono handler loads the data of a page and
 gives it to the Ember app as props. The Ember app renders the page on the server, and the
 handler returns the HTML document. The app in the browser starts from the same props, and does
 not fetch the data again.
