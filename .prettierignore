@@ -35,3 +35,5 @@ demos/.vercel/
 spikes/
 # The benchmark results: bench/run.mjs writes them.
 bench/results/
+# A copy of the hub kit: keep it the same as its source.
+scripts/code-variants/
