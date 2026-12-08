@@ -12,6 +12,8 @@ the change is safe.
 ```sh
 veneer adopt [path] [--features <list>] [--no-tests] [--dry-run]
 veneer eject [path] [--dry-run]
+veneer manifest <module> --out <file>
+veneer functions <manifest> --out <file> [--check]
 ```
 
 - `path` is the folder of the app, with its `package.json`. The default is the current folder.
@@ -21,6 +23,14 @@ veneer eject [path] [--dry-run]
   `literals,strings,vite,service`.
 - `--no-tests` tells `adopt` to write no tests.
 - `--dry-run` shows a unified diff of each change. It writes no file.
+- `manifest` writes the manifest of the server functions of a Node host.
+- `functions` writes the typed module of the server functions for the Ember app, from the
+  manifest of the host. Each export calls `serverFunction` of `@veneer-ts/ember`, with the types
+  of the args and of the value in camel case. The module is the same for the same manifest. With
+  `--check`, it writes nothing, and the exit code is 1 when the module is missing or is not the
+  module of the manifest. Run it in CI.
+  A formatter changes the module, and then `--check` fails: put the module in the ignore file
+  of the formatter (for example `.prettierignore`).
 
 The command does not install packages. After `adopt` or `eject`, install the dependencies with
 your package manager, then build the app and run its tests.

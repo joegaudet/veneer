@@ -22,3 +22,13 @@ export {
   visitWithRehydration,
   type RehydrationOptions,
 } from './rehydrate.js'
+export {
+  serverFunction,
+  ServerFunctionError,
+  setServerFunctionPrefix,
+  type FunctionAnswer,
+  type KeySchema,
+  type ServerFunction,
+  type ServerFunctionErrorKind,
+} from './server-functions.js'
+export { serverAction, type ServerAction } from './server-action.js'

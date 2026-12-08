@@ -149,4 +149,12 @@ describe('readState', () => {
     const textContent = /<script[^>]*>(.*)<\/script>/s.exec(stateScript(state))![1]!
     expect(readState({ getElementById: () => ({ textContent }) })).toEqual(state)
   })
+
+  it('reads the CSRF token of the host, and ignores a token that is not a string', () => {
+    const read = (state: object) =>
+      readState({ getElementById: () => ({ textContent: JSON.stringify(state) }) })
+    expect(read({ url: '/', props: {}, csrf: 'abc' })).toEqual({ url: '/', props: {}, csrf: 'abc' })
+    expect(read({ url: '/', props: {}, csrf: 7 })).toEqual({ url: '/', props: {} })
+    expect(read({ url: '/', props: {} })).toEqual({ url: '/', props: {} })
+  })
 })

@@ -191,6 +191,54 @@ Thus the shim supports ember-source 7.4.x only (`REHYDRATION_EMBER_VERSIONS`):
   node --test packages/ember/tests/browser/rehydrate.test.mjs
   ```
 
+## Server functions
+
+`veneer functions` (in `@veneer-ts/codemod`) reads the manifest of the server functions of the
+host, and writes a typed module for the app. Each export is an async function. It sends the
+args with the keys in camel case, and gives the value with the keys in camel case:
+
+```ts
+import { createComment } from 'my-app/server-functions'
+
+const comment = await createComment({ postId: 1, body: 'Hi' })
+```
+
+- The function sends `POST /_veneer/fn/<name>` with `Content-Type: application/json`,
+  `Veneer-Function: 1`, and `X-CSRF-Token` when the state script of the page has a `csrf` token
+  (Rails, Django, Laravel).
+- It throws a `ServerFunctionError` when the host refuses the call or the call fails. The error
+  has `kind` (`invalid`, `forbidden`, `not-found` or `failed`), `status` (0 when the server did
+  not answer), `message` and `fields`: for a 422, the messages of each field, with the path in
+  camel case (`author.userId`, `tags.0`).
+- A host can serve the functions at a different path. Then call
+  `setServerFunctionPrefix('/api/fn/')` one time, before the first call.
+
+In a template, `serverAction` gives the state of the calls of one function:
+
+```gjs
+import { on } from '@ember/modifier'
+import { fn, hash } from '@ember/helper'
+import { serverAction } from '@veneer-ts/ember'
+import { createComment } from 'my-app/server-functions'
+
+<template>
+  {{#let (serverAction createComment) as |post|}}
+    <button disabled={{post.isPending}}
+      {{on "click" (fn post.run (hash postId=@post.id body=@body))}}>Post comment</button>
+    {{#if post.error}}<p>{{post.error.message}}</p><p>{{post.error.fields.body}}</p>{{/if}}
+  {{/let}}
+</template>
+```
+
+- `run(args)` calls the function. Its promise gives the value, or undefined after an error. It
+  does not reject, so a click handler has no unhandled rejection.
+- `isPending`, `error`, `value` and `refresh` are tracked. `error` is the error of the last
+  call, and a new call clears it. `value` is the last value: an error does not clear it.
+  `refresh` is true when the host asked the page to load its data again.
+- Two calls can run at the same time. The state shows the last call that started: an earlier
+  answer that comes later does not change it.
+- `tests/browser/server-functions.test.mjs` proves it in Chromium against a Node host.
+
 ## License
 
 MIT. See [LICENSE](https://github.com/joegaudet/veneer/blob/main/LICENSE).

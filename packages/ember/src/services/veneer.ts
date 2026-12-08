@@ -1,5 +1,8 @@
 import Service from '@ember/service'
 import type Owner from '@ember/owner'
+import { readState, type VeneerState } from '../state.js'
+
+export { readState, STATE_ID, type StateSource, type VeneerState } from '../state.js'
 
 /**
  * The request that `@veneer-ts/ssr/ember` registers at `veneer:request` for each server render.
@@ -10,41 +13,6 @@ export interface VeneerRequest {
   headers: Record<string, string>
   props: Record<string, unknown>
   status: number
-}
-
-/** The state that the host puts in the page: `stateScript()` of `@veneer-ts/ssr` writes it. */
-export interface VeneerState {
-  url: string
-  props: Record<string, unknown>
-}
-
-/** The id of the state script. It is the same as `STATE_ID` of `@veneer-ts/ssr`. */
-export const STATE_ID = 'veneer-state'
-
-/** The part of a document that `readState` uses. */
-export interface StateSource {
-  getElementById(id: string): { textContent: string | null } | null
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/**
- * Reads the state script of a page that the sidecar rendered. Returns undefined when the page
- * has no state script, or when its text is not a state: the app then runs without Veneer.
- */
-export function readState(source: StateSource): VeneerState | undefined {
-  const text = source.getElementById(STATE_ID)?.textContent
-  if (!text) return undefined
-  let value: unknown
-  try {
-    value = JSON.parse(text)
-  } catch {
-    return undefined
-  }
-  if (!isRecord(value) || typeof value['url'] !== 'string' || !isRecord(value['props']))
-    return undefined
-  return { url: value['url'], props: value['props'] }
 }
 
 /**
