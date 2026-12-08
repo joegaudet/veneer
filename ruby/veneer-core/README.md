@@ -76,16 +76,18 @@ Veneer.configure do |config|
 end
 ```
 
-| Setting           | Default                                        | Description                                                                                                       |
-| ----------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `sidecar_url`     | `ENV["VENEER_URL"]` or `http://127.0.0.1:4300` | The URL of the render sidecar.                                                                                    |
-| `token`           | `ENV["VENEER_TOKEN"]` or `nil`                 | The token of the sidecar. See [The token](#the-token). `nil` or `""` gives no token.                              |
-| `timeout`         | `2`                                            | The time limit in seconds for each step of a request to the sidecar: to connect, to send and to read.             |
-| `forward_headers` | `["accept-language"]`                          | The request headers that go to the sidecar. The gem writes each name in lower case. No other header goes.         |
-| `fallback`        | `true`                                         | When the sidecar is not available, send the page for the browser only. When `false`, raise `Veneer::Unavailable`. |
-| `assets`          | `{}`                                           | The tags of the Ember app in the document. See [The document](#the-document).                                     |
-| `lang`            | `nil`                                          | The `lang` attribute of `<html>` in the document. With `nil`, `<html>` has no `lang`.                             |
-| `root_id`         | `nil`                                          | The id of a `<div>` around the body HTML in the document. With `nil`, the body HTML goes directly in `<body>`.    |
+| Setting                 | Default                                        | Description                                                                                                       |
+| ----------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `sidecar_url`           | `ENV["VENEER_URL"]` or `http://127.0.0.1:4300` | The URL of the render sidecar.                                                                                    |
+| `token`                 | `ENV["VENEER_TOKEN"]` or `nil`                 | The token of the sidecar. See [The token](#the-token). `nil` or `""` gives no token.                              |
+| `timeout`               | `2`                                            | The time limit in seconds for each step of a request to the sidecar: to connect, to send and to read.             |
+| `forward_headers`       | `["accept-language"]`                          | The request headers that go to the sidecar. The gem writes each name in lower case. No other header goes.         |
+| `fallback`              | `true`                                         | When the sidecar is not available, send the page for the browser only. When `false`, raise `Veneer::Unavailable`. |
+| `assets`                | `{}`                                           | The tags of the Ember app in the document. See [The document](#the-document).                                     |
+| `lang`                  | `nil`                                          | The `lang` attribute of `<html>` in the document. With `nil`, `<html>` has no `lang`.                             |
+| `root_id`               | `nil`                                          | The id of a `<div>` around the body HTML in the document. With `nil`, the body HTML goes directly in `<body>`.    |
+| `js_functions_manifest` | `nil`                                          | The path of the JS manifest. See [JS functions in the sidecar](#js-functions-in-the-sidecar).                     |
+| `function_timeout`      | `12`                                           | The time limit in seconds for each step of the request of a JS function to the sidecar. It is not `timeout`.      |
 
 `veneer-rails` adds the setting `layout`. Rails does not use `assets`, `lang` and `root_id`: the
 layout of `veneer-rails` writes the partial `veneer/_assets`.
@@ -366,6 +368,39 @@ require_relative "functions/comment_functions"
 ```sh
 bundle exec rake veneer:functions OUT=frontend/server-functions.json
 ```
+
+### JS functions in the sidecar
+
+The sidecar runs functions only with a token (`--token-file <path>` or
+`VENEER_SIDECAR_TOKEN`), because a function trusts the context that the host sends.
+
+A function can also be a JS function that the render sidecar runs (`veneer-sidecar --functions
+<module>`). Write the JS manifest with `veneer manifest <module> --runtime js --out
+js-functions.json`, and give its path to the configuration:
+
+```ruby
+Veneer.configure do |config|
+  config.js_functions_manifest = "frontend/js-functions.json"
+  config.function_timeout = 12   # seconds; not the render timeout
+end
+
+use Veneer::Rack::Functions, CommentFunctions,
+    context: ->(env) { { user: env["rack.session"]["user_id"] } }
+```
+
+The middleware reads the JS manifest when it starts. It raises `Veneer::ManifestError` for a file
+that is not a JS manifest, and `ArgumentError` when a JS function and a Ruby function have the
+same name. The rake task writes the JS functions into the manifest too: set the configuration in
+the `Rakefile`.
+
+For a call of a JS function, the middleware does each check of a Ruby function (the `Origin`,
+`Veneer-Function: 1`, the name, the content type, the size, the JSON body and the schema of the
+JS manifest). Then it sends `{"name", "args", "context"}` to `POST <sidecar_url>/function`, with
+the token. `context:` gets the Rack env and gives a Hash of JSON values. The default gives `{}`.
+The client gets the status and the body of the sidecar when they are an answer of the contract
+(200, 404, 422 or 500). Each other answer, a failure of the connection, the time limit
+(`function_timeout`) and a context that is not a Hash give 500 `failed`, and one line in the log.
+The log line does not contain the token.
 
 ## The client
 

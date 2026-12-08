@@ -91,6 +91,14 @@ module Veneer
       value["html"]
     end
 
+    # Sends the call of a JS function to POST /function of the sidecar. body is the JSON text of
+    # {"name", "args", "context"}. Returns [status, body] as the sidecar sent them, for each
+    # status. Raises Veneer::Unavailable when the connection fails or the time limit goes by.
+    def function(body)
+      response = send_request(Net::HTTP::Post, "/function", body)
+      [response.code.to_i, String.new(response.body.to_s, encoding: Encoding::UTF_8)]
+    end
+
     # True when GET /health of the sidecar answers 200.
     def healthy?
       send_request(Net::HTTP::Get, "/health").code == "200"

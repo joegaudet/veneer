@@ -12,6 +12,9 @@ module Veneer
   # the Origin header must be present and allowed, and the header Veneer-Function: 1 must be
   # present (403). Then the checks of Veneer::Functions.answer.
   #
+  # A function of Veneer.config.js_functions_manifest goes to the sidecar after the same checks,
+  # with the context of Veneer.config.function_context (see Veneer::JsFunctions.forward).
+  #
   # The controller checks the token itself, from the header only: the check of Rails reads the
   # params, and the params would read the body before the size check. (A filter of the app that
   # reads params gets an empty Hash.)
@@ -25,7 +28,8 @@ module Veneer
       classes = request.path_parameters.fetch(:veneer_functions).split(",").map(&:constantize)
       status, json = Veneer::Functions.answer(
         Veneer::Functions.table(classes), name: request.path_parameters[:name],
-        content_type: request.get_header("CONTENT_TYPE"), input: request.body, log: ->(text) { logger&.error(text) }
+        content_type: request.get_header("CONTENT_TYPE"), input: request.body, log: ->(text) { logger&.error(text) },
+        context: -> { Veneer.config.function_context ? Veneer.config.function_context.call(self) : {} }
       ) { |klass| klass.new(env: request.env, controller: self) }
       veneer_json(status, json)
     end

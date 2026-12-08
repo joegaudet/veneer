@@ -14,6 +14,7 @@ class ConfigurationTest < Minitest::Test
     assert_equal ["accept-language"], config.forward_headers
     assert config.fallback
     assert_equal "veneer", config.layout
+    assert_nil config.function_context
   end
 
   def test_the_sidecar_url_comes_from_veneer_url

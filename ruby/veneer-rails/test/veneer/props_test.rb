@@ -87,4 +87,37 @@ class PropsTest < Minitest::Test
 
     assert_equal ["Accept-Language", "Accept"], vary(response.headers).first(2)
   end
+
+  # Rails adds Accept to Vary only when the format comes from the Accept header
+  # (_set_vary_header in actionpack-8.1.4.1/lib/action_controller/metal/rendering.rb): a URL with
+  # a format (.html) has no format of the Accept header. The same URL with no Accept header that
+  # asks for the props gives the HTML page, so the page must have Vary: Accept itself.
+  def test_the_html_page_of_a_url_with_a_format_has_vary_accept
+    @sidecar.answer_json(200, PAGE.merge("headers" => { "vary" => "Accept-Language" }))
+
+    response = Rack::MockRequest.new(Rails.application).get("http://app.test/posts/1.html")
+
+    assert_equal 200, response.status
+    assert_equal ["Accept-Language", "Accept"], vary(response.headers)
+  end
+
+  # A path that starts with // or /\ is not a path on this site (Veneer.site_path?): 404, with no
+  # props answer and no request to the sidecar, as Veneer::Rack.page does. The catch-all route of
+  # the test app takes the path.
+  ["//evil.example/posts/1", "/\\evil.example/posts/1"].each do |path|
+    { "page" => {}, "props" => { "HTTP_ACCEPT" => FIXTURE.fetch("mediaType") } }.each do |kind, env|
+      define_method("test_the_#{kind}_of_#{path.inspect}_is_not_found") do
+        env = Rack::MockRequest.env_for("http://app.test/", env.merge("HTTP_X_CATCH_ALL" => "1"))
+        env["PATH_INFO"] = path
+
+        status, _headers, body = Rails.application.call(env)
+        text = +""
+        body.each { |part| text << part }
+
+        assert_equal 404, status
+        refute_includes text, "From Rails"
+        assert_empty @sidecar.requests
+      end
+    end
+  end
 end

@@ -18,6 +18,14 @@ module FunctionFixtures
   CALLS = json("function-calls.json")
   NAMES = json("function-names.json")
   MANIFEST = text("function-manifest.json")
+  FORWARD = json("function-forward.json")
+
+  # Writes the JS manifest of function-forward.json to a file in dir. Returns its path.
+  def self.js_manifest_file(dir, manifest = FORWARD.fetch("manifest"))
+    path = File.join(dir, "js-functions.json")
+    File.write(path, JSON.generate(manifest))
+    path
+  end
 
   # The cases of the calls for a host of the kind kind ("csrf" or "origin").
   def self.cases(kind)

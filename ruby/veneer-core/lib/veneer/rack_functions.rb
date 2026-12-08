@@ -25,14 +25,20 @@ module Veneer
     #
     # When a function raises, the message and the backtrace go to env["rack.logger"] (error),
     # or else to env["rack.errors"]. The answer does not contain them.
+    #
+    # A function of Veneer.config.js_functions_manifest goes to the sidecar after the same checks
+    # (see Veneer::JsFunctions.forward). context: gets the Rack env and gives the context of the
+    # call: a Hash of JSON values, for example ->(env) { { user: env["warden"].user&.id } }. The
+    # default gives {}.
     class Functions
       # The path prefix of the functions. Change it with path:.
       PATH = "/_veneer/fn/"
 
-      def initialize(app, *classes, path: PATH)
+      def initialize(app, *classes, path: PATH, context: ->(_env) { {} })
         @app = app
         @table = Veneer::Functions.table(classes)
         @path = path
+        @context = context
       end
 
       def call(env)
@@ -51,7 +57,8 @@ module Veneer
 
       def answer(env, name)
         Veneer::Functions.answer(@table, name:, content_type: env["CONTENT_TYPE"], input: env["rack.input"],
-                                         log: ->(text) { log(env, text) }) { |klass| klass.new(env:) }
+                                         log: ->(text) { log(env, text) },
+                                         context: -> { @context.call(env) }) { |klass| klass.new(env:) }
       end
 
       # True when the Origin header is the site or an origin of the configuration. A request with

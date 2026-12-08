@@ -62,6 +62,8 @@ module VeneerTestApp
       get "/islands/unknown", to: "islands#unknown"
       get "/islands/bad_name", to: "islands#bad_name"
       get "/islands/bad_props", to: "islands#bad_props"
+      # A catch-all route, as an Ember app has: the header X-Catch-All turns it on (props_test.rb).
+      get "*rest", to: "posts#show", format: false, constraints: ->(request) { request.headers["X-Catch-All"] }
     end
   end
 end

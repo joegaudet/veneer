@@ -13,6 +13,7 @@ require_relative "veneer/page_html"
 require_relative "veneer/names"
 require_relative "veneer/schema"
 require_relative "veneer/functions"
+require_relative "veneer/js_functions"
 require_relative "veneer/rack"
 require_relative "veneer/rack_functions"
 

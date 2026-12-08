@@ -3,6 +3,7 @@
 require "json"
 require_relative "names"
 require_relative "schema"
+require_relative "js_functions"
 
 module Veneer
   # The base class of the server functions of a Ruby host. A subclass declares each function,
@@ -67,10 +68,11 @@ module Veneer
         inherited.merge(own_functions)
       end
 
-      # A Hash of each kebab name to [class, Definition] for classes. Raises ArgumentError when
-      # two classes have a function with the same name.
+      # A Hash of each kebab name to [class, Definition] for classes, and to [:js, Definition] for
+      # each function of the JS manifest (Veneer.js_functions). Raises ArgumentError when two
+      # functions have the same name, and Veneer::ManifestError for a bad JS manifest.
       def table(classes)
-        classes.each_with_object({}) do |klass, table|
+        host = classes.each_with_object({}) do |klass, table|
           klass.functions.each do |name, definition|
             # A subclass has the same Definition as its parent: that is not a second function.
             if table.key?(name) && !table[name][1].equal?(definition)
@@ -80,14 +82,20 @@ module Veneer
             table[name] = [klass, definition]
           end
         end
+        Veneer.js_functions.each_with_object(host) do |(name, definition), table|
+          raise ArgumentError, "two server functions have the name #{name}" if table.key?(name)
+
+          table[name] = [:js, definition]
+        end
       end
 
-      # The manifest of the functions of classes: the bytes of manifestJson() of @veneer-ts/ssr.
+      # The manifest of the functions of classes and of the JS manifest: the bytes of manifestJson()
+      # of @veneer-ts/ssr.
       # The keys of each object are in sorted order, required is sorted, the functions are in
       # the order of their names, two spaces for each level and a newline at the end.
       def manifest_json(classes)
-        functions = table(classes).sort.map do |name, (_klass, definition)|
-          { "name" => name, "runtime" => "host", "args" => definition.args, "result" => definition.result }
+        functions = table(classes).sort.map do |name, (klass, definition)|
+          { "name" => name, "runtime" => klass == :js ? "js" : "host", "args" => definition.args, "result" => definition.result }
         end
         "#{pretty(canonical({ "version" => 1, "functions" => functions }))}\n"
       end
@@ -103,13 +111,15 @@ module Veneer
       # Veneer-Function: 1): [status, JSON]. The checks, in order: a declared name (404), the
       # content type (415), the size (413), the body (400), the schema (422), then the run (500
       # when it raises or when its value does not match the result schema, and log calls with
-      # the message). The block gets the class and returns the instance for the run.
+      # the message). The block gets the class and returns the instance for the run. A function of
+      # the JS manifest goes to the sidecar after the schema check (Veneer::JsFunctions.forward),
+      # with the Hash that context (a callable) gives.
       #
       # - table: the Hash of Veneer::Functions.table.
       # - name: the name of the path. content_type: the Content-Type header, or nil.
       # - input: the body (an IO such as rack.input), or nil. Only MAX_BODY_BYTES + 1 bytes are
       #   read.
-      def answer(table, name:, content_type:, input:, log:)
+      def answer(table, name:, content_type:, input:, log:, context: -> { {} })
         klass, definition = (table[name] if Veneer.function_name?(name))
         return refusal(404, "not-found") unless definition
         return refusal(415, "invalid") unless content_type.to_s.split(";").first.to_s.strip.casecmp?("application/json")
@@ -122,6 +132,8 @@ module Veneer
 
         ok, value = Veneer::Schema.check_args(definition.args, args)
         return [422, JSON.generate({ "ok" => false, "error" => { "kind" => "invalid", "fields" => value } })] unless ok
+
+        return Veneer::JsFunctions.forward(definition, value, context, log) if klass == :js
 
         run(definition, yield(klass), value, log)
       end

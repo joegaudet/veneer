@@ -54,9 +54,17 @@ module Veneer
     # to the sidecar: the action answers Veneer.props_answer with the state of the page (the URL,
     # the props and the CSRF token) and the status argument, or 200. Rails adds the charset to the
     # content type and X-Requested-With to the Vary header.
+    #
+    # When the URL of the request is not a path on this site (Veneer.site_path?, for example
+    # "//host/x"), the action answers 404 and no request goes to the sidecar. The HTML page has
+    # Accept in its Vary header, also when the format comes from the URL (/posts/1.html).
     def render_veneer(props: {}, status: nil, layout: Veneer.config.layout)
       props = props.as_json
       raise ArgumentError, "render_veneer: props must be a Hash" unless props.is_a?(Hash)
+      # The router of Rails changes "//" in the path to "/": original_fullpath is the URL of the
+      # request (ActionDispatch::Request#original_fullpath, ORIGINAL_FULLPATH of
+      # railties-8.1.4.1/lib/rails/application.rb).
+      return render(plain: "Not Found", status: :not_found) unless Veneer.site_path?(request.original_fullpath)
 
       if Veneer.wants_props?(request.headers["Accept"])
         return veneer_render_props(veneer_state({ "url" => request.fullpath, "props" => props }), status || 200)
@@ -100,7 +108,19 @@ module Veneer
 
     def veneer_render_page(page, status:, layout:)
       @veneer_page = page
+      veneer_vary_accept
       render template: "veneer/page", layout:, status:, formats: [:html]
+    end
+
+    # Adds Accept to the Vary header: the same URL gives the props-only answer for another Accept
+    # header. Rails adds it only when the format comes from the Accept header (_set_vary_header in
+    # actionpack-8.1.4.1/lib/action_controller/metal/rendering.rb), not for /posts/1.html or with
+    # ignore_accept_header.
+    def veneer_vary_accept
+      names = response.headers["Vary"].to_s.split(",").map(&:strip).reject(&:empty?)
+      return if names.include?("*") || names.any? { |name| name.casecmp?("Accept") }
+
+      response.headers["Vary"] = [*names, "Accept"].join(", ")
     end
   end
 end
