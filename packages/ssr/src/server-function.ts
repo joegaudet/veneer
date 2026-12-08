@@ -1,0 +1,323 @@
+// The server functions of a Node host: `serverFunction` declares one with a Standard Schema
+// library (Zod 4.2 or later, Valibot, ArkType), `functionManifest` writes the manifest, and
+// `createFunctionHandler` answers each call, from a Web `Request` to a Web `Response`. Each Node
+// adapter uses this handler. The module imports no Node built-in, so `@veneer-ts/ssr/fetch`
+// exports it.
+//
+// The Standard JSON Schema interface: https://standardschema.dev/json-schema (the copy in Zod is
+// `zod/v4/core/standard-schema.ts`). The library gives the JSON Schema only. The Veneer check
+// (`checkFunctionArgs`, `shapeResult`) checks each value, so each host gives the same answer.
+import type { FunctionManifest, FunctionResult, ManifestFunction } from './contract.js'
+import {
+  camelToKebab,
+  checkFunctionArgs,
+  functionResultJson,
+  isFunctionName,
+  kebabToCamel,
+  ManifestError,
+  MAX_FUNCTION_BODY_BYTES,
+  parseFunctionBody,
+  parseManifest,
+  renameKeys,
+  shapeResult,
+} from './functions.js'
+import type { VeneerLogger } from './host.js'
+import { isPlainObject } from './island.js'
+
+/** A schema that gives its JSON Schema: the Standard JSON Schema interface, version 1. */
+export interface StandardJSONSchema<Input = unknown, Output = Input> {
+  readonly '~standard': {
+    readonly version: 1
+    readonly vendor: string
+    readonly types?: { readonly input: Input; readonly output: Output } | undefined
+    readonly jsonSchema: {
+      readonly input: (options: { readonly target: string }) => Record<string, unknown>
+      readonly output: (options: { readonly target: string }) => Record<string, unknown>
+    }
+  }
+}
+
+type InputOf<S extends StandardJSONSchema> = NonNullable<S['~standard']['types']>['input']
+type OutputOf<S extends StandardJSONSchema> = NonNullable<S['~standard']['types']>['output']
+
+/** The second argument of `run`. */
+export interface FunctionTools<C> {
+  /** The value of the `context` option of the adapter, for this request. */
+  context: C
+  /** Asks the page to load its data again after the call. */
+  refresh(): void
+}
+
+/** A server function. `serverFunction` makes one. */
+export interface ServerFunction<
+  A extends StandardJSONSchema = StandardJSONSchema,
+  R extends StandardJSONSchema = StandardJSONSchema,
+  C = unknown,
+> {
+  /** The schema of the args: an object schema. The manifest gets its input JSON Schema. */
+  readonly args: A
+  /** The schema of the value. The manifest gets its output JSON Schema. */
+  readonly result: R
+  /**
+   * Runs the function with the checked args, with camel case keys. The library of the schema
+   * does not parse the args, so a transform or a default of the schema does not apply.
+   */
+  readonly run: (args: InputOf<A>, tools: FunctionTools<C>) => OutputOf<R> | Promise<OutputOf<R>>
+}
+
+// `Symbol.for`: the `veneer manifest` command and the app can load two copies of this module.
+const BRAND = Symbol.for('veneer-ts.server-function')
+
+/**
+ * Declares a server function. Export it from a module of functions: the name of the export, in
+ * camel case, gives the name on the wire, in kebab case (`createComment` is `create-comment`).
+ */
+export function serverFunction<A extends StandardJSONSchema, R extends StandardJSONSchema, C>(
+  definition: ServerFunction<A, R, C>,
+): ServerFunction<A, R, C> {
+  for (const key of ['args', 'result'] as const)
+    if (typeof definition[key]?.['~standard']?.jsonSchema?.input !== 'function')
+      throw new TypeError(
+        `${key} must give its JSON Schema (~standard.jsonSchema): use Zod 4.2 or later, or a different Standard JSON Schema library`,
+      )
+  const { args, result, run } = definition
+  return Object.freeze({ args, result, run, [BRAND]: true })
+}
+
+/** True for a value that `serverFunction` made. */
+export const isServerFunction = (value: unknown): value is ServerFunction =>
+  typeof value === 'object' && value !== null && Reflect.get(value, BRAND) === true
+
+// ---------- from the JSON Schema of the library to the subset ----------
+
+const ANNOTATIONS = new Set(['$schema', 'title', 'description'])
+const SAFE = Number.MAX_SAFE_INTEGER
+
+function renameKey(key: unknown, path: string): string {
+  try {
+    return camelToKebab(String(key))
+  } catch (error) {
+    throw new ManifestError(`${path}: ${(error as Error).message}`)
+  }
+}
+
+/**
+ * A JSON Schema of a library, in the form of the subset: no annotations, the keys of each object
+ * in kebab case, an enum with no type, `[<type>, "null"]` for a nullable value, and an integer
+ * with no safe integer bounds. It does not check the subset: `parseManifest` does, and refuses
+ * each key that is left (`format`, `exclusiveMinimum`, `default`, `$ref`).
+ */
+function toSubset(value: unknown, path: string): unknown {
+  if (!isPlainObject(value)) return value
+  const out = Object.fromEntries(Object.entries(value).filter(([key]) => !ANNOTATIONS.has(key)))
+  const anyOf = out['anyOf']
+  if (Array.isArray(anyOf) && anyOf.length === 2) {
+    const isNull = (item: unknown) =>
+      isPlainObject(item) && item['type'] === 'null' && Object.keys(item).length === 1
+    const other = isNull(anyOf[1]) ? anyOf[0] : isNull(anyOf[0]) ? anyOf[1] : undefined
+    const inner = toSubset(other, path)
+    if (isPlainObject(inner) && 'enum' in inner)
+      throw new ManifestError(`${path}: an enum cannot be null`)
+    if (isPlainObject(inner) && typeof inner['type'] === 'string') {
+      delete out['anyOf']
+      return { ...out, ...inner, type: [inner['type'], 'null'] }
+    }
+  }
+  if ('enum' in out) delete out['type']
+  if (out['type'] === 'integer') {
+    if (out['minimum'] === -SAFE) delete out['minimum']
+    if (out['maximum'] === SAFE) delete out['maximum']
+  }
+  if ('items' in out) out['items'] = toSubset(out['items'], `${path}.items`)
+  if (out['type'] === 'object') {
+    const properties = isPlainObject(out['properties']) ? out['properties'] : {}
+    out['properties'] = Object.fromEntries(
+      Object.entries(properties).map(([key, child]) => {
+        const name = renameKey(key, path)
+        return [name, toSubset(child, `${path}.properties.${name}`)]
+      }),
+    )
+    const required = out['required'] ?? []
+    out['required'] = Array.isArray(required) ? required.map(key => renameKey(key, path)) : required
+    out['additionalProperties'] ??= false
+  }
+  return out
+}
+
+function jsonSchemaOf(schema: StandardJSONSchema, io: 'input' | 'output', path: string): unknown {
+  try {
+    return toSubset(schema['~standard'].jsonSchema[io]({ target: 'draft-2020-12' }), path)
+  } catch (error) {
+    if (error instanceof ManifestError) throw error
+    throw new ManifestError(`${path}: ${(error as Error).message}`)
+  }
+}
+
+/** The server functions of a module, by their names on the wire. */
+function functionsOf(functions: Record<string, unknown>): Map<string, ServerFunction> {
+  const found = new Map<string, ServerFunction>()
+  for (const [key, value] of Object.entries(functions)) {
+    if (!isServerFunction(value)) continue
+    let name: string
+    try {
+      name = camelToKebab(key)
+    } catch {
+      throw new ManifestError(
+        `the export "${key}" must have a name in camel case, for example createComment`,
+      )
+    }
+    found.set(name, value)
+  }
+  return found
+}
+
+/**
+ * The manifest of the server functions of a module (`import * as functions`): each export that
+ * `serverFunction` made. Other exports are ignored. It throws a `ManifestError` that names the
+ * path when a schema has a part that the subset does not have. `manifestJson` gives its bytes.
+ */
+export function functionManifest(functions: Record<string, unknown>): FunctionManifest {
+  return parseManifest({
+    version: 1,
+    functions: [...functionsOf(functions)].map(([name, fn]) => ({
+      name,
+      runtime: 'host',
+      args: jsonSchemaOf(fn.args, 'input', `${name}.args`),
+      result: jsonSchemaOf(fn.result, 'output', `${name}.result`),
+    })),
+  })
+}
+
+// ---------- the handler ----------
+
+/** The options of the server functions of a Node adapter. */
+export interface FunctionHandlerOptions {
+  /** The module of functions: `import * as functions from './functions.js'`. */
+  functions: Record<string, unknown>
+  /**
+   * The origins of other sites that can call the functions, for example
+   * `['https://blog.example']`. The site of the request can always call them.
+   */
+  allowedOrigins?: readonly string[]
+  /** Gets the error of a function that throws. The default is `console`. */
+  logger?: VeneerLogger
+}
+
+/** The server function options of a Node adapter. `R` is the request of the framework. */
+export interface VeneerFunctionOptions<R> {
+  /**
+   * The module of server functions: `import * as functions from './functions.js'`. The adapter
+   * adds the endpoint `POST /_veneer/fn/<name>` for them.
+   */
+  functions?: Record<string, unknown>
+  /** The origins of other sites that can call the functions. The site can always call them. */
+  allowedOrigins?: readonly string[]
+  /** Gives the context of each function from the request of the framework, for example the user. */
+  context?: (request: R) => unknown
+}
+
+/**
+ * Answers one call: `request` is a POST to the endpoint, `name` is the name of the function on
+ * the wire (the `:name` of the route), and `context` gives the context of the function. The
+ * handler calls `context` only after each check passes.
+ */
+export type FunctionHandler = (
+  request: Request,
+  name: string,
+  context?: () => unknown,
+) => Promise<Response>
+
+const HEADERS = { 'content-type': 'application/json', 'cache-control': 'no-store' }
+const answer = (status: number, result: FunctionResult): Response =>
+  new Response(functionResultJson(result), { status, headers: HEADERS })
+const refuse = (status: number, kind: 'forbidden' | 'not-found' | 'invalid' | 'failed') =>
+  answer(status, { ok: false, error: { kind } })
+
+/**
+ * The bytes of a body, or `undefined` when it has more than `MAX_FUNCTION_BODY_BYTES`. It counts
+ * the bytes while it reads, and does not trust `Content-Length`.
+ */
+async function readBody(body: ReadableStream<Uint8Array> | null): Promise<Uint8Array | undefined> {
+  const bytes = new Uint8Array(MAX_FUNCTION_BODY_BYTES)
+  let size = 0
+  if (body === null) return bytes.subarray(0, 0)
+  const reader = body.getReader()
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return bytes.subarray(0, size)
+    if (size + value.byteLength > MAX_FUNCTION_BODY_BYTES) {
+      await reader.cancel()
+      return undefined
+    }
+    bytes.set(value, size)
+    size += value.byteLength
+  }
+}
+
+function logFailure(logger: VeneerLogger, name: string, error: unknown): void {
+  const message = `veneer: the server function ${name} failed`
+  if (logger.error) logger.error(message, error)
+  else logger.warn(`${message}: ${error instanceof Error ? error.stack : String(error)}`)
+}
+
+/**
+ * The handler of the server functions of a module. It does the checks of the wire contract in
+ * this order: the Origin (403), the `Veneer-Function: 1` header (403), a declared name (404), the
+ * content type (415), the size (413), the body (400), the args (422), then the function (500 on
+ * an error, with no detail). It converts each schema when it starts, so a schema that the subset
+ * does not have throws a `ManifestError` here, not on a call.
+ */
+export function createFunctionHandler(options: FunctionHandlerOptions): FunctionHandler {
+  const runs = functionsOf(options.functions)
+  const entries = new Map<string, ManifestFunction>(
+    functionManifest(options.functions).functions.map(entry => [entry.name, entry]),
+  )
+  const allowed = new Set(options.allowedOrigins ?? [])
+  const logger = options.logger ?? console
+
+  return async (request, name, context) => {
+    // A refusal before the body check does not read the body: it cancels it, so a large body of
+    // a refused call is not kept in memory.
+    const unread = async (status: number, kind: 'forbidden' | 'not-found' | 'invalid') => {
+      await request.body?.cancel()
+      return refuse(status, kind)
+    }
+    const origin = request.headers.get('origin')
+    if (origin === null || (origin !== new URL(request.url).origin && !allowed.has(origin)))
+      return unread(403, 'forbidden')
+    if (request.headers.get('veneer-function') !== '1') return unread(403, 'forbidden')
+    const entry = isFunctionName(name) ? entries.get(name) : undefined
+    if (entry === undefined) return unread(404, 'not-found')
+    const type = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
+    if (type !== 'application/json') return unread(415, 'invalid')
+    let args: Record<string, unknown>
+    try {
+      const bytes = await readBody(request.body)
+      if (bytes === undefined) return refuse(413, 'invalid')
+      args = parseFunctionBody(new TextDecoder('utf-8', { fatal: true }).decode(bytes)).args
+    } catch {
+      // Bad UTF-8, a body that is not JSON, or a body that stops before its end.
+      return refuse(400, 'invalid')
+    }
+    const checked = checkFunctionArgs(entry.args, args)
+    if (!checked.ok)
+      return answer(422, { ok: false, error: { kind: 'invalid', fields: checked.fields } })
+    try {
+      let refresh = false
+      const value = await runs.get(name)!.run(renameKeys(entry.args, checked.value, kebabToCamel), {
+        context: await context?.(),
+        refresh: () => {
+          refresh = true
+        },
+      })
+      return answer(200, {
+        ok: true,
+        value: shapeResult(entry.result, value, kebabToCamel),
+        refresh,
+      })
+    } catch (error) {
+      logFailure(logger, name, error)
+      return refuse(500, 'failed')
+    }
+  }
+}

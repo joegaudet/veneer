@@ -73,11 +73,20 @@ describe('the bundles for a runtime with no Node API', () => {
   )
 })
 
+/** The exports of the root entry that need Node: the sidecar and the Node request bridge. */
+const NODE_ONLY = [
+  'createSidecar',
+  'createSidecarHandler',
+  'functionsMiddleware',
+  'nodeFunctionRequest',
+  'sendFunctionResponse',
+]
+
 describe('@veneer-ts/ssr/fetch', () => {
   it('has each export of the root entry, but the Node sidecar', () => {
     expect(Object.keys(fetchEntry).sort()).toEqual(
       Object.keys(rootEntry)
-        .filter(name => name !== 'createSidecar' && name !== 'createSidecarHandler')
+        .filter(name => !NODE_ONLY.includes(name))
         .sort(),
     )
     expect(fetchEntry.createVeneerHost).toBe(rootEntry.createVeneerHost)
@@ -103,19 +112,24 @@ describe('@veneer-ts/ssr/fetch', () => {
       'UnsafeRedirectError',
       'camelToKebab',
       'checkFunctionArgs',
+      'createFunctionHandler',
       'createSidecar',
       'createSidecarClient',
       'createSidecarHandler',
       'createVeneerHost',
       'fallbackPageHtml',
       'forwardedHeaders',
+      'functionManifest',
       'functionResultJson',
+      'functionsMiddleware',
       'isFunctionName',
       'isRendererUnavailable',
+      'isServerFunction',
       'islandMarkup',
       'kebabToCamel',
       'kebabToSnake',
       'manifestJson',
+      'nodeFunctionRequest',
       'pageHtml',
       'parseFunctionBody',
       'parseFunctionCall',
@@ -123,6 +137,8 @@ describe('@veneer-ts/ssr/fetch', () => {
       'parseManifest',
       'parseRenderRequest',
       'renameKeys',
+      'sendFunctionResponse',
+      'serverFunction',
       'shapeResult',
       'snakeToKebab',
       'stateScript',

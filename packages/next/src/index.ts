@@ -2,9 +2,21 @@
 // so it does not import `next`: https://nextjs.org/docs/app/api-reference/file-conventions/route
 // It imports `@veneer-ts/ssr/fetch`, not the root entry, so a route handler can use the Edge
 // runtime.
-import { createVeneerHost, type HeaderSource, type VeneerHostOptions } from '@veneer-ts/ssr/fetch'
+import {
+  createFunctionHandler,
+  createVeneerHost,
+  type HeaderSource,
+  type VeneerFunctionOptions,
+  type VeneerHostOptions,
+} from '@veneer-ts/ssr/fetch'
 
-export type { VeneerHostOptions as VeneerOptions } from '@veneer-ts/ssr/fetch'
+/** The options of `createVeneer`: the pages, and the server functions. */
+export interface VeneerOptions extends VeneerHostOptions, VeneerFunctionOptions<Request> {}
+
+/** The second argument of the route handler of `app/%5Fveneer/fn/[name]/route.ts`. */
+export interface FunctionRouteContext {
+  params: Promise<{ name: string }>
+}
 
 /** The options of one page. */
 export interface RenderOptions {
@@ -49,6 +61,12 @@ export interface NextVeneer {
   ): (request: R, context: C) => Promise<Response>
   /** The markup of one island, for a route handler or a Server Component of the host. */
   island(name: string, props?: Props, options?: IslandOptions): Promise<string>
+  /**
+   * The route handler of the server functions. In `app/%5Fveneer/fn/[name]/route.ts` (a folder
+   * that starts with `_` is private, and `%5F` gives the URL segment `_veneer`):
+   * `export const POST = veneer.functions`.
+   */
+  functions(request: Request, context: FunctionRouteContext): Promise<Response>
 }
 
 /**
@@ -59,8 +77,10 @@ export interface NextVeneer {
  * export const veneer = createVeneer({ render, renderIsland, assets: { scripts: ['/app.js'] } })
  * ```
  */
-export function createVeneer(options: VeneerHostOptions): NextVeneer {
+export function createVeneer(options: VeneerOptions): NextVeneer {
   const host = createVeneerHost(options)
+  const { functions, allowedOrigins, logger, context } = options
+  const handler = functions && createFunctionHandler({ functions, allowedOrigins, logger })
 
   async function render(request: Request, props?: Props, render: RenderOptions = {}) {
     const { pathname, search } = new URL(request.url)
@@ -83,5 +103,10 @@ export function createVeneer(options: VeneerHostOptions): NextVeneer {
     page: load => async (request, context) => render(request, await load?.(request, context)),
     island: (name, props, island = {}) =>
       host.island({ name, props, headers: island.headers ?? {} }),
+    async functions(request, route) {
+      if (!handler) throw new Error('veneer.functions: give the functions option to createVeneer')
+      const { name } = await route.params
+      return handler(request, name, context && (() => context(request)))
+    },
   }
 }

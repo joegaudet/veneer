@@ -8,3 +8,9 @@ export {
   type SidecarHandler,
   type SidecarOptions,
 } from './sidecar.js'
+export {
+  functionsMiddleware,
+  nodeFunctionRequest,
+  sendFunctionResponse,
+  type NodeFunctionMessage,
+} from './node-functions.js'

@@ -44,6 +44,18 @@ export {
   shapeResult,
   snakeToKebab,
 } from './functions.js'
+export {
+  createFunctionHandler,
+  functionManifest,
+  isServerFunction,
+  serverFunction,
+  type FunctionHandler,
+  type FunctionHandlerOptions,
+  type FunctionTools,
+  type ServerFunction,
+  type StandardJSONSchema,
+  type VeneerFunctionOptions,
+} from './server-function.js'
 export { islandMarkup, IslandNotFoundError, ISLAND_NAME, type IslandMarkupParts } from './island.js'
 export { parseIslandRequest, parseRenderRequest, RenderRequestError } from './parse.js'
 export { stateScript, STATE_ID } from './state.js'

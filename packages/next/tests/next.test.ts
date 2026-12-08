@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server'
 import { pageHtml, type Render } from '@veneer-ts/ssr'
 import { hostSuite, ISLAND_PROPS, PAGE_PROPS } from '../../ssr/tests/host/suite'
 import { createVeneer } from '@veneer-ts/next'
+import { functionSuite } from '../../ssr/tests/functions/suite'
 
 /** The second argument of a route handler of Next.js 15 and later. */
 interface RouteContext<P> {
@@ -108,5 +109,40 @@ describe('createVeneer (Next.js)', () => {
     })
     expect(await veneer.island('PostCard')).toBe('<div></div>')
     expect(seen).toEqual([{ name: 'PostCard', props: {}, headers: {} }])
+  })
+})
+
+// The server functions: app/%5Fveneer/fn/[name]/route.ts exports `POST = veneer.functions`. The
+// test calls it as Next.js does, with a NextRequest and the params of the route.
+functionSuite('Next.js', async ({ functions, logger, allowedOrigins }) => {
+  const veneer = createVeneer({
+    render: () => Promise.reject(new Error('no page in this app')),
+    functions,
+    logger,
+    allowedOrigins,
+    context: request => ({ user: request.headers.get('x-user') }),
+  })
+  const POST = veneer.functions
+  return {
+    async post(url, headers, body) {
+      const request = new NextRequest(url, { method: 'POST', headers, body })
+      const name = request.nextUrl.pathname.slice('/_veneer/fn/'.length)
+      const response = await POST(request, { params: Promise.resolve({ name }) })
+      return {
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: await response.text(),
+      }
+    },
+    close: async () => {},
+  }
+})
+
+describe('veneer.functions (Next.js)', () => {
+  it('needs the functions option', async () => {
+    const veneer = createVeneer({ render: () => Promise.reject(new Error('no')) })
+    await expect(
+      veneer.functions(new Request('http://app.test/'), { params: Promise.resolve({ name: 'x' }) }),
+    ).rejects.toThrow('give the functions option to createVeneer')
   })
 })

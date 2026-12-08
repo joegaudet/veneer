@@ -7,6 +7,8 @@ import { fallbackPageHtml, pageHtml, type PageHtmlOptions } from './page.js'
 /** Gets the warning of a fallback. `console`, a pino logger and the Nest `Logger` have `warn`. */
 export interface VeneerLogger {
   warn(message: string): void
+  /** Gets the error of a server function that throws. Without it, `warn` gets the stack. */
+  error?(message: string, error?: unknown): void
 }
 
 /** The options of a Node host adapter. The adapters of Express, Fastify, Hono, NestJS and Next.js take them. */

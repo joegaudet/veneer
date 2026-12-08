@@ -3,7 +3,8 @@ import Fastify, { type FastifyServerOptions } from 'fastify'
 import type { VeneerHostOptions } from '@veneer-ts/ssr'
 import { createSidecarClient, fallbackPageHtml, RenderRefusedError } from '@veneer-ts/ssr'
 import { hostSuite, ISLAND_PROPS, PAGE_PROPS, type HostApp } from '../../ssr/tests/host/suite'
-import { veneer } from '@veneer-ts/fastify'
+import { veneer, type VeneerOptions } from '@veneer-ts/fastify'
+import { functionSuite } from '../../ssr/tests/functions/suite'
 
 /** The host app of the suite on Fastify. `fastify.inject` sends the requests. */
 async function start(
@@ -86,5 +87,56 @@ describe('veneer (Fastify plugin)', () => {
     app.get('/', (_request, reply) => reply.veneer())
     expect((await app.inject('/')).statusCode).toBe(500)
     await app.close()
+  })
+})
+
+// The server functions: the `functions` option adds POST /_veneer/fn/:name. `fastify.inject`
+// sends each case through the full request lifecycle, the body parsers included.
+async function functionApp(options: VeneerOptions) {
+  const app = Fastify()
+  await app.register(veneer, options)
+  app.post('/echo', async request => request.body)
+  await app.ready()
+  return app
+}
+
+functionSuite('Fastify', async ({ functions, logger, allowedOrigins }) => {
+  const app = await functionApp({
+    render: () => Promise.reject(new Error('no page in this app')),
+    functions,
+    logger,
+    allowedOrigins,
+    context: request => ({ user: request.headers['x-user'] }),
+  })
+  return {
+    async post(url, headers, body) {
+      const { pathname } = new URL(url)
+      const response = await app.inject({
+        method: 'POST',
+        url: pathname,
+        headers,
+        payload: Buffer.from(body),
+      })
+      return {
+        status: response.statusCode,
+        headers: Object.fromEntries(
+          Object.entries(response.headers).map(([name, value]) => [name, String(value)]),
+        ),
+        body: response.body,
+      }
+    },
+    close: () => app.close(),
+  }
+})
+
+describe('the functions option (Fastify)', () => {
+  it('leaves the body parsers of the other routes as they are', async () => {
+    const app = await functionApp({ render: () => Promise.reject(new Error('no')), functions: {} })
+    try {
+      const response = await app.inject({ method: 'POST', url: '/echo', payload: { a: 1 } })
+      expect(response.body).toBe('{"a":1}')
+    } finally {
+      await app.close()
+    }
   })
 })

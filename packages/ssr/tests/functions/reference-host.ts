@@ -46,7 +46,7 @@ export const manifestText = fixture('function-manifest.json')
 const manifest = parseManifest(JSON.parse(manifestText))
 
 /** The body bytes of a case, with the spaces of `padTo`. */
-export function caseBody(request: CallCase['request']): Uint8Array {
+export function caseBody(request: CallCase['request']): Uint8Array<ArrayBuffer> {
   const bytes = new TextEncoder().encode(request.body)
   if (request.padTo === undefined) return bytes
   const padded = new Uint8Array(request.padTo).fill(0x20)

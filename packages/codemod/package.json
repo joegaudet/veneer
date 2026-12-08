@@ -44,6 +44,7 @@
   "dependencies": {
     "@glimmer/syntax": "^0.97.0",
     "@veneer-ts/compiler": "workspace:*",
+    "@veneer-ts/ssr": "workspace:*",
     "content-tag": "^4.3.0"
   },
   "devDependencies": {

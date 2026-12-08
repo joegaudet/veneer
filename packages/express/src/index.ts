@@ -1,9 +1,16 @@
 // The Express adapter of Veneer. Express 5 API: https://expressjs.com/en/5x/api.html
 // (`req.originalUrl`, `res.status`, `res.set`, `res.send`, `res.redirect`).
-import type { Request, Response } from 'express'
-import { createVeneerHost, type VeneerHostOptions } from '@veneer-ts/ssr'
+import type { Request, RequestHandler, Response } from 'express'
+import {
+  createFunctionHandler,
+  createVeneerHost,
+  functionsMiddleware,
+  type VeneerFunctionOptions,
+  type VeneerHostOptions,
+} from '@veneer-ts/ssr'
 
-export type { VeneerHostOptions as VeneerOptions } from '@veneer-ts/ssr'
+/** The options of `createVeneer`: the pages, and the server functions. */
+export interface VeneerOptions extends VeneerHostOptions, VeneerFunctionOptions<Request> {}
 
 /** The options of one page. */
 export interface RenderOptions {
@@ -31,6 +38,11 @@ export interface ExpressVeneer {
    * give it to the template as a local.
    */
   island(req: Request, name: string, props?: Record<string, unknown>): Promise<string>
+  /**
+   * The middleware of the server functions: `POST /_veneer/fn/<name>`. Each other request goes
+   * to the next handler. Use it before `express.json()`: it reads the body with its 64 KB limit.
+   */
+  functions(): RequestHandler
 }
 
 /**
@@ -43,8 +55,10 @@ export interface ExpressVeneer {
  * })
  * ```
  */
-export function createVeneer(options: VeneerHostOptions): ExpressVeneer {
+export function createVeneer(options: VeneerOptions): ExpressVeneer {
   const host = createVeneerHost(options)
+  const { functions, allowedOrigins, logger, context } = options
+  const handler = functions && createFunctionHandler({ functions, allowedOrigins, logger })
   return {
     async render(req, res, props, renderOptions = {}) {
       const answer = await host.page({
@@ -58,5 +72,9 @@ export function createVeneer(options: VeneerHostOptions): ExpressVeneer {
       else res.status(answer.status).send(answer.html)
     },
     island: (req, name, props) => host.island({ name, props, headers: req.headers }),
+    functions() {
+      if (!handler) throw new Error('veneer.functions(): give the functions option to createVeneer')
+      return functionsMiddleware<Request>(handler, context)
+    },
   }
 }

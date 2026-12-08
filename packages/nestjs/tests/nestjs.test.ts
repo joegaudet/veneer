@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest'
 import type { ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import {
+  Body,
   Catch,
   Controller,
   Get,
   Inject,
   Module,
   Param,
+  Post,
   Req,
   Res,
   type ArgumentsHost,
@@ -21,6 +23,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express'
 import { createSidecarClient, fallbackPageHtml, type VeneerHostOptions } from '@veneer-ts/ssr'
 import { hostSuite, ISLAND_PROPS, PAGE_PROPS, type HostApp } from '../../ssr/tests/host/suite'
 import { VeneerModule, VeneerService, type NestRequest } from '@veneer-ts/nestjs'
+import * as fixtureFunctions from '../../ssr/tests/functions/fixture-functions'
+import { functionSuite, httpPost } from '../../ssr/tests/functions/suite'
 
 // The tests call each Nest decorator as a function, so they need no decorator transform (the
 // test of @benchdog-ts/nestjs does the same). In an app, write `@Get('/form')` and so on.
@@ -197,6 +201,98 @@ describe('VeneerModule (NestJS)', () => {
       expect(response.headers.get('x-rendered-by')).toBe('veneer')
       expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
       expect(await response.text()).toBe('')
+    } finally {
+      await app.close()
+    }
+  })
+})
+
+/** A controller that sends back the JSON body that the body parser of Nest read. */
+class EchoController {
+  echo(body: unknown): unknown {
+    return body
+  }
+}
+Controller()(EchoController)
+Post('echo')(
+  EchoController.prototype,
+  'echo',
+  Object.getOwnPropertyDescriptor(EchoController.prototype, 'echo')!,
+)
+Body()(EchoController.prototype, 'echo', 0)
+
+/** Starts a Nest app with the module and `EchoController`, on port 0. */
+async function startFunctions(veneer: DynamicModule) {
+  class AppModule {}
+  Module({ imports: [veneer], controllers: [EchoController] })(AppModule)
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger: false,
+    abortOnError: false,
+  })
+  await app.listen(0, '127.0.0.1')
+  const { port } = app.getHttpServer().address() as AddressInfo
+  return {
+    port,
+    post: (url: string, headers: Record<string, string>, body: Uint8Array) =>
+      httpPost(port, url, headers, body),
+    close: async () => {
+      app.getHttpServer().closeAllConnections()
+      await app.close()
+    },
+  }
+}
+
+// The server functions: the module adds POST /_veneer/fn/:name before the body parser of Nest.
+functionSuite('NestJS', ({ functions, logger, allowedOrigins }) =>
+  startFunctions(
+    VeneerModule.forRoot({
+      render: () => Promise.reject(new Error('no page in this app')),
+      functions,
+      logger,
+      allowedOrigins,
+      context: req => ({ user: req.headers['x-user'] }),
+    }),
+  ),
+)
+
+describe('the functions option (NestJS)', () => {
+  it('leaves the body parser of the other routes as it is', async () => {
+    const app = await startFunctions(
+      VeneerModule.forRoot({ render: () => Promise.reject(new Error('no')), functions: {} }),
+    )
+    try {
+      const answer = await app.post(
+        'http://app.test/echo',
+        { host: 'app.test', 'content-type': 'application/json' },
+        new TextEncoder().encode('{"a":1}'),
+      )
+      expect(answer.body).toBe('{"a":1}')
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('takes the functions from a factory with forRootAsync', async () => {
+    const app = await startFunctions(
+      VeneerModule.forRootAsync({
+        useFactory: () => ({
+          render: () => Promise.reject(new Error('no')),
+          functions: { nothing: fixtureFunctions.nothing },
+        }),
+      }),
+    )
+    try {
+      const answer = await app.post(
+        'http://app.test/_veneer/fn/nothing',
+        {
+          host: 'app.test',
+          origin: 'http://app.test',
+          'content-type': 'application/json',
+          'veneer-function': '1',
+        },
+        new TextEncoder().encode('{"args":{}}'),
+      )
+      expect(answer.body).toBe('{"ok":true,"value":null,"refresh":false}')
     } finally {
       await app.close()
     }
