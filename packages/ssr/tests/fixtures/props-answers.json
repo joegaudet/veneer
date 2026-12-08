@@ -1,0 +1,115 @@
+{
+  "about": [
+    "The props-only answer of step 4 of the server functions. After a function asks for a refresh, the client sends GET for the URL of the page with the header Accept: application/vnd.veneer.props+json. The host runs the page action as for a page, but does not render: it answers the state of the page as JSON.",
+    "\"accept\" cases: the Accept header of a request, and \"props\": true when the host must give the props-only answer. The media type is one of the types of the list (split at commas, without the parameters, in any case). A host gives the page for each other Accept header.",
+    "\"answers\" cases: the state that the page action gives (url, props, and the CSRF token of the host when it has one) and the status of the page. The body is the JSON of the state script: the same bytes as the text of <script id=\"veneer-state\">. Each answer has these headers: Content-Type: application/json, Cache-Control: no-store and Vary: Accept."
+  ],
+  "mediaType": "application/vnd.veneer.props+json",
+  "headers": {
+    "content-type": "application/json",
+    "cache-control": "no-store",
+    "vary": "Accept"
+  },
+  "accept": [
+    {
+      "accept": "application/vnd.veneer.props+json",
+      "props": true
+    },
+    {
+      "accept": "APPLICATION/VND.VENEER.PROPS+JSON",
+      "props": true
+    },
+    {
+      "accept": "text/html;q=0.9, application/vnd.veneer.props+json",
+      "props": true
+    },
+    {
+      "accept": "application/vnd.veneer.props+json; charset=utf-8",
+      "props": true
+    },
+    {
+      "accept": "text/html",
+      "props": false
+    },
+    {
+      "accept": "*/*",
+      "props": false
+    },
+    {
+      "accept": "application/json",
+      "props": false
+    },
+    {
+      "accept": "application/vnd.veneer.props+jsonx",
+      "props": false
+    },
+    {
+      "accept": "",
+      "props": false
+    },
+    {
+      "props": false
+    }
+  ],
+  "answers": [
+    {
+      "name": "the props of a page",
+      "state": {
+        "url": "/posts/1",
+        "props": {
+          "post": {
+            "title": "Hello",
+            "tags": ["a", "b"]
+          }
+        }
+      },
+      "status": 200,
+      "body": "{\"url\":\"/posts/1\",\"props\":{\"post\":{\"title\":\"Hello\",\"tags\":[\"a\",\"b\"]}}}"
+    },
+    {
+      "name": "a page with a query and no props",
+      "state": {
+        "url": "/posts/1?tab=comments",
+        "props": {}
+      },
+      "status": 200,
+      "body": "{\"url\":\"/posts/1?tab=comments\",\"props\":{}}"
+    },
+    {
+      "name": "a page of a host with a CSRF token",
+      "state": {
+        "url": "/posts/1",
+        "props": {
+          "post": {
+            "title": "Hello"
+          }
+        },
+        "csrf": "k9+/Zx=="
+      },
+      "status": 200,
+      "body": "{\"url\":\"/posts/1\",\"props\":{\"post\":{\"title\":\"Hello\"}},\"csrf\":\"k9+/Zx==\"}"
+    },
+    {
+      "name": "the characters that the state script escapes",
+      "state": {
+        "url": "/posts/1",
+        "props": {
+          "text": "</script><b>&   é 😀"
+        }
+      },
+      "status": 200,
+      "body": "{\"url\":\"/posts/1\",\"props\":{\"text\":\"\\u003c/script\\u003e\\u003cb\\u003e\\u0026\\u2028\\u2029 é 😀\"}}"
+    },
+    {
+      "name": "a page that the action gives with the status 404",
+      "state": {
+        "url": "/posts/9",
+        "props": {
+          "missing": true
+        }
+      },
+      "status": 404,
+      "body": "{\"url\":\"/posts/9\",\"props\":{\"missing\":true}}"
+    }
+  ]
+}

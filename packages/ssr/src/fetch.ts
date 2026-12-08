@@ -58,7 +58,7 @@ export {
 } from './server-function.js'
 export { islandMarkup, IslandNotFoundError, ISLAND_NAME, type IslandMarkupParts } from './island.js'
 export { parseIslandRequest, parseRenderRequest, RenderRequestError } from './parse.js'
-export { stateScript, STATE_ID } from './state.js'
+export { PROPS_MEDIA_TYPE, propsAnswer, stateScript, STATE_ID, wantsProps } from './state.js'
 export {
   createSidecarClient,
   DEFAULT_SIDECAR_URL,

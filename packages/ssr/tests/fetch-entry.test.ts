@@ -105,6 +105,7 @@ describe('@veneer-ts/ssr/fetch', () => {
       'MAX_FUNCTION_BODY_BYTES',
       'MAX_FUNCTION_DEPTH',
       'ManifestError',
+      'PROPS_MEDIA_TYPE',
       'RenderRefusedError',
       'RenderRequestError',
       'RendererUnavailableError',
@@ -136,12 +137,14 @@ describe('@veneer-ts/ssr/fetch', () => {
       'parseIslandRequest',
       'parseManifest',
       'parseRenderRequest',
+      'propsAnswer',
       'renameKeys',
       'sendFunctionResponse',
       'serverFunction',
       'shapeResult',
       'snakeToKebab',
       'stateScript',
+      'wantsProps',
     ])
   })
 })
