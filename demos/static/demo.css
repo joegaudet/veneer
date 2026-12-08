@@ -101,3 +101,36 @@ button.add {
   margin-right: auto;
   font-weight: 600;
 }
+/* The server functions demo: the comment form and the messages of a refused call. */
+#comments {
+  padding-left: 1.25rem;
+}
+textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 4rem;
+  margin: 0.25rem 0 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+#comment-form button {
+  padding: 0.2rem 0.8rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+#error,
+#fields,
+.field-error {
+  color: var(--accent);
+  font-weight: 600;
+}

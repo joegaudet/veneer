@@ -17,3 +17,14 @@ export function sidecarSettings(env, fetch = globalThis.fetch) {
     },
   }
 }
+
+/**
+ * The URL of a request for the server of Node. Behind the proxy of Vercel, the socket is plain
+ * HTTP, so @hono/node-server gives the request an http:// URL. The browser sends
+ * `Origin: https://…`, and the Origin check of the server functions then refuses each call. The
+ * proxy sets `x-forwarded-proto`, so a request that came over HTTPS gets its https:// URL.
+ */
+export function publicUrl(request) {
+  const { host, 'x-forwarded-proto': proto } = request.headers
+  return proto === 'https' && host ? `https://${host}${request.url}` : request.url
+}

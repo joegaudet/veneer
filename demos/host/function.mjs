@@ -6,7 +6,7 @@
 //   VENEER_SIDECAR_TOKEN the token of the sidecar, sent as a Bearer token
 import { getRequestListener } from '@hono/node-server'
 import { createHost } from './app.mjs'
-import { sidecarSettings } from './settings.mjs'
+import { publicUrl, sidecarSettings } from './settings.mjs'
 
 export { createHost }
 
@@ -21,5 +21,6 @@ export default function handler(request, response) {
       token: process.env['VENEER_SIDECAR_TOKEN'],
     }).fetch,
   )
+  request.url = publicUrl(request)
   return listener(request, response)
 }
