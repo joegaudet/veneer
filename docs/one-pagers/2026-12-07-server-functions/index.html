@@ -297,7 +297,7 @@ img{max-width:100%;height:auto}
   <h1>Server functions</h1>
   <p class="lead">An Ember component calls a typed function that the host defines, as a React component calls a <code>"use server"</code> function. The host runs it with its own models, session and CSRF protection. The host can be Rails, Django, FastAPI, Laravel, a Rack, WSGI or ASGI app, or a Node server. A function can be in the host language or in JS that the render sidecar runs. The Ember code is the same for each host.</p>
   <dl class="meta">
-    <div><dt>Status</dt><dd data-meta="status" data-status="in-review"><span class="tag">In review</span></dd></div>
+    <div><dt>Status</dt><dd data-meta="status" data-status="approved"><span class="tag">Approved</span></dd></div>
     <div><dt>Owner</dt><dd data-meta="owner">Joe Gaudet</dd></div>
     <div><dt>Date</dt><dd data-meta="date">2026-12-07</dd></div>
     <div><dt>PRD</dt><dd data-meta="prd">None</dd></div>
@@ -498,6 +498,10 @@ img{max-width:100%;height:auto}
       <tr><td>Where does the <code>veneer functions</code> command go?</td><td>In the <code>veneer</code> CLI of <code>@veneer-ts/codemod</code>. No new package.</td><td>Assumption: the CLI exists (<code>packages/codemod/package.json</code>), and a new package adds a release.</td></tr>
       <tr><td>Is there a release date?</td><td>No.</td><td>Assumption: Veneer is open source with no release plan.</td></tr>
       <tr><td>Who approves the one-pager?</td><td>Joe Gaudet.</td><td>Assumption: the only owner.</td></tr>
+      <tr><td>In which case are the names on the wire?</td><td>Kebab case: the function names in the URL and the manifest (<code>create-comment</code>), and the keys of the args and the results (<code>post-id</code>). TS uses camel case, and Ruby, Python and PHP use snake case. Each adapter and the generated module change the case at the boundary.</td><td>User, 2026-12-08</td></tr>
+      <tr><td>How does a host make the 422 body, when Pydantic, Laravel rules and Zod each write different messages?</td><td>Each adapter checks the args against the JSON Schema of the manifest with a small Veneer validator, with fixed English messages from the fixtures. The native schema only declares the function. All adapters write the same bytes.</td><td>User, 2026-12-08</td></tr>
+      <tr><td>Which checks does each adapter do against a cross-site call?</td><td>Each adapter checks the Origin header. Rails, Django and Laravel also check their CSRF token (the header <code>X-CSRF-Token</code>), and accept a call with no Origin header. The other hosts need <code>Veneer-Function: 1</code>, and refuse a call with no Origin header.</td><td>User, 2026-12-08</td></tr>
+      <tr><td>Which answer does a body over 64 KB get?</td><td>413, with the kind <code>invalid</code> and no fields.</td><td>User, 2026-12-08</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -509,6 +513,7 @@ img{max-width:100%;height:auto}
     <tbody>
       <tr><td>2026-12-07</td><td>Joe Gaudet (agent)</td><td>Draft.</td></tr>
       <tr><td>2026-12-07</td><td>Joe Gaudet (agent)</td><td>In review: the interview answers, 7 steps, and the demo 5 mock-up.</td></tr>
+      <tr><td>2026-12-08</td><td>Joe Gaudet (agent)</td><td>Approved by Joe Gaudet. Four answers for step 1 go into the interview record. They are: kebab case on the wire, the Veneer validator, the Origin check on each adapter, and 413 for a large body.</td></tr>
     </tbody>
   </table></div>
 </section>
