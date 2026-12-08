@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { NextRequest } from 'next/server'
 import { pageHtml, type Render } from '@veneer-ts/ssr'
-import { hostSuite, ISLAND_PROPS, PAGE_PROPS } from '../../ssr/tests/host/suite'
+import {
+  ANSWER_CASE,
+  hostPage,
+  hostSuite,
+  ISLAND_PROPS,
+  PAGE_PROPS,
+} from '../../ssr/tests/host/suite'
 import { createVeneer } from '@veneer-ts/next'
 import { functionSuite } from '../../ssr/tests/functions/suite'
 
@@ -32,7 +38,10 @@ hostSuite('Next.js', async options => {
     })
   }
   const form: Handler = request => veneer.render(request, PAGE_PROPS, { status: 422 })
-  const page: Handler = veneer.page(() => PAGE_PROPS)
+  const page: Handler = request => {
+    const { props, status } = hostPage(request.headers.get(ANSWER_CASE), PAGE_PROPS)
+    return veneer.render(request, props, { status })
+  }
 
   return {
     async get(path, headers) {

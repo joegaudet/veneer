@@ -3,7 +3,13 @@ import type { AddressInfo } from 'node:net'
 import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import { createSidecar, createSidecarClient, pageHtml, type Render } from '@veneer-ts/ssr'
-import { hostSuite, ISLAND_PROPS, PAGE_PROPS } from '../../ssr/tests/host/suite'
+import {
+  ANSWER_CASE,
+  hostPage,
+  hostSuite,
+  ISLAND_PROPS,
+  PAGE_PROPS,
+} from '../../ssr/tests/host/suite'
 import { createVeneer, type HonoVeneer } from '@veneer-ts/hono'
 import { functionSuite } from '../../ssr/tests/functions/suite'
 
@@ -14,7 +20,10 @@ function hostApp(veneer: HonoVeneer): Hono {
     c.html(`<section>${await veneer.island(c, c.req.param('name'), ISLAND_PROPS)}</section>`),
   )
   app.get('/form', c => veneer.render(c, PAGE_PROPS, { status: 422 }))
-  app.get('*', c => veneer.render(c, PAGE_PROPS))
+  app.get('*', c => {
+    const page = hostPage(c.req.header(ANSWER_CASE), PAGE_PROPS)
+    return veneer.render(c, page.props, { status: page.status })
+  })
   app.onError((error, c) => c.text(`caught ${error.name}: ${error.message}`, 500))
   return app
 }

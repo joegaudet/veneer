@@ -1,5 +1,6 @@
 export {
   default as VeneerService,
+  PROPS_MEDIA_TYPE,
   readState,
   STATE_ID,
   type StateSource,
@@ -32,3 +33,4 @@ export {
   type ServerFunctionErrorKind,
 } from './server-functions.js'
 export { serverAction, type ServerAction } from './server-action.js'
+export { bootVeneerService } from './refresh.js'

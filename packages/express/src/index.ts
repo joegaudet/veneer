@@ -67,9 +67,12 @@ export function createVeneer(options: VeneerOptions): ExpressVeneer {
         props,
         status: renderOptions.status,
       })
-      res.set(answer.headers)
+      // `res.setHeader` and a Buffer keep the Content-Type as it is: `res.set` and `res.send` of
+      // a string add `charset=utf-8` to `application/json`
+      // (https://github.com/expressjs/express/blob/v5.3.0/lib/response.js, `res.header` and `res.send`).
+      for (const [name, value] of Object.entries(answer.headers)) res.setHeader(name, value)
       if (answer.redirect) res.redirect(answer.status, answer.location)
-      else res.status(answer.status).send(answer.html)
+      else res.status(answer.status).send(Buffer.from(answer.html))
     },
     island: (req, name, props) => host.island({ name, props, headers: req.headers }),
     functions() {

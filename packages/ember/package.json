@@ -50,6 +50,7 @@
     "main": "addon-main.cjs",
     "app-js": {
       "./services/veneer.js": "./app/services/veneer.js",
+      "./instance-initializers/veneer.js": "./app/instance-initializers/veneer.js",
       "./components/head.js": "./app/components/head.js"
     }
   },

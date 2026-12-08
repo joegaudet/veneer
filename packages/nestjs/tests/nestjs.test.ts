@@ -21,7 +21,14 @@ import {
 import { NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import { createSidecarClient, fallbackPageHtml, type VeneerHostOptions } from '@veneer-ts/ssr'
-import { hostSuite, ISLAND_PROPS, PAGE_PROPS, type HostApp } from '../../ssr/tests/host/suite'
+import {
+  ANSWER_CASE,
+  hostPage,
+  hostSuite,
+  ISLAND_PROPS,
+  PAGE_PROPS,
+  type HostApp,
+} from '../../ssr/tests/host/suite'
 import { VeneerModule, VeneerService, type NestRequest } from '@veneer-ts/nestjs'
 import * as fixtureFunctions from '../../ssr/tests/functions/fixture-functions'
 import { functionSuite, httpPost } from '../../ssr/tests/functions/suite'
@@ -42,7 +49,8 @@ class HostController {
   }
 
   page(req: NestRequest, res: ServerResponse): Promise<void> {
-    return this.veneer.render(req, res, PAGE_PROPS)
+    const page = hostPage(String(req.headers[ANSWER_CASE] ?? ''), PAGE_PROPS)
+    return this.veneer.render(req, res, page.props, { status: page.status })
   }
 }
 Controller()(HostController)

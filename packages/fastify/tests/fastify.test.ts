@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import Fastify, { type FastifyServerOptions } from 'fastify'
 import type { VeneerHostOptions } from '@veneer-ts/ssr'
 import { createSidecarClient, fallbackPageHtml, RenderRefusedError } from '@veneer-ts/ssr'
-import { hostSuite, ISLAND_PROPS, PAGE_PROPS, type HostApp } from '../../ssr/tests/host/suite'
+import {
+  ANSWER_CASE,
+  hostPage,
+  hostSuite,
+  ISLAND_PROPS,
+  PAGE_PROPS,
+  type HostApp,
+} from '../../ssr/tests/host/suite'
 import { veneer, type VeneerOptions } from '@veneer-ts/fastify'
 import { functionSuite } from '../../ssr/tests/functions/suite'
 
@@ -18,7 +25,10 @@ async function start(
     return reply.type('text/html; charset=utf-8').send(`<section>${island}</section>`)
   })
   app.get('/form', (_request, reply) => reply.veneer(PAGE_PROPS, { status: 422 }))
-  app.get('/*', (_request, reply) => reply.veneer(PAGE_PROPS))
+  app.get('/*', (request, reply) => {
+    const page = hostPage(String(request.headers[ANSWER_CASE] ?? ''), PAGE_PROPS)
+    return reply.veneer(page.props, { status: page.status })
+  })
   app.setErrorHandler((error: Error, _request, reply) =>
     reply.code(500).type('text/plain').send(`caught ${error.name}: ${error.message}`),
   )

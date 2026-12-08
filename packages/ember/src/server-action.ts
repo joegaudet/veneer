@@ -26,7 +26,10 @@ export interface ServerAction<Args, Result> {
   readonly error: ServerFunctionError | undefined
   /** The value of the last call that gave a value. An error does not clear it. */
   readonly value: Result | undefined
-  /** True when the host asked the page to load its data again after the last call. */
+  /**
+   * True when the host asked the page to load its data again after the last call. The call of
+   * a server function did the refresh before it resolved.
+   */
   readonly refresh: boolean
 }
 
@@ -85,7 +88,6 @@ export function serverAction<Args, Result>(
         state.value = value
         state.refresh = refresh
         state.isPending = false
-        // Step 4: when `refresh` is true, load the data of the page again here.
       }
       return value
     } catch (error) {

@@ -39,6 +39,9 @@ export default class PostRoute extends Route {
 - `headers`: the request headers of a server render. `{}` in the browser.
 - `setStatus(code)`: sets the status of a server render, such as 404. No effect in the browser.
 - `readState(document)`: reads the state script (`#veneer-state`) that the host put in the page.
+- `refresh()`: in the browser, loads the props of the page again. See
+  [The refresh of the props](#the-refresh-of-the-props).
+- `props` is tracked: a template that reads `veneer.props` updates after a refresh.
 
 ## Head
 
@@ -238,6 +241,34 @@ import { createComment } from 'my-app/server-functions'
 - Two calls can run at the same time. The state shows the last call that started: an earlier
   answer that comes later does not change it.
 - `tests/browser/server-functions.test.mjs` proves it in Chromium against a Node host.
+
+### The refresh of the props
+
+A server function can ask the page to load its data again (`refresh()` in the function on the
+host). Then the call refreshes the page before its promise resolves, so `serverAction` stays
+pending until the page has the new data:
+
+1. `refresh()` of the `veneer` service sends `GET` for the URL of the page
+   (`location.pathname + location.search`) with `Accept: application/vnd.veneer.props+json`
+   (`PROPS_MEDIA_TYPE`) and `credentials: 'same-origin'`.
+2. The host runs the page action and answers the state of the page as JSON, with no render.
+   The service reads it with the checks of `readState`.
+3. The service replaces the props and the CSRF token. The next call sends the new token.
+4. It clears the taken props, and calls `refresh()` of the router service
+   ([RouterService#refresh](https://api.emberjs.com/ember/release/classes/RouterService/methods/refresh?anchor=refresh)).
+   Each model hook runs again, and `take()` gives the new props.
+
+- The service links itself to the client when Ember makes it in the browser, and removes the
+  link when it is destroyed. The instance initializer of the addon
+  (`app/instance-initializers/veneer.js`) makes the service at boot, so each app has the link. A
+  server render never makes the link.
+- With no `veneer` service in the browser (an island page, or a page with no Ember app), the
+  call reloads the page: this is the only refresh that gives the page the new data.
+- A failed refresh does not lose the value of the call: the promise gives the value, and the
+  error goes to `console.error` with the message `veneer: the refresh of the page failed.` When
+  the props answer fails (no answer, a 5xx status, or a body that is not a state),
+  the page keeps its props. A direct call of `veneer.refresh()` rejects with the error.
+- When two refreshes run at the same time, the last one that started wins.
 
 ## License
 

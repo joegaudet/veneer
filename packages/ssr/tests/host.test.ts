@@ -56,7 +56,11 @@ describe('createVeneerHost: page', () => {
     expect(await host.page({ url: '/posts/1', headers: {} })).toEqual({
       redirect: false,
       status: 200,
-      headers: { 'x-rendered-by': 'veneer', 'content-type': 'text/html; charset=utf-8' },
+      headers: {
+        'x-rendered-by': 'veneer',
+        'content-type': 'text/html; charset=utf-8',
+        vary: 'Accept',
+      },
       html: pageHtml(rendered, options),
     })
   })
@@ -151,7 +155,7 @@ describe('createVeneerHost: page', () => {
     expect(await host.page({ url: '/posts/1', headers: {}, props })).toEqual({
       redirect: false,
       status: 200,
-      headers: { 'content-type': 'text/html; charset=utf-8' },
+      headers: { 'content-type': 'text/html; charset=utf-8', vary: 'Accept' },
       html: fallbackPageHtml({ url: '/posts/1', props }, options),
     })
     expect(messages).toEqual([

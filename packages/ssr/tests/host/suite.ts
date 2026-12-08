@@ -26,6 +26,9 @@ import {
 } from '@veneer-ts/ssr'
 import { createEmberRenderer, createIslandRenderer } from '@veneer-ts/ssr/ember'
 import { createHostApp, PostCard } from './app'
+import { propsSuite } from './props-suite'
+
+export { ANSWER_CASE, hostPage } from './props-suite'
 
 /** The answer of the app of the adapter. */
 export interface HostResponse {
@@ -49,7 +52,9 @@ export interface HostApp {
  * - `GET /islands/:name`: 200 with `<section>ISLAND</section>`, where ISLAND is the island
  *   `name` with `ISLAND_PROPS`, from the island helper of the adapter.
  * - `GET /form`: the page with `PAGE_PROPS` and the status 422 of the host.
- * - each other `GET`: the page with `PAGE_PROPS`.
+ * - each other `GET`: the page with the props and the status of
+ *   `hostPage(<the header ANSWER_CASE>, PAGE_PROPS)`: `PAGE_PROPS`, or a case of
+ *   `props-answers.json`.
  * - the error path of the framework: 500 with the text `caught NAME: MESSAGE` of the error.
  */
 export type MountHost = (options: VeneerHostOptions) => Promise<HostApp>
@@ -269,6 +274,8 @@ export function hostSuite(framework: string, mount: MountHost): void {
       })
     })
   }
+
+  propsSuite(framework, open, PAGE_PROPS)
 
   describe(`${framework}, with an error in a route template`, () => {
     afterAll(() => modes[1]!.stop())

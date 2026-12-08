@@ -16,6 +16,12 @@ export interface VeneerState {
 /** The id of the state script. It is the same as `STATE_ID` of `@veneer-ts/ssr`. */
 export const STATE_ID = 'veneer-state'
 
+/**
+ * The media type of the props-only answer. It is the same as `PROPS_MEDIA_TYPE` of
+ * `@veneer-ts/ssr`. The refresh of the props sends it in the Accept header.
+ */
+export const PROPS_MEDIA_TYPE = 'application/vnd.veneer.props+json'
+
 /** The part of a document that `readState` uses. */
 export interface StateSource {
   getElementById(id: string): { textContent: string | null } | null
@@ -43,4 +49,21 @@ export function readState(source: StateSource): VeneerState | undefined {
   const state: VeneerState = { url: value['url'], props: value['props'] }
   if (typeof value['csrf'] === 'string') state.csrf = value['csrf']
   return state
+}
+
+// The state of the last refresh. The state script of the page stays as the host wrote it.
+let refreshed: VeneerState | undefined
+
+/**
+ * Keeps the state of a refresh, so that the next server function call sends its CSRF token.
+ * `VeneerService` also gives the state that it read when it boots, so an earlier app of the
+ * page does not leave its state.
+ */
+export function setPageState(state: VeneerState | undefined): void {
+  refreshed = state
+}
+
+/** The state of the page now: the state of the last refresh, else the state script. */
+export function pageState(): VeneerState | undefined {
+  return refreshed ?? (typeof document === 'undefined' ? undefined : readState(document))
 }

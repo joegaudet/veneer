@@ -3,7 +3,8 @@
 // sends `POST <prefix><name>` with `{"args": …}` to the host (the wire contract is in
 // `packages/ssr/src/functions.ts`). This module imports nothing from Ember and nothing from
 // `@veneer-ts/ssr`, so plain JS can call a function, and the browser bundle stays small.
-import { readState } from './state.js'
+import { refreshPage } from './refresh.js'
+import { pageState } from './state.js'
 
 /**
  * The part of a schema of the manifest that the client needs: the keys of an object (in kebab
@@ -162,8 +163,9 @@ function headers(): Record<string, string> {
     'Content-Type': 'application/json',
     'Veneer-Function': '1',
   }
-  // Read at each call: the page can boot after this module loads.
-  const csrf = typeof document === 'undefined' ? undefined : readState(document)?.csrf
+  // Read at each call: the page can boot after this module loads, and a refresh can give a new
+  // token.
+  const csrf = pageState()?.csrf
   if (csrf !== undefined) out['X-CSRF-Token'] = csrf
   return out
 }
@@ -212,6 +214,9 @@ export function answerOf<Args, Result>(
  * - The function sends the args with the keys in kebab case: only the keys of `argsSchema`.
  * - It gives the value with the keys in camel case: only the keys of `resultSchema`.
  * - It throws a `ServerFunctionError` when the host refuses the call, or when the call fails.
+ * - When the host asks for a refresh, it loads the data of the page again before it resolves
+ *   (`refreshPage()`). A refresh that fails does not reject the call. `serverAction` uses the
+ *   same call, so it stays pending until the refresh ends.
  *
  * ```ts
  * const comment = await createComment({ postId: 1, body: 'Hi' })
@@ -228,6 +233,7 @@ export function serverFunction<Args, Result>(
       name,
       walk(argsSchema, args, kebabToCamel, key => key),
     )
+    if (refresh) await refreshPage()
     return { value: walk(resultSchema, value, key => key, kebabToCamel) as Result, refresh }
   }
   const call = async (args: Args): Promise<Result> => (await answer(args)).value

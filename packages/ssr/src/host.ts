@@ -3,6 +3,7 @@ import { isRendererUnavailable, UnsafeRedirectError } from './errors.js'
 import { DEFAULT_FORWARD_HEADERS, forwardedHeaders, type HeaderSource } from './headers.js'
 import { badIslandName, ISLAND_NAME, islandMarkup, isPlainObject } from './island.js'
 import { fallbackPageHtml, pageHtml, type PageHtmlOptions } from './page.js'
+import { propsAnswer, wantsProps } from './state.js'
 
 /** Gets the warning of a fallback. `console`, a pino logger and the Nest `Logger` have `warn`. */
 export interface VeneerLogger {
@@ -61,14 +62,17 @@ export interface IslandCall {
   logger?: VeneerLogger
 }
 
-/** The answer of a page: an HTML document, or a redirect. */
+/** The answer of a page: an HTML document, the props-only answer, or a redirect. */
 export type PageAnswer =
   | {
       redirect: false
       status: number
-      /** The headers of the result, and `content-type: text/html; charset=utf-8`. */
+      /**
+       * The headers of the result, `content-type: text/html; charset=utf-8` and `vary: Accept`.
+       * For the props-only answer, the headers of `propsAnswer()`.
+       */
       headers: Record<string, string>
-      /** The full HTML document. */
+      /** The full HTML document, or the JSON of the props-only answer. Send it as it is. */
       html: string
     }
   | {
@@ -116,6 +120,15 @@ function jsonProps(props: Record<string, unknown> = {}): Record<string, unknown>
 const responseHeaders = (result: RenderResult): Record<string, string> =>
   Object.fromEntries(Object.entries(result.headers).filter(([name]) => name !== 'location'))
 
+/** The `vary` header of a page: the `vary` of the result, with `Accept`. */
+function varyAccept(result: RenderResult): string {
+  const vary = result.headers['vary']
+  if (!vary) return 'Accept'
+  return vary.split(',').some(name => name.trim().toLowerCase() === 'accept')
+    ? vary
+    : `${vary}, Accept`
+}
+
 /**
  * The part of each Node host adapter that does not know the framework: the page and the island,
  * with the forwarded headers and the fallback. It is the Node form of `render_veneer` and
@@ -124,6 +137,11 @@ const responseHeaders = (result: RenderResult): Record<string, string> =>
  * - `page()` gives the HTML document of `pageHtml()`, with the status of the result, or of the
  *   request. A result with a 3xx status and a `location` gives a redirect. A location that is
  *   not a path on this site throws an `UnsafeRedirectError`.
+ * - When the Accept header of the request asks for the props (`wantsProps()`), `page()` sends
+ *   no request to the renderer: it gives `propsAnswer()` of the state of the page (the url and
+ *   the props) with the status of the request, or 200. A Node host has no CSRF token.
+ * - Each HTML document has the header `vary: Accept`, so a cache keeps the HTML and the JSON
+ *   apart.
  * - When the renderer throws a `RendererUnavailableError` and `fallback` is on, `page()` gives
  *   the page for the browser only (`fallbackPageHtml()`) with status 200 or the status of the
  *   request, and `island()` gives the markup with an empty body. Each one logs a warning.
@@ -149,6 +167,16 @@ export function createVeneerHost(options: VeneerHostOptions): VeneerHost {
     async page(request) {
       const { url } = request
       const props = jsonProps(request.props)
+      const accept = forwardedHeaders(request.headers, ['accept'])['accept']
+      if (wantsProps(accept)) {
+        const answer = propsAnswer({ url, props }, request.status)
+        return {
+          redirect: false,
+          status: answer.status,
+          headers: answer.headers,
+          html: answer.body,
+        }
+      }
       const headers = forwardedHeaders(request.headers, forwardHeaders)
       let result: RenderResult
       try {
@@ -162,7 +190,7 @@ export function createVeneerHost(options: VeneerHostOptions): VeneerHost {
         return {
           redirect: false,
           status: request.status ?? 200,
-          headers: { 'content-type': HTML },
+          headers: { 'content-type': HTML, vary: 'Accept' },
           html: fallbackPageHtml({ url, props }, pageOptions),
         }
       }
@@ -178,7 +206,7 @@ export function createVeneerHost(options: VeneerHostOptions): VeneerHost {
       return {
         redirect: false,
         status: request.status ?? result.status,
-        headers: { ...responseHeaders(result), 'content-type': HTML },
+        headers: { ...responseHeaders(result), 'content-type': HTML, vary: varyAccept(result) },
         html: pageHtml(result, pageOptions),
       }
     },

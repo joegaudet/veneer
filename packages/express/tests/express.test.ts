@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
 import express, { type ErrorRequestHandler } from 'express'
-import { hostSuite, ISLAND_PROPS, PAGE_PROPS, type HostApp } from '../../ssr/tests/host/suite'
+import {
+  ANSWER_CASE,
+  hostPage,
+  hostSuite,
+  ISLAND_PROPS,
+  PAGE_PROPS,
+  type HostApp,
+} from '../../ssr/tests/host/suite'
 import { RenderRefusedError } from '@veneer-ts/ssr'
 import * as fixtureFunctions from '../../ssr/tests/functions/fixture-functions'
 import { functionSuite, httpPost } from '../../ssr/tests/functions/suite'
@@ -19,7 +26,8 @@ async function start(veneer: ExpressVeneer): Promise<HostApp & { url: string }> 
     await veneer.render(req, res, PAGE_PROPS, { status: 422 })
   })
   app.get('/{*path}', async (req, res) => {
-    await veneer.render(req, res, PAGE_PROPS)
+    const page = hostPage(req.get(ANSWER_CASE), PAGE_PROPS)
+    await veneer.render(req, res, page.props, { status: page.status })
   })
   const caught: ErrorRequestHandler = (error: Error, _req, res, _next) => {
     res.status(500).type('text').send(`caught ${error.name}: ${error.message}`)

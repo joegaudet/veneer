@@ -65,7 +65,9 @@ export const veneer: FastifyPluginAsync<VeneerOptions> = async (app, options) =>
       })
       this.headers(answer.headers)
       if (answer.redirect) return this.redirect(answer.location, answer.status)
-      return this.code(answer.status).send(answer.html)
+      // A Buffer keeps the Content-Type as it is: with a string, a JSON type gets `charset=utf-8`
+      // (https://github.com/fastify/fastify/blob/v5.12.8/lib/reply.js, `Reply.prototype.send`).
+      return this.code(answer.status).send(Buffer.from(answer.html))
     },
   )
 

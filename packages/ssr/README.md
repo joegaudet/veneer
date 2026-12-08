@@ -364,7 +364,17 @@ It gives `page(request)` and `island(call)`. Each adapter takes the same options
   browser reads from the state script. For example, a `Date` becomes its ISO string.
 - It gives `{ redirect: false, status, headers, html }`: the document of `pageHtml()`, the
   status of the result (or `status`), and the headers of the result with
-  `content-type: text/html; charset=utf-8`.
+  `content-type: text/html; charset=utf-8` and `vary: Accept`.
+- When the Accept header of the request asks for the props (`wantsProps()`: the type
+  `application/vnd.veneer.props+json`), it sends no request to the renderer and does not use
+  the fallback. It gives the props-only answer, `propsAnswer({ url, props }, status)`: `html` is
+  the JSON of the state (the bytes of the text of the state script), with status 200 (or
+  `status`) and the headers `content-type: application/json`, `cache-control: no-store` and
+  `vary: Accept`. The Ember app does not run, so a redirect or `setStatus()` of an Ember route
+  does not apply to this answer. A redirect of the host action stays a redirect. A Node host has
+  no CSRF token. The client of `@veneer-ts/ember` sends this request after a server function
+  asks for a refresh. `tests/fixtures/props-answers.json` has the cases, and each Node adapter
+  runs them (`tests/host/props-suite.ts`).
 - A result with a 3xx status and a `location` is a redirect. It gives
   `{ redirect: true, status, headers, location }`. `status` does not apply to a redirect. A
   location that is not a path on this site (`https://host/`, `//host`, `/\host`) throws an
