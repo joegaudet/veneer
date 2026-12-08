@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from .client import Client, Result
@@ -252,6 +252,24 @@ def _props(props: Any) -> dict[str, Any]:
     return dict(props)
 
 
+def page_state(
+    state: Mapping[str, Any],
+    csrf: Mapping[str, str] | None = None,
+    form: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The state of a page for the state script and the props-only answer: `state` (`url` and
+    `props`), then `csrf` (the token) and `csrfField` (the field name) of `csrf`, and `form`, in
+    this order, each when it is not None (`VeneerState` of `@veneer-ts/ssr`).
+    """
+    result = dict(state)
+    if csrf is not None:
+        result["csrf"] = csrf["token"]
+        result["csrfField"] = csrf["field"]
+    if form is not None:
+        result["form"] = dict(form)
+    return result
+
+
 def _page(result: Result) -> Page:
     headers = {name: value for name, value in result.headers.items() if name != "location"}
     if result.status != 302:
@@ -260,6 +278,10 @@ def _page(result: Result) -> Page:
     if not is_path(location):
         raise UnsafeRedirect(f"the sidecar sent a redirect that is not a path: {location!r}")
     return Page(302, "", "", result.state, headers, location)
+
+
+def _with_state(page: Page, csrf: Mapping[str, str] | None, form: Mapping[str, Any] | None) -> Page:
+    return replace(page, state=page_state(page.state, csrf, form))
 
 
 def _fallback_page(
@@ -277,11 +299,16 @@ def render_page(
     headers: Mapping[str, str] | None = None,
     fallback: bool = True,
     logger: logging.Logger | None = None,
+    csrf: Mapping[str, str] | None = None,
+    form: Mapping[str, Any] | None = None,
 ) -> Page:
     """Renders the page at `url` (a path on this site and a query) with the sidecar.
 
     - `props` is a mapping: the data of the page. The props are public in the page source.
     - `headers` are the forwarded request headers (see `forwarded_headers()`).
+    - `csrf` is `{"field", "token"}` of a host with a CSRF token, and `form` is the state of a
+      failed form post (`read_form_cookie()`). The render request and the state of the page
+      have them (`page_state()`).
     - When the sidecar is not available (`Unavailable`) and `fallback` is true, the page has
       status 200, no head and no body, and the state has the props: the app renders in the
       browser. A warning goes to `logger` (the default is the logger `veneer`).
@@ -291,12 +318,12 @@ def render_page(
     """
     props = _props(props)
     try:
-        result = client.render(url, headers, props)
+        result = client.render(url, headers, props, csrf=csrf, form=form)
     except Unavailable as error:
         if not fallback:
             raise
-        return _fallback_page(error, url, props, logger)
-    return _page(result)
+        return _with_state(_fallback_page(error, url, props, logger), csrf, form)
+    return _with_state(_page(result), csrf, form)
 
 
 async def render_page_async(
@@ -307,16 +334,18 @@ async def render_page_async(
     headers: Mapping[str, str] | None = None,
     fallback: bool = True,
     logger: logging.Logger | None = None,
+    csrf: Mapping[str, str] | None = None,
+    form: Mapping[str, Any] | None = None,
 ) -> Page:
     """`render_page()` with the async client."""
     props = _props(props)
     try:
-        result = await client.render(url, headers, props)
+        result = await client.render(url, headers, props, csrf=csrf, form=form)
     except Unavailable as error:
         if not fallback:
             raise
-        return _fallback_page(error, url, props, logger)
-    return _page(result)
+        return _with_state(_fallback_page(error, url, props, logger), csrf, form)
+    return _with_state(_page(result), csrf, form)
 
 
 def _fallback_island(

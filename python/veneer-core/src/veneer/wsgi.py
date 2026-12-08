@@ -23,9 +23,11 @@ from typing import Any
 from urllib.parse import quote
 
 from .config import Config, forwarded_headers
+from .functions.form import FORM_COOKIE_DELETE, has_form_cookie, is_form, read_form_cookie
 from .pages import (
     _props,
     is_path,
+    page_state,
     props_answer,
     render_island,
     render_page,
@@ -100,7 +102,9 @@ def render(
 
     The response is the HTML document of `veneer.document()` with the options of the config
     (`assets`, `lang`, `root_id`), and the headers of the render result. A redirect of the app
-    gives a 302 answer with the location. A request with
+    gives a 302 answer with the location. The `veneer-form` cookie of a failed form post goes
+    into the render request and the state as `form`, and the answer deletes the cookie (also a
+    bad one; a redirect keeps it). A request with
     `Accept: application/vnd.veneer.props+json` gets the state of the page as JSON
     (`veneer.props_answer()`), with no render: the status is `status` or 200. The HTML answer has
     `Vary: Accept`. A request URL that is not a path on this site, such as
@@ -117,11 +121,14 @@ def render(
     if not is_path(url):
         start_response(status_line(404), [("content-type", "text/plain; charset=utf-8")])
         return [b"Not Found"]
+    cookie = environ.get("HTTP_COOKIE")
+    form = read_form_cookie(cookie)
+    delete = [("set-cookie", FORM_COOKIE_DELETE)] if has_form_cookie(cookie) else []
     if wants_props(environ.get("HTTP_ACCEPT")):
-        state = {"url": url, "props": _props(props)}
+        state = page_state({"url": url, "props": _props(props)}, form=form)
         answer = props_answer(state, status, config.encoder)
         length = ("content-length", str(len(answer.body)))
-        start_response(status_line(answer.status), [*answer.headers.items(), length])
+        start_response(status_line(answer.status), [*answer.headers.items(), length, *delete])
         return [answer.body]
     page = render_page(
         config.client(),
@@ -130,6 +137,7 @@ def render(
         headers=forwarded_headers(request_headers(environ), config.forward_headers),
         fallback=config.fallback,
         logger=logger,
+        form=form,
     )
     headers = list(response_headers(page).items())
     if page.location is not None:
@@ -143,6 +151,7 @@ def render(
             ("content-type", "text/html; charset=utf-8"),
             ("content-length", str(len(html))),
             *vary_accept(response_headers(page)).items(),
+            *delete,
         ],
     )
     return [html]
@@ -222,6 +231,11 @@ def functions(
     (404), the content type (415), the size (413), the body (400) and the args (422). A
     function gets the environ and its args, and `registry.refresh(environ)` asks for a refresh.
 
+    A form post (`application/x-www-form-urlencoded`) needs the Origin and not the header:
+    then the size (413), the form body (400), the name (404), the args of the fields (422) and
+    the function. With `Veneer-Function: 1`, the answer is the JSON of a call. Else it is 303
+    to the `_veneer_return` path, with the `veneer-form` cookie on a 422 or a 500.
+
     A function of the JS manifest of the registry goes to the sidecar of `config` (its
     `sidecar_url`, its `token` and its `function_timeout`), with the context that
     `context(environ)` gives: a JSON object, for example `{"user": 3}`. With no `context`, the
@@ -235,6 +249,8 @@ def functions(
 
     def call(environ: Environ, name: str) -> fn.Answer:
         headers = request_headers(environ)
+        if is_form(headers.get("content-type")):
+            return form_post(environ, headers, name)
         if not fn.origin_host_check(headers, site(environ), allowed):
             return fn.FORBIDDEN
         entry = fn.lookup(registry, name, headers.get("content-type"))
@@ -243,9 +259,27 @@ def functions(
         args = fn.read_args(entry, _read_body(environ))
         if isinstance(args, fn.Answer):
             return args
+        return run_entry(environ, entry, args)
+
+    def run_entry(environ: Environ, entry: fn.Entry, args: Any) -> fn.Answer:
         if entry.runtime == "js":
             return fn.forward(client, entry, args, context, environ)
         return fn.run(entry, environ, args)
+
+    def form_post(environ: Environ, headers: Mapping[str, str], name: str) -> fn.Answer:
+        if not fn.origin_allowed(headers.get("origin"), site(environ), allowed):
+            return fn.FORBIDDEN
+        fields = fn.form_fields(_read_body(environ))
+        if isinstance(fields, fn.Answer):
+            return fields
+        entry = fn.form_entry(registry, name)
+        if isinstance(entry, fn.Answer):
+            return entry
+        args = fn.read_form_args(entry, fields)
+        answer = args if isinstance(args, fn.Answer) else run_entry(environ, entry, args)
+        js = headers.get("veneer-function") == "1"
+        secure = environ.get("wsgi.url_scheme") == "https"
+        return fn.form_answer(entry, fields, answer, js=js, secure=secure)
 
     def wsgi_app(environ: Environ, start_response: StartResponse) -> Iterable[bytes]:
         path = environ.get("PATH_INFO", "")
@@ -253,7 +287,7 @@ def functions(
             return app(environ, start_response)
         answer = call(environ, path[len(fn.PREFIX) :])
         length = ("content-length", str(len(answer.body)))
-        start_response(status_line(answer.status), [*fn.HEADERS, length])
+        start_response(status_line(answer.status), [*answer.headers, length])
         return [answer.body]
 
     return wsgi_app

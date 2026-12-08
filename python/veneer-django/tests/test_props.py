@@ -4,8 +4,11 @@ the test client of Django and a URL conf.
 The fixture is packages/ssr/tests/fixtures/props-answers.json. A request with
 `Accept: application/vnd.veneer.props+json` gets the state of the page as JSON, and the sidecar
 gets no request. The state of a Django page always has the CSRF token (the `csrf_token` fixture
-gives the token of the fixture), so a case with no token expects the token as the last key, as
-in the case with a token. The env var VENEER_ROOT sets the root of the monorepo.
+gives the token of the fixture) and the CSRF field of Django, `csrfmiddlewaretoken`, so a case
+with no token expects them after the props, as in the cases with a token. The fixture has the
+field of Rails, `authenticity_token`: the test changes it to the field of Django. The case with a
+form state sends the `veneer-form` cookie of the form. The env var VENEER_ROOT sets the root of
+the monorepo.
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ from typing import Any
 import pytest
 from django.test import Client
 from django.urls import path
+from veneer.functions.form import form_cookie
 
 import veneer_django
 
@@ -43,8 +47,9 @@ urlpatterns = [path("<path:rest>", page)]
 def expected_body(case: dict[str, Any]) -> bytes:
     body = case["body"]
     if "csrf" not in case["state"]:
-        body = body[:-1] + f',"csrf":{json.dumps(TOKEN)}}}'
-    return body.encode("utf-8")
+        body = body[:-1] + f',"csrf":{json.dumps(TOKEN)},"csrfField":"authenticity_token"}}'
+    field = '"csrfField":"authenticity_token"'
+    return body.replace(field, '"csrfField":"csrfmiddlewaretoken"').encode("utf-8")
 
 
 @pytest.fixture
@@ -61,12 +66,15 @@ def case(request, monkeypatch):
     return request.param
 
 
-def test_the_fixture_has_a_case_with_the_csrf_token_of_the_conftest():
-    assert [case["state"].get("csrf") for case in FIXTURE["answers"]].count(TOKEN) == 1
+def test_the_fixture_has_cases_with_the_csrf_token_of_the_conftest():
+    assert [case["state"].get("csrf") for case in FIXTURE["answers"]].count(TOKEN) == 2
 
 
 @pytest.mark.parametrize("case", FIXTURE["answers"], ids=lambda case: case["name"], indirect=True)
 def test_render_answers_the_props(client, sidecar, case):
+    if "form" in case["state"]:
+        cookie = form_cookie(case["state"]["form"], secure=False).split(";")[0]
+        client.cookies["veneer-form"] = cookie.partition("=")[2]
     response = client.get(case["state"]["url"], headers={"accept": PROPS_ACCEPT})
     assert response.status_code == case["status"]
     assert response.content == expected_body(case)

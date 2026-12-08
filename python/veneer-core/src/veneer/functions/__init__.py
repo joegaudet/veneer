@@ -36,6 +36,16 @@ from typing import Any
 
 from ..errors import Unavailable
 from ..state import Encoder, to_json
+from .form import (
+    FormError,
+    FormFields,
+    form_args,
+    form_cookie,
+    form_values,
+    last_text,
+    parse_form_body,
+    return_path,
+)
 from .manifest import ManifestError, read_js_manifest
 from .schema import SchemaError, json_schema
 from .wire import (
@@ -74,10 +84,11 @@ REFRESH_KEY = "veneer.refresh"
 
 @dataclass(frozen=True)
 class Answer:
-    """The status and the body bytes of an answer of the endpoint."""
+    """The status, the body bytes and the headers of an answer of the endpoint."""
 
     status: int
     body: bytes
+    headers: tuple[tuple[str, str], ...] = HEADERS
 
 
 def _refusal(status: int, kind: str) -> Answer:
@@ -240,9 +251,14 @@ def read_args(entry: Entry, body: bytes | None) -> Any:
     if body is None:
         return TOO_LARGE
     try:
-        value, fields = check_args(entry.args, parse_body(body))
+        return _checked(entry, parse_body(body))
     except CallError:
         return BAD_BODY
+
+
+def _checked(entry: Entry, raw: dict[str, Any]) -> Any:
+    """The schema check of the args, then the args as the function gets them, or a 422."""
+    value, fields = check_args(entry.args, raw)
     if fields:
         return Answer(
             422, answer_json({"ok": False, "error": {"kind": "invalid", "fields": fields}})
@@ -270,6 +286,66 @@ def read_args(entry: Entry, body: bytes | None) -> Any:
         # A validator raised an error that Pydantic does not convert, such as a RuntimeError.
         logger.exception("a validator of the server function %s failed", entry.name)
         return FAILED
+
+
+# ---------- a form post: the same endpoint, with a form body ----------
+
+
+def form_fields(body: bytes | None) -> FormFields | Answer:
+    """The fields of a form body, or the `Answer` of a refusal: 413 when `body` is None (larger
+    than `MAX_BODY_BYTES`), 400 for a body that is not a form in UTF-8.
+    """
+    if body is None:
+        return TOO_LARGE
+    try:
+        return parse_form_body(body)
+    except FormError:
+        return BAD_BODY
+
+
+def form_entry(functions: Functions, name: str) -> Entry | Answer:
+    """The declared function of a name, or 404. A form post has no content type check here."""
+    entry = functions.entries.get(name) if is_function_name(name) else None
+    return NOT_FOUND if entry is None else entry
+
+
+def read_form_args(entry: Entry, fields: FormFields, csrf_field: str | None = None) -> Any:
+    """The args of a form post (`form.form_args`, then the schema check), as `read_args()` gives
+    them, or the `Answer` of a 422. `csrf_field` is the CSRF field of the host, or None.
+    """
+    return _checked(entry, form_args(entry.args, fields, csrf_field))
+
+
+def form_answer(
+    entry: Entry,
+    fields: FormFields,
+    answer: Answer,
+    *,
+    js: bool,
+    secure: bool,
+    csrf_field: str | None = None,
+) -> Answer:
+    """The answer of a form post, from the JSON answer of the args or the run. With
+    `Veneer-Function: 1` (`js`), the JSON answer as it is. Else 303 to the return path of the
+    `_veneer_return` field: with no cookie for a 200, and with the `veneer-form` cookie for a 422
+    or a 500 (`Secure` when `secure`). Each other status stays JSON.
+    """
+    if js or answer.status not in (200, 422, 500):
+        return answer
+    headers = [
+        ("location", return_path(last_text(fields, "_veneer_return"))),
+        ("cache-control", "no-store"),
+        ("content-type", "text/plain; charset=utf-8"),
+    ]
+    if answer.status != 200:
+        error = json.loads(answer.body)["error"] if answer.status == 422 else {"kind": "failed"}
+        state = {
+            "name": entry.name,
+            "error": error,
+            "values": form_values(entry.args, fields, csrf_field),
+        }
+        headers.append(("set-cookie", form_cookie(state, secure=secure)))
+    return Answer(303, b"", tuple(headers))
 
 
 def finish(entry: Entry, value: Any, refresh: bool) -> Answer:

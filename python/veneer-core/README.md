@@ -191,6 +191,36 @@ app = veneer.wsgi.functions(
   logger `veneer`. A context that is not a JSON object gives the same 500. No log line has the
   token.
 
+## Server forms
+
+A server form (`<ServerForm>` of `@veneer-ts/ember`) posts its fields as
+`application/x-www-form-urlencoded` to `POST /_veneer/fn/<name>`. `veneer.wsgi.functions()` and
+`veneer.asgi.functions()` serve it with the same registry:
+
+- The Origin must be the site or one of `allowed_origins` (403). A plain HTML form cannot send
+  `Veneer-Function: 1`, so a form body does not need it. Then the size (413), the form body
+  (400: bad UTF-8, or a `%` that is not an escape), the name (404), the args (422) and the
+  function.
+- The host makes the args from the fields with the args schema of the function. A field name is a
+  key path in kebab case (`post-id`, `author.name`). The fields of a list repeat. `integer`,
+  `number` and `boolean` (`true` or `on`) convert from the text. An unchecked box is `false`. The
+  host drops each `_veneer_` field. Then it does the schema check of a call.
+- With the header `Veneer-Function: 1` (the form posts with JavaScript), the answer is the JSON
+  of a call: 200, 422 or 500.
+- With no header (the form posts with no JavaScript), a 200 is 303 to the path of the
+  `_veneer_return` field. A 422 or a 500 is the same 303 with the `veneer-form` cookie: the
+  error and the text of each field, in base64url JSON, for 60 s (`Secure` on HTTPS). A
+  `_veneer_return` that is not a path on this site gives `/`.
+- 400, 403, 404, 413 and 415 are always JSON. `multipart/form-data` gets 415.
+- The next page render reads the `veneer-form` cookie, sends it to the sidecar as `form` of the
+  render request, puts it in the state after `props`, and deletes the cookie. The props-only
+  answer does the same. A bad cookie is not used, and the answer deletes it.
+
+A page with `Referrer-Policy: no-referrer` gets `Origin: null` on a form post (the Fetch
+standard, https://fetch.spec.whatwg.org/#serializing-a-request-origin). The host refuses it
+(403), so a server form does not work with no JavaScript on such a page. Use a different policy,
+for example `strict-origin-when-cross-origin` (the default of the browsers).
+
 ## The document
 
 `veneer.document(page, *, assets=None, lang=None, root_id=None, encoder=None)` gives the HTML

@@ -126,7 +126,8 @@ def test_render_gives_the_page_of_a_post(veneer, rf, csrf_token):
     assert response.status_code == 200
     html = response.content.decode("utf-8")
     assert f'<div id="veneer-root">{BODY}</div>' in html
-    assert state_script({"url": "/posts/3", "props": PROPS, "csrf": csrf_token}) in html
+    state = {"url": "/posts/3", "props": PROPS, "csrf": csrf_token}
+    assert state_script({**state, "csrfField": "csrfmiddlewaretoken"}) in html
 
 
 def test_a_url_with_no_route_gives_404(veneer, rf):

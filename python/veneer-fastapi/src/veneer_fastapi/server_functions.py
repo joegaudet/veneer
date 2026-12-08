@@ -37,6 +37,7 @@ from starlette.concurrency import run_in_threadpool
 from veneer import Config
 from veneer import functions as fn
 from veneer.functions import Context, Entry, Functions
+from veneer.functions.form import is_form
 
 #: The refresh flag of the call that runs now: a list, so a sync function in a thread of the
 #: threadpool (which runs in a copy of the context) sets the same flag.
@@ -44,12 +45,8 @@ _refresh: ContextVar[list[bool]] = ContextVar("veneer_refresh")
 
 
 def _response(answer: fn.Answer) -> Response:
-    return Response(
-        answer.body,
-        status_code=answer.status,
-        media_type="application/json",
-        headers={"cache-control": "no-store"},
-    )
+    # A content-type in `headers` stays (`Response.init_headers`, starlette/responses.py).
+    return Response(answer.body, status_code=answer.status, headers=dict(answer.headers))
 
 
 class _Route(APIRoute):
@@ -66,9 +63,11 @@ class _Route(APIRoute):
 
         async def checked(request: Request) -> Response:
             site = veneer.asgi.site(request.scope)
+            path_name = name or request.path_params.get("name", "")
+            if is_form(request.headers.get("content-type")):
+                return await form_post(request, site, path_name)
             if not fn.origin_host_check(request.headers, site, self.allowed_origins):
                 return _response(fn.FORBIDDEN)
-            path_name = name or request.path_params.get("name", "")
             entry = fn.lookup(self.registry, path_name, request.headers.get("content-type"))
             if isinstance(entry, fn.Answer):
                 return _response(entry)
@@ -78,6 +77,28 @@ class _Route(APIRoute):
                 return _response(args)
             request.state.veneer_args = args
             return await handler(request)
+
+        async def form_post(request: Request, site: str, path_name: str) -> Response:
+            # The checks and the answers of a form post of `veneer.wsgi.functions()`.
+            if not fn.origin_allowed(request.headers.get("origin"), site, self.allowed_origins):
+                return _response(fn.FORBIDDEN)
+            body = await veneer.asgi.read_body(request.receive, fn.MAX_BODY_BYTES)
+            fields = fn.form_fields(body)
+            if isinstance(fields, fn.Answer):
+                return _response(fields)
+            entry = fn.form_entry(self.registry, path_name)
+            if isinstance(entry, fn.Answer):
+                return _response(entry)
+            args = fn.read_form_args(entry, fields)
+            if isinstance(args, fn.Answer):
+                answer = args
+            else:
+                request.state.veneer_args = args
+                ran = await handler(request)
+                answer = fn.Answer(ran.status_code, bytes(ran.body))
+            js = request.headers.get("veneer-function") == "1"
+            secure = request.url.scheme == "https"
+            return _response(fn.form_answer(entry, fields, answer, js=js, secure=secure))
 
         return checked
 
@@ -155,8 +176,10 @@ class FastAPIFunctions(Functions):
     ) -> APIRouter:
         """A router with `POST /_veneer/fn/<name>` for each declared function. The Origin must
         be the site of the request or one of `allowed_origins`, and the header
-        `Veneer-Function: 1` is necessary: a call with no Origin gets 403. Declare the
-        functions, and load the JS manifest, before you call this method.
+        `Veneer-Function: 1` is necessary: a call with no Origin gets 403. A form post
+        (`application/x-www-form-urlencoded`) needs the Origin and not the header, and gets the
+        answers of a form post of `veneer.wsgi.functions()`: 303 with no `Veneer-Function: 1`.
+        Declare the functions, and load the JS manifest, before you call this method.
 
         A function of the JS manifest goes to the sidecar of `config` (its `sidecar_url`, its
         `token` and its `function_timeout`; the default is `Config()`). `context(request)`

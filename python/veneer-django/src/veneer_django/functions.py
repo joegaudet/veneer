@@ -30,6 +30,7 @@ from django.views.decorators.csrf import csrf_exempt
 from veneer import Client
 from veneer import functions as fn
 from veneer.functions import Functions
+from veneer.functions.form import is_form, last_text
 
 from .conf import veneer_settings
 
@@ -39,13 +40,25 @@ function = registry.function
 refresh = registry.refresh
 
 
-def _csrf_passes(request: HttpRequest) -> bool:
+#: The CSRF field of a Django form, as `{% csrf_token %}` writes it.
+#: See https://docs.djangoproject.com/en/stable/ref/csrf/#how-it-works.
+CSRF_FIELD = "csrfmiddlewaretoken"
+
+
+def _csrf_passes(request: HttpRequest, token: str | None = None) -> bool:
     """The checks of `CsrfViewMiddleware`: the Origin, when present (or the Referer of an HTTPS
-    request with no Origin), then the token of the `X-CSRF-Token` header. The test client of
-    Django turns them off, as for each view, unless `Client(enforce_csrf_checks=True)`.
-    See https://docs.djangoproject.com/en/stable/ref/csrf/#how-it-works.
+    request with no Origin), then the token: `token`, else the `X-CSRF-Token` header. The test
+    client of Django turns them off, as for each view, unless
+    `Client(enforce_csrf_checks=True)`. See
+    https://docs.djangoproject.com/en/stable/ref/csrf/#how-it-works.
+
+    The view reads the body before this check, so `request.POST` is empty
+    (`HttpRequest._load_post_and_files` in django/http/request.py), and `_check_token` in
+    django/middleware/csrf.py reads the token from `CSRF_HEADER_NAME`.
     """
-    request.META[settings.CSRF_HEADER_NAME] = request.META.get("HTTP_X_CSRF_TOKEN", "")
+    if token is None:
+        token = request.META.get("HTTP_X_CSRF_TOKEN", "")
+    request.META[settings.CSRF_HEADER_NAME] = token
     return (
         CsrfViewMiddleware(lambda request: HttpResponse()).process_view(request, None, (), {})
         is None
@@ -53,8 +66,10 @@ def _csrf_passes(request: HttpRequest) -> bool:
 
 
 def _response(answer: fn.Answer) -> HttpResponse:
-    response = HttpResponse(answer.body, status=answer.status, content_type="application/json")
-    response["Cache-Control"] = "no-store"
+    response = HttpResponse(answer.body, status=answer.status)
+    # A raw Set-Cookie header: `set_cookie()` writes the attributes in a different order.
+    for name, value in answer.headers:
+        response[name] = value
     return response
 
 
@@ -66,6 +81,8 @@ def functions_view(request: HttpRequest, name: str) -> HttpResponse:
     """
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
+    if is_form(request.META.get("CONTENT_TYPE")):
+        return _response(_form_post(request, name))
     if not _csrf_passes(request):
         return _response(fn.FORBIDDEN)
     entry = fn.lookup(registry, name, request.META.get("CONTENT_TYPE"))
@@ -74,9 +91,37 @@ def functions_view(request: HttpRequest, name: str) -> HttpResponse:
     args: Any = fn.read_args(entry, fn.read_limited(request.read))
     if isinstance(args, fn.Answer):
         return _response(args)
+    return _response(_run(entry, args, request))
+
+
+def _run(entry: fn.Entry, args: Any, request: HttpRequest) -> fn.Answer:
     if entry.runtime == "js":
-        return _response(_forward(entry, args, request))
-    return _response(fn.run(entry, request, args))
+        return _forward(entry, args, request)
+    return fn.run(entry, request, args)
+
+
+def _form_post(request: HttpRequest, name: str) -> fn.Answer:
+    """A form post: the size (413), the form body (400), the Origin and the CSRF token (403: the
+    `X-CSRF-Token` header, else the last `csrfmiddlewaretoken` field), the declared name (404),
+    the args of the fields (422), then the function. With `Veneer-Function: 1`, the JSON answer
+    of a call; else 303 to the `_veneer_return` path, with the `veneer-form` cookie on a 422 or
+    a 500.
+    """
+    fields = fn.form_fields(fn.read_limited(request.read))
+    if isinstance(fields, fn.Answer):
+        return fields
+    token = request.META.get("HTTP_X_CSRF_TOKEN") or last_text(fields, CSRF_FIELD) or ""
+    if not _csrf_passes(request, token):
+        return fn.FORBIDDEN
+    entry = fn.form_entry(registry, name)
+    if isinstance(entry, fn.Answer):
+        return entry
+    args = fn.read_form_args(entry, fields, CSRF_FIELD)
+    answer = args if isinstance(args, fn.Answer) else _run(entry, args, request)
+    js = request.META.get("HTTP_VENEER_FUNCTION") == "1"
+    return fn.form_answer(
+        entry, fields, answer, js=js, secure=request.is_secure(), csrf_field=CSRF_FIELD
+    )
 
 
 def _forward(entry: fn.Entry, args: Any, request: HttpRequest) -> fn.Answer:

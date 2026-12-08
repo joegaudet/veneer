@@ -78,7 +78,9 @@ def create_comment(request, args: NewComment) -> CommentOut:
 
 @veneer_django.function
 def echo(request, args: Echo) -> Echo:
-    return args
+    # The keys that the call sent, as the reference host sends back its args: a form leaves out
+    # the optional key `note`, and the default None of the model is not in the value.
+    return args.model_dump(exclude_unset=True)
 
 
 @veneer_django.function
@@ -145,8 +147,13 @@ def test_a_page_has_the_csrf_token_in_the_state(settings, sidecar, rf):
     sidecar.answer_result()
     html = veneer_django.render(rf.get("/posts/1")).content.decode("utf-8")
     state = json.loads(re.search(r'id="veneer-state">(.*?)</script>', html).group(1))
-    assert list(state) == ["url", "props", "csrf"]
+    assert list(state) == ["url", "props", "csrf", "csrfField"]
     assert len(state["csrf"]) == 64
+    assert state["csrfField"] == "csrfmiddlewaretoken"
+    assert sidecar.requests[0].json()["csrf"] == {
+        "field": "csrfmiddlewaretoken",
+        "token": state["csrf"],
+    }
 
 
 # ---------- an exception after the schema check ----------

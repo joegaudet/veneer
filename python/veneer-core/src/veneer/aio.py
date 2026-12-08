@@ -53,9 +53,13 @@ class AsyncClient:
         url: str,
         headers: Mapping[str, str] | None = None,
         props: Mapping[str, Any] | None = None,
+        *,
+        csrf: Mapping[str, str] | None = None,
+        form: Mapping[str, Any] | None = None,
     ) -> Result:
         """Renders the page at `url` with the sidecar. See `veneer.Client.render()`."""
-        return parse_result(await self._post("/render", render_payload(url, headers, props)))
+        payload = render_payload(url, headers, props, csrf, form)
+        return parse_result(await self._post("/render", payload))
 
     async def island(
         self,

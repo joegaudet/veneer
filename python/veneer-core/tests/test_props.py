@@ -3,8 +3,9 @@
 
 The fixture is packages/ssr/tests/fixtures/props-answers.json. A request with
 `Accept: application/vnd.veneer.props+json` gets the state of the page as JSON, and the sidecar
-gets no request. The WSGI and ASGI pages have no CSRF token, so the case with a token is not for
-them. The env var VENEER_ROOT sets the root of the monorepo.
+gets no request. The WSGI and ASGI pages have no CSRF token, so the cases with a token are not for
+them. The case with a form state runs with no CSRF token: the request has the `veneer-form`
+cookie of the form. The env var VENEER_ROOT sets the root of the monorepo.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from test_wsgi import call
 import veneer.asgi
 import veneer.wsgi
 from veneer import Config, wants_props
+from veneer.functions.form import form_cookie
 
 TESTS = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("VENEER_ROOT") or TESTS.parents[2])
@@ -30,10 +32,17 @@ FIXTURE = json.loads(
 ACCEPT = FIXTURE["accept"]
 ANSWERS = [case for case in FIXTURE["answers"] if "csrf" not in case["state"]]
 PROPS_ACCEPT = FIXTURE["mediaType"]
+FORM_CASE = next(case for case in FIXTURE["answers"] if "form" in case["state"])
+CSRF = ',"csrf":"k9+/Zx==","csrfField":"authenticity_token"'
 
 
 def test_the_fixture_has_answers_with_no_csrf_token():
-    assert len(ANSWERS) == len(FIXTURE["answers"]) - 1
+    assert len(ANSWERS) == len(FIXTURE["answers"]) - 2
+    assert CSRF in FORM_CASE["body"]
+
+
+def form_cookie_of(case: dict[str, Any]) -> str:
+    return form_cookie(case["state"]["form"], secure=False).split(";")[0]
 
 
 @pytest.mark.parametrize("case", ACCEPT, ids=lambda case: repr(case.get("accept")))
@@ -80,6 +89,15 @@ def test_wsgi_answers_the_props(config, sidecar, case):
     assert sidecar.requests == []
 
 
+def test_wsgi_answers_the_props_with_the_form_state(config, sidecar):
+    cookie = form_cookie_of(FORM_CASE)
+    answer = call(
+        wsgi_app(config, FORM_CASE), "/posts/1", HTTP_ACCEPT=PROPS_ACCEPT, HTTP_COOKIE=cookie
+    )
+    assert answer.status == "200 OK"
+    assert answer.body == FORM_CASE["body"].replace(CSRF, "").encode("utf-8")
+
+
 @pytest.mark.parametrize("case", ACCEPT, ids=lambda case: repr(case.get("accept")))
 def test_wsgi_gives_the_page_or_the_props_for_each_accept_header(config, sidecar, case):
     sidecar.answer_result()
@@ -120,6 +138,14 @@ async def test_asgi_answers_the_props(config, sidecar, case):
         assert response.headers[name] == value
     assert response.headers["content-length"] == str(len(response.content))
     assert sidecar.requests == []
+
+
+@pytest.mark.anyio
+async def test_asgi_answers_the_props_with_the_form_state(config, sidecar):
+    headers = {"accept": PROPS_ACCEPT, "cookie": form_cookie_of(FORM_CASE)}
+    response = await get(asgi_app(config, FORM_CASE), "/posts/1", headers)
+    assert response.status_code == 200
+    assert response.content == FORM_CASE["body"].replace(CSRF, "").encode("utf-8")
 
 
 @pytest.mark.anyio

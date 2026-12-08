@@ -19,9 +19,11 @@ from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.middleware.csrf import get_token
 from django.utils.cache import patch_vary_headers
 from django.utils.safestring import SafeString, mark_safe
+from veneer.functions.form import FORM_COOKIE_DELETE, has_form_cookie, read_form_cookie
 
 from . import client
 from .conf import veneer_settings
+from .functions import CSRF_FIELD
 from .state import state_script
 
 logger = logging.getLogger("veneer_django")
@@ -51,6 +53,13 @@ def render(
     A request with `Accept: application/vnd.veneer.props+json` gets the state of the page as
     JSON (`veneer.props_answer()`), with the CSRF token and no render: the status is `status` or
     200.
+
+    The render request has `csrf` (the field `csrfmiddlewaretoken` and the CSRF token), and the
+    state has `csrf` (the token) and `csrfField`. The client sends the token in the
+    `X-CSRF-Token` header of a server function call, and a server form writes the hidden field.
+    The `veneer-form` cookie of a failed form post goes into the render request and the state as
+    `form`, and the page or the props answer deletes the cookie (also a bad one; a redirect
+    keeps it).
     """
     config = veneer_settings()
     if props is None:
@@ -62,13 +71,17 @@ def render(
         raise Http404("the URL is not a path on this site")
     template = template_name or config["TEMPLATE"]
 
+    # One token for the render request and the state: each `get_token()` gives a new mask.
+    csrf = {"field": CSRF_FIELD, "token": get_token(request)}
+    cookie = request.META.get("HTTP_COOKIE")
+    form = read_form_cookie(cookie)
     if veneer.wants_props(request.headers.get("Accept")):
-        state = _state(request, {"url": url, "props": dict(props)})
+        state = veneer.page_state({"url": url, "props": dict(props)}, csrf, form)
         answer = veneer.props_answer(state, status, DjangoJSONEncoder)
         response = HttpResponse(answer.body, status=answer.status)
         for name, value in answer.headers.items():
             response[name] = value
-        return response
+        return _delete_form_cookie(response, cookie)
 
     try:
         page = veneer.render_page(
@@ -78,6 +91,8 @@ def render(
             headers=veneer.forwarded_headers(request.headers, config["FORWARD_HEADERS"]),
             fallback=config["FALLBACK"],
             logger=logger,
+            csrf=csrf,
+            form=form,
         )
     except veneer.UnsafeRedirect as error:
         raise DisallowedRedirect(str(error)) from error
@@ -92,6 +107,14 @@ def render(
     if page.location is None:
         # https://docs.djangoproject.com/en/stable/ref/utils/#django.utils.cache.patch_vary_headers
         patch_vary_headers(response, ("Accept",))
+        _delete_form_cookie(response, cookie)
+    return response
+
+
+def _delete_form_cookie(response: HttpResponse, cookie: str | None) -> HttpResponse:
+    # A raw Set-Cookie header: `delete_cookie()` adds `expires` and changes the order.
+    if has_form_cookie(cookie):
+        response["Set-Cookie"] = FORM_COOKIE_DELETE
     return response
 
 
@@ -137,11 +160,6 @@ def _page(
         **(context or {}),
         "veneer_head": mark_safe(head),
         "veneer_body": mark_safe(body),
-        "veneer_state": state_script(_state(request, state)),
+        "veneer_state": state_script(state),
     }
     return shortcuts.render(request, template_name, values, status=status)
-
-
-def _state(request: HttpRequest, state: Mapping[str, Any]) -> dict[str, Any]:
-    # The client sends the CSRF token in the X-CSRF-Token header of a server function call.
-    return {**state, "csrf": get_token(request)}

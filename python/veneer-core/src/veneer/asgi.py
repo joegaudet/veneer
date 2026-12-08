@@ -23,9 +23,11 @@ from typing import Any
 from urllib.parse import quote
 
 from .config import Config, forwarded_headers
+from .functions.form import FORM_COOKIE_DELETE, has_form_cookie, is_form, read_form_cookie
 from .pages import (
     _props,
     is_path,
+    page_state,
     props_answer,
     render_island_async,
     render_page_async,
@@ -64,6 +66,23 @@ def request_headers(scope: Scope) -> dict[str, str]:
     return headers
 
 
+def request_cookie(scope: Scope) -> str:
+    """The Cookie header of the request. HTTP/2 can split the cookies into more than one header,
+    so it joins each value with `; `.
+    """
+    values = [value for name, value in scope.get("headers", []) if name.lower() == b"cookie"]
+    return "; ".join(value.decode("latin-1") for value in values)
+
+
+def form_state(scope: Scope) -> tuple[Any, list[tuple[str, str]]]:
+    """The form state of the `veneer-form` cookie of the request (or None), and the header that
+    deletes the cookie when the request has one (also a bad one).
+    """
+    cookie = request_cookie(scope)
+    delete = [("set-cookie", FORM_COOKIE_DELETE)] if has_form_cookie(cookie) else []
+    return read_form_cookie(cookie), delete
+
+
 async def _send(send: Send, status: int, headers: list[tuple[str, str]], body: bytes) -> None:
     await send(
         {
@@ -87,17 +106,19 @@ async def render(
 ) -> None:
     """Renders the page of the request with the Ember app, through the render sidecar, and
     sends the response. It is the ASGI form of `veneer.wsgi.render()`, with the same arguments,
-    the same answers and the same errors.
+    the same answers and the same errors, also for the `veneer-form` cookie.
     """
     config = config or Config()
     url = request_url(scope)
     if not is_path(url):
         await _send(send, 404, [("content-type", "text/plain; charset=utf-8")], b"Not Found")
         return
+    form, delete = form_state(scope)
     if wants_props(request_headers(scope).get("accept")):
-        answer = props_answer({"url": url, "props": _props(props)}, status, config.encoder)
+        state = page_state({"url": url, "props": _props(props)}, form=form)
+        answer = props_answer(state, status, config.encoder)
         length = ("content-length", str(len(answer.body)))
-        await _send(send, answer.status, [*answer.headers.items(), length], answer.body)
+        await _send(send, answer.status, [*answer.headers.items(), length, *delete], answer.body)
         return
     page = await render_page_async(
         config.async_client(),
@@ -106,6 +127,7 @@ async def render(
         headers=forwarded_headers(request_headers(scope), config.forward_headers),
         fallback=config.fallback,
         logger=logger,
+        form=form,
     )
     headers = list(response_headers(page).items())
     if page.location is not None:
@@ -115,7 +137,7 @@ async def render(
     html = config.document(page).encode("utf-8")
     content = [("content-type", "text/html; charset=utf-8"), ("content-length", str(len(html)))]
     headers = list(vary_accept(response_headers(page)).items())
-    await _send(send, page.status if status is None else status, content + headers, html)
+    await _send(send, page.status if status is None else status, content + headers + delete, html)
 
 
 async def island(
@@ -180,7 +202,8 @@ def functions(
     """An ASGI app that serves `POST /_veneer/fn/<name>` with the server functions of
     `registry` (a `veneer.functions.Functions`), and sends each other request to `app`. It does
     the checks of `veneer.wsgi.functions()`. A function gets the scope and its args, and
-    `registry.refresh(scope)` asks for a refresh. A sync function runs in a thread.
+    `registry.refresh(scope)` asks for a refresh. A sync function runs in a thread. A form post
+    gets the checks and the answers of a form post of `veneer.wsgi.functions()`.
 
     A function of the JS manifest goes to the sidecar of `config`, as in
     `veneer.wsgi.functions()`, with the async client. `context(scope)` gives the context; it
@@ -194,6 +217,8 @@ def functions(
 
     async def call(scope: Scope, receive: Receive, name: str) -> fn.Answer:
         headers = request_headers(scope)
+        if is_form(headers.get("content-type")):
+            return await form_post(scope, receive, headers, name)
         if not fn.origin_host_check(headers, site(scope), allowed):
             return fn.FORBIDDEN
         entry = fn.lookup(registry, name, headers.get("content-type"))
@@ -202,9 +227,29 @@ def functions(
         args = fn.read_args(entry, await read_body(receive, fn.MAX_BODY_BYTES))
         if isinstance(args, fn.Answer):
             return args
+        return await run_entry(scope, entry, args)
+
+    async def run_entry(scope: Scope, entry: fn.Entry, args: Any) -> fn.Answer:
         if entry.runtime == "js":
             return await fn.forward_async(client, entry, args, context, scope)
         return await fn.run_async(entry, scope, args)
+
+    async def form_post(
+        scope: Scope, receive: Receive, headers: Mapping[str, str], name: str
+    ) -> fn.Answer:
+        if not fn.origin_allowed(headers.get("origin"), site(scope), allowed):
+            return fn.FORBIDDEN
+        fields = fn.form_fields(await read_body(receive, fn.MAX_BODY_BYTES))
+        if isinstance(fields, fn.Answer):
+            return fields
+        entry = fn.form_entry(registry, name)
+        if isinstance(entry, fn.Answer):
+            return entry
+        args = fn.read_form_args(entry, fields)
+        answer = args if isinstance(args, fn.Answer) else await run_entry(scope, entry, args)
+        js = headers.get("veneer-function") == "1"
+        secure = scope.get("scheme") == "https"
+        return fn.form_answer(entry, fields, answer, js=js, secure=secure)
 
     async def asgi_app(scope: Scope, receive: Receive, send: Send) -> None:
         path = scope.get("path", "")
@@ -213,6 +258,6 @@ def functions(
             return
         answer = await call(scope, receive, path[len(fn.PREFIX) :])
         length = ("content-length", str(len(answer.body)))
-        await _send(send, answer.status, [*fn.HEADERS, length], answer.body)
+        await _send(send, answer.status, [*answer.headers, length], answer.body)
 
     return asgi_app

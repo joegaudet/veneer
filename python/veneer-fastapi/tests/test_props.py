@@ -3,8 +3,9 @@ the TestClient of FastAPI.
 
 The fixture is packages/ssr/tests/fixtures/props-answers.json. A request with
 `Accept: application/vnd.veneer.props+json` gets the state of the page as JSON, and the sidecar
-gets no request. A FastAPI page has no CSRF token, so the case with a token is not for it. The
-env var VENEER_ROOT sets the root of the monorepo.
+gets no request. A FastAPI page has no CSRF token, so the cases with a token are not for it. The
+case with a form state runs with no CSRF token: the request has the `veneer-form` cookie of the
+form. The env var VENEER_ROOT sets the root of the monorepo.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
+from veneer.functions.form import form_cookie
 
 import veneer_fastapi
 from veneer_fastapi import Config
@@ -28,6 +30,8 @@ FIXTURE = json.loads(
 )
 ANSWERS = [case for case in FIXTURE["answers"] if "csrf" not in case["state"]]
 PROPS_ACCEPT = FIXTURE["mediaType"]
+FORM_CASE = next(case for case in FIXTURE["answers"] if "form" in case["state"])
+CSRF = ',"csrf":"k9+/Zx==","csrfField":"authenticity_token"'
 
 
 def make_app(config: Config, case: dict[str, Any]) -> FastAPI:
@@ -52,7 +56,8 @@ def config(sidecar):
 
 
 def test_the_fixture_has_answers_with_no_csrf_token():
-    assert len(ANSWERS) == len(FIXTURE["answers"]) - 1
+    assert len(ANSWERS) == len(FIXTURE["answers"]) - 2
+    assert CSRF in FORM_CASE["body"]
 
 
 @pytest.mark.parametrize("case", ANSWERS, ids=lambda case: case["name"])
@@ -63,6 +68,14 @@ def test_render_answers_the_props(config, sidecar, case):
     for name, value in FIXTURE["headers"].items():
         assert response.headers[name] == value
     assert sidecar.requests == []
+
+
+def test_render_answers_the_props_with_the_form_state(config, sidecar):
+    cookie = form_cookie(FORM_CASE["state"]["form"], secure=False).split(";")[0]
+    headers = {"accept": PROPS_ACCEPT, "cookie": cookie}
+    response = get(make_app(config, FORM_CASE), FORM_CASE["state"]["url"], headers)
+    assert response.status_code == 200
+    assert response.content == FORM_CASE["body"].replace(CSRF, "").encode("utf-8")
 
 
 @pytest.mark.parametrize("accept", FIXTURE["accept"], ids=lambda case: repr(case.get("accept")))

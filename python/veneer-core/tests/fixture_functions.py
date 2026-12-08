@@ -59,7 +59,9 @@ async def create_comment(target, args: NewComment) -> CommentOut:
 
 @functions.function
 def echo(target, args: Echo) -> Echo:
-    return args
+    # The keys that the call sent, as the reference host sends back its args: a form leaves out
+    # the optional key `note`, and the default None of the model is not in the value.
+    return args.model_dump(exclude_unset=True)
 
 
 @functions.function

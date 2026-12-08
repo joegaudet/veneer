@@ -17,6 +17,9 @@ def veneer(settings, sidecar):
     return settings.VENEER
 
 
+FALLBACK_STATE = {"url": "/", "props": {"a": 1}}
+
+
 def page(response):
     return response.content.decode("utf-8")
 
@@ -32,17 +35,21 @@ def test_success_renders_the_page_with_the_head_the_body_and_the_state(
     head = html[html.index("<head>") : html.index("</head>")]
     assert result["head"] in head
     assert f'<div id="veneer-root">{result["body"]}</div>' in html
-    assert state_script({**result["state"], "csrf": csrf_token}) in html
+    state = {**result["state"], "csrf": csrf_token, "csrfField": "csrfmiddlewaretoken"}
+    assert state_script(state) in html
     assert html.index("veneer-root") < html.index('id="veneer-state"') < html.index("</body>")
 
 
-def test_the_request_has_the_full_path_and_the_props(veneer, sidecar, rf):
+def test_the_request_has_the_full_path_the_props_and_the_csrf_field(
+    veneer, sidecar, rf, csrf_token
+):
     sidecar.answer_result()
     veneer_django.render(rf.get("/posts/1", {"tab": "comments"}), {"post": {"id": 1}})
     assert sidecar.requests[0].json() == {
         "url": "/posts/1?tab=comments",
         "headers": {},
         "props": {"post": {"id": 1}},
+        "csrf": {"field": "csrfmiddlewaretoken", "token": csrf_token},
     }
 
 
@@ -200,6 +207,7 @@ def test_fallback_renders_an_empty_root_and_the_state(no_sidecar, rf, caplog, cs
     html = page(response)
     assert '<div id="veneer-root"></div>' in html
     state = {"url": "/posts/1?tab=comments", "props": props, "csrf": csrf_token}
+    state["csrfField"] = "csrfmiddlewaretoken"
     assert state_script(state) in html
     [record] = caplog.records
     assert record.levelno == logging.WARNING
@@ -215,7 +223,9 @@ def test_fallback_on_a_500_of_the_sidecar(veneer, sidecar, rf, csrf_token):
     sidecar.answer_json(500, {"error": "the render failed"})
     response = veneer_django.render(rf.get("/"), {"a": 1})
     assert response.status_code == 200
-    assert state_script({"url": "/", "props": {"a": 1}, "csrf": csrf_token}) in page(response)
+    assert state_script(
+        FALLBACK_STATE | {"csrf": csrf_token, "csrfField": "csrfmiddlewaretoken"}
+    ) in page(response)
 
 
 def test_without_fallback_unavailable_goes_up(settings, refused_url, rf):
@@ -227,4 +237,6 @@ def test_without_fallback_unavailable_goes_up(settings, refused_url, rf):
 def test_fallback_with_props_that_are_a_mapping_but_not_a_dict(no_sidecar, rf, csrf_token):
     props = types.MappingProxyType({"a": 1})
     response = veneer_django.render(rf.get("/"), props)
-    assert state_script({"url": "/", "props": {"a": 1}, "csrf": csrf_token}) in page(response)
+    assert state_script(
+        FALLBACK_STATE | {"csrf": csrf_token, "csrfField": "csrfmiddlewaretoken"}
+    ) in page(response)

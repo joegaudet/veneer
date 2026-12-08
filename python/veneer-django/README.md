@@ -84,6 +84,39 @@ the client the status and the body of the sidecar when they are the contract (20
 
 An unknown key raises `ImproperlyConfigured`.
 
+## Server forms
+
+A server form (`<ServerForm>` of `@veneer-ts/ember`) posts its fields as
+`application/x-www-form-urlencoded` to the URL of `functions_view`:
+
+- The page render sends `csrf` (`{"field": "csrfmiddlewaretoken", "token": ...}`) in the render
+  request, and puts `csrf` (the token) and `csrfField` in the state. The form writes the token
+  in the hidden field `csrfmiddlewaretoken`, the field of Django.
+- The view checks the size (413) and the form body (400: bad UTF-8, or a `%` that is not an
+  escape), then the Origin and the CSRF token with `CsrfViewMiddleware` (403). The token comes
+  from the `X-CSRF-Token` header, else from the last `csrfmiddlewaretoken` field. Then the name
+  (404), the args (422) and the function.
+- The host makes the args from the fields with the args schema of the function. A field name is a
+  key path in kebab case (`post-id`, `author.name`). The fields of a list repeat. `integer`,
+  `number` and `boolean` (`true` or `on`) convert from the text. An unchecked box is `false`. The
+  host drops each `_veneer_` field and the field `csrfmiddlewaretoken`. Then it does the schema
+  check of a call.
+- With the header `Veneer-Function: 1` (the form posts with JavaScript), the answer is the JSON
+  of a call: 200, 422 or 500.
+- With no header (the form posts with no JavaScript), a 200 is 303 to the path of the
+  `_veneer_return` field. A 422 or a 500 is the same 303 with the `veneer-form` cookie: the
+  error and the text of each field, in base64url JSON, for 60 s (`Secure` on HTTPS). A
+  `_veneer_return` that is not a path on this site gives `/`.
+- 400, 403, 404, 413 and 415 are always JSON. `multipart/form-data` gets 415.
+- The next page render reads the `veneer-form` cookie, sends it to the sidecar as `form` of the
+  render request, puts it in the state after `props`, and deletes the cookie. The props-only
+  answer does the same. A bad cookie is not used, and the answer deletes it.
+
+A page with `Referrer-Policy: no-referrer` gets `Origin: null` on a form post (the Fetch
+standard, https://fetch.spec.whatwg.org/#serializing-a-request-origin). The host refuses it
+(403), so a server form does not work with no JavaScript on such a page. Use a different policy,
+for example `strict-origin-when-cross-origin` (the default of the browsers).
+
 ## A view
 
 With no Veneer, a Django view renders a Django template:

@@ -85,16 +85,20 @@ class Client:
         url: str,
         headers: Mapping[str, str] | None = None,
         props: Mapping[str, Any] | None = None,
+        *,
+        csrf: Mapping[str, str] | None = None,
+        form: Mapping[str, Any] | None = None,
     ) -> Result:
         """Renders the page at `url` (a path and a query) with the sidecar.
 
         `headers` are the request headers that the app can read. `props` is the data for the
-        page.
+        page. `csrf` is `{"field", "token"}` of a host with a CSRF token, and `form` is the
+        state of a failed form post (the `veneer-form` cookie). The app reads them.
 
         Raises `Unavailable` when the sidecar cannot render now, and `RenderError` when the
         sidecar refuses the request.
         """
-        return parse_result(self._post("/render", render_payload(url, headers, props)))
+        return parse_result(self._post("/render", render_payload(url, headers, props, csrf, form)))
 
     def island(
         self,
@@ -197,14 +201,26 @@ def endpoint(url: str, path: str) -> str:
 
 
 def render_payload(
-    url: str, headers: Mapping[str, str] | None, props: Mapping[str, Any] | None
+    url: str,
+    headers: Mapping[str, str] | None,
+    props: Mapping[str, Any] | None,
+    csrf: Mapping[str, str] | None = None,
+    form: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """The body of `POST /render`: `{"url", "headers", "props"}`."""
-    return {
+    """The body of `POST /render`: `{"url", "headers", "props"}`, then `csrf` (`{"field",
+    "token"}` of a host with a CSRF token) and `form` (the state of a failed form post) when
+    they are not None.
+    """
+    payload = {
         "url": url,
         "headers": dict(headers or {}),
         "props": dict(props) if props is not None else {},
     }
+    if csrf is not None:
+        payload["csrf"] = dict(csrf)
+    if form is not None:
+        payload["form"] = dict(form)
+    return payload
 
 
 def island_payload(
