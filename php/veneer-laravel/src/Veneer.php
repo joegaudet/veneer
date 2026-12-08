@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Veneer\Laravel;
 
+use Closure;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Routing\ResponseFactory;
@@ -16,15 +17,109 @@ use Illuminate\Support\HtmlString;
 use InvalidArgumentException;
 use stdClass;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Veneer\Laravel\Functions\Names;
+use Veneer\Laravel\Functions\Rules;
+use Veneer\Laravel\Functions\Schema;
+use Veneer\Laravel\Functions\ServerFunction;
 
 /**
- * The service of Veneer: the page render, the islands and the client of the sidecar.
+ * The service of Veneer: the page render, the islands, the server functions and the client of
+ * the sidecar.
  * The facade Veneer\Laravel\Facades\Veneer, the response macro veneer() and the Blade
  * directive @veneerIsland use it.
  */
 final class Veneer
 {
+    /** @var array<string, ServerFunction>|null the server functions by their names in kebab case; null before the routes file loads */
+    private ?array $functions = null;
+
+    /** True when the function that runs now called refresh(). */
+    private bool $refresh = false;
+
     public function __construct(private readonly Container $container, private readonly Repository $config) {}
+
+    /**
+     * Declares a server function. The client calls POST {prefix}/{name in kebab case}.
+     *
+     * - name: the name in snake case, for example "create_comment".
+     * - args: the Laravel rules of the args (see Rules::schema()), for example
+     *   ['post_id' => 'required|integer|min:1']. They make the JSON Schema of the manifest. The
+     *   schema check of Veneer checks each call before the function runs, not the validator.
+     * - run: fn (Request $request, array $args): mixed. The args have the keys in snake case.
+     *   The value goes through the result schema of returns(): a key that it does not declare
+     *   is not sent.
+     *
+     * @throws InvalidArgumentException for a bad name, a name two times, or a rule that cannot convert
+     */
+    public function function(string $name, array $args, Closure $run): ServerFunction
+    {
+        $functions = $this->functions();
+        $wire = Names::snakeToKebab($name);
+        if (isset($functions[$wire])) {
+            throw new InvalidArgumentException("the server function {$name} has a declaration two times");
+        }
+        try {
+            $schema = Rules::schema($args);
+        } catch (InvalidArgumentException $error) {
+            throw new InvalidArgumentException("the args of the server function {$name}: {$error->getMessage()}", 0, $error);
+        }
+
+        return $this->functions[$wire] = new ServerFunction($wire, $schema, $run);
+    }
+
+    /** In a server function: the client gets the props of the page again after the call. */
+    public function refresh(): void
+    {
+        $this->refresh = true;
+    }
+
+    /**
+     * The declared server functions, by their names in kebab case. The first call loads the file
+     * of the config "veneer.functions.routes", when it exists.
+     *
+     * @return array<string, ServerFunction>
+     */
+    public function functions(): array
+    {
+        if ($this->functions === null) {
+            $this->functions = [];
+            $path = $this->config->get('veneer.functions.routes');
+            if (is_string($path) && $path !== '' && is_file($path)) {
+                // require, not require_once: a new app (each test) loads the file again.
+                (static function (string $path): void {
+                    require $path;
+                })($path);
+            }
+        }
+
+        return $this->functions;
+    }
+
+    /** The server function with this name in kebab case, or null. */
+    public function declared(string $name): ?ServerFunction
+    {
+        return $this->functions()[$name] ?? null;
+    }
+
+    /**
+     * Runs a server function with the checked args. $refresh is true when it called refresh().
+     */
+    public function run(ServerFunction $function, Request $request, array $args, ?bool &$refresh = null): mixed
+    {
+        $this->refresh = false;
+        try {
+            return ($function->run)($request, $args);
+        } finally {
+            $refresh = $this->refresh;
+            $this->refresh = false;
+        }
+    }
+
+    /** The bytes of the manifest of the declared functions: manifestJson() of @veneer-ts/ssr. */
+    public function manifestJson(): string
+    {
+        return Schema::manifestJson(array_values($this->functions()));
+    }
 
     /**
      * Renders the page of the Ember app for the request, through the render sidecar.
@@ -59,6 +154,8 @@ final class Veneer
             throw new NotFoundHttpException('the URL is not a path on this site');
         }
         $view ??= (string) $this->config->get('veneer.view');
+        // The client of the server functions sends the token in the X-CSRF-Token header.
+        $csrf = $request->hasSession() ? $request->session()->token() : null;
 
         try {
             $result = $this->client()->render($url, $this->forwardedHeaders($request), $props);
@@ -68,7 +165,7 @@ final class Veneer
             }
             Log::warning("veneer: the sidecar is not available ({$error->getMessage()}). The page renders in the browser only.");
 
-            return $this->page($view, $data, '', '', (object) ['url' => $url, 'props' => $props], $status ?? 200);
+            return $this->page($view, $data, '', '', (object) ['url' => $url, 'props' => $props], $status ?? 200, $csrf);
         }
 
         if ($result->isRedirect()) {
@@ -78,7 +175,7 @@ final class Veneer
             }
             $response = $this->container->make(Redirector::class)->to($location, $result->status);
         } else {
-            $response = $this->page($view, $data, $result->head, $result->body, $result->state, $status ?? $result->status);
+            $response = $this->page($view, $data, $result->head, $result->body, $result->state, $status ?? $result->status, $csrf);
         }
         foreach ($result->headers as $name => $value) {
             if ($name !== 'location') {
@@ -186,8 +283,12 @@ final class Veneer
         return Markup::fallbackPageHtml($state, $this->assets(), $this->lang(), $this->rootId());
     }
 
-    private function page(string $view, array $data, string $head, string $body, stdClass $state, int $status): Response
+    private function page(string $view, array $data, string $head, string $body, stdClass $state, int $status, ?string $csrf): Response
     {
+        if ($csrf !== null) {
+            $state = clone $state;
+            $state->csrf = $csrf;
+        }
         $variables = [
             'veneerHead' => new HtmlString($head),
             'veneerBody' => new HtmlString($body),

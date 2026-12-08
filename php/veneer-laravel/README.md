@@ -282,6 +282,54 @@ its previous exception.
 To turn off the fallback, set `'fallback' => false`. The directive then throws
 `Veneer\Laravel\Unavailable`.
 
+## Server functions
+
+Declare each function in `routes/veneer.php` (the config `veneer.functions.routes`). The name
+and the keys are in snake case in PHP, and in kebab case on the wire.
+
+```php
+use Illuminate\Http\Request;
+use Veneer\Laravel\Facades\Veneer;
+
+Veneer::function('create_comment', [
+    'post_id' => 'required|integer|min:1',
+    'body'    => 'required|string|min:1|max:2000',
+], function (Request $request, array $args) {
+    $comment = $request->user()->comments()->create($args);
+    Veneer::refresh();
+    return $comment->only('id', 'body');
+})->returns([
+    'id'   => 'required|integer',
+    'body' => 'required|string',
+]);
+```
+
+- The rules make the JSON Schema of the manifest. These rules convert: `required`, `nullable`,
+  `string`, `integer`, `numeric`, `boolean`, `array`, `min`, `max` and `in`. A key with a dot is
+  a key of an object (`author.user_id`), and `.*` is the items of a list (`tags.*`). Each key
+  needs its own rules, also `author`. Each other rule throws an `InvalidArgumentException`.
+- Veneer checks the args against that schema before the function runs. The validator of
+  Laravel does not check them.
+- The types are strict JSON types: `integer` refuses `"1"`, and `boolean` refuses `0` and `1`.
+  `required` means only that the key is there. To refuse an empty string or an empty list, add
+  `min:1`.
+- `returns()` takes an array of rules for an object, or one rule (`'integer'`) for one value.
+  With no `returns()`, the function returns `null`. A key that the result schema does not
+  declare is not sent.
+- `Veneer::refresh()` tells the client to get the props of the page again.
+
+`VeneerServiceProvider` adds `POST /_veneer/fn/{name}` (the config `veneer.functions.prefix`) in
+the `web` group, so the CSRF check of Laravel applies. The state script of each page with a
+session carries the CSRF token, and the client sends it in the `X-CSRF-Token` header. A failed
+CSRF check gets the 403 answer of the contract, not the 419 page. An `Origin` header, when the
+call has one, must be the site or an origin of `veneer.functions.allowed_origins`.
+
+Write the manifest for the Ember app:
+
+```sh
+php artisan veneer:functions --out resources/js/server-functions.json
+```
+
 ## The client
 
 `Veneer::client()` gives a client with the config. You can also make one:

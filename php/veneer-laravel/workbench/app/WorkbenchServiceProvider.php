@@ -29,6 +29,8 @@ final class WorkbenchServiceProvider extends ServiceProvider
             ...($request->has('replace') ? ['veneerBody' => 'the data cannot replace this'] : []),
         ]));
         Route::get('/macro', fn () => response()->veneer(status: 201));
+        // A page in the "web" group: it has a session, so the state script carries the CSRF token.
+        Route::middleware('web')->get('/web/posts/{id}', fn (Request $request) => Veneer::render($request));
 
         Route::view('/islands/show', 'islands.show', ['post' => self::POST]);
         Route::view('/islands/presented', 'islands.presented');

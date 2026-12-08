@@ -44,7 +44,7 @@ function lastRequest(): Request
  * The cases of a shared fixture file of @veneer-ts/ssr (packages/ssr/tests/fixtures). Each JSON
  * object is a stdClass object, so `{}` stays an object. VENEER_ROOT sets the root of the monorepo.
  */
-function sharedFixture(string $file): array
+function sharedFixture(string $file): array|stdClass
 {
     $root = getenv('VENEER_ROOT') ?: dirname(__DIR__, 3);
 
