@@ -46,9 +46,10 @@
           before the function runs.
         </p>
         <p class="patch-note">
-          <strong>Status:</strong> steps 1 and 2 of 7 are built: the wire contract, its fixtures and
-          the 12 host adapters. The Ember side and demo 5 are the plan for the next steps. All the
-          APIs can change before the first release.
+          <strong>Status:</strong> all 7 steps are built: the wire contract, the 12 host adapters,
+          the Ember side, the refresh of the page props, JS functions in the sidecar, forms with no
+          JavaScript and demo 5. No package is released yet, so the APIs can change before the first
+          release.
           <a href="../../docs/one-pagers/2026-12-07-server-functions/index.html"
             >Read the one-pager</a
           >
@@ -61,6 +62,9 @@
             <li><a href="#wire">The wire contract</a></li>
             <li><a href="#hosts">The code for each host</a></li>
             <li><a href="#ember">The Ember side</a></li>
+            <li><a href="#refresh">The refresh of the page props</a></li>
+            <li><a href="#js-functions">JS functions in the sidecar</a></li>
+            <li><a href="#forms">Forms with no JavaScript</a></li>
             <li><a href="#refusals">The refusals</a></li>
             <li><a href="#demo">Demo 5</a></li>
             <li><a href="#react">Compared with React server functions</a></li>
@@ -94,14 +98,15 @@
           <pre
             data-lang="glimmer-js"
           ><code><span class="line"><span style="color:#BDC4CC">// With Veneer: the host declares the function once. The client is generated and typed.</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { on } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/modifier'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { fn, hash } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverAction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createComment } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'my-app/server-functions'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#91CBFF">  {{#</span><span style="color:#FF9492">let</span><span style="color:#FF9492"> (serverAction</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492">) as</span><span style="color:#91CBFF"> |post|}}</span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#FF9492"> {{on </span><span style="color:#ADDCFF">"click"</span><span style="color:#FF9492"> (fn</span><span style="color:#91CBFF"> post.run </span><span style="color:#FF9492">(hash</span><span style="color:#FFB757"> postId</span><span style="color:#91CBFF">=@post.id </span><span style="color:#FFB757">body</span><span style="color:#91CBFF">=@body</span><span style="color:#FF9492">))}}</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">      Post comment</span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> disabled</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.isPending</span><span style="color:#FF9492">}}</span></span>
+<span class="line"><span style="color:#FF9492">      {{on </span><span style="color:#ADDCFF">"click"</span><span style="color:#FF9492"> (fn</span><span style="color:#91CBFF"> post.run </span><span style="color:#FF9492">(hash</span><span style="color:#FFB757"> postId</span><span style="color:#91CBFF">=@post.id </span><span style="color:#FFB757">body</span><span style="color:#91CBFF">=@body</span><span style="color:#FF9492">))}}</span><span style="color:#F0F3F6">>Post comment&#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#91CBFF">    {{#</span><span style="color:#FF9492">if</span><span style="color:#91CBFF"> post.error}}</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.error.fields.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#91CBFF">{{/</span><span style="color:#FF9492">if</span><span style="color:#91CBFF">}}</span></span>
 <span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
@@ -747,19 +752,29 @@
         </section>
 
         <section id="ember" aria-labelledby="ember-title">
-          <h2 id="ember-title">The Ember side <span class="tag">Planned</span></h2>
+          <h2 id="ember-title">The Ember side <span class="tag">Built</span></h2>
           <p>
-            The Ember side is the same for each host. <code>veneer functions</code> reads the
-            manifest and writes the typed module. <code>serverAction</code> gives <code>run</code>,
-            <code>isPending</code> and <code>error</code>. With no JavaScript,
-            <code>serverForm</code> posts the same function as a form.
+            The Ember side is the same for each host. <code>veneer functions</code> of
+            <code>@veneer-ts/codemod</code> reads the manifest and writes the typed module. Each
+            export is an async function that calls <code>serverFunction</code> of
+            <code>@veneer-ts/ember</code>. It sends the args and gives the value with the keys in
+            camel case.
           </p>
           <h4>Typed module <code>terminal</code></h4>
           <pre
             data-lang="bash"
-          ><code><span class="line"><span style="color:#BDC4CC"># In the Ember app. --check fails when the module is older than the manifest.</span></span>
+          ><code><span class="line"><span style="color:#BDC4CC"># In the Ember app. With --check, the command writes nothing, and the exit code is 1</span></span>
+<span class="line"><span style="color:#BDC4CC"># when the module is missing or is not the module of the manifest. Run it in CI.</span></span>
 <span class="line"><span style="color:#FFB757">pnpm</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> functions</span><span style="color:#ADDCFF"> server-functions.json</span><span style="color:#91CBFF"> --out</span><span style="color:#ADDCFF"> app/server-functions.ts</span></span>
-<span class="line"><span style="color:#FFB757">pnpm</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> functions</span><span style="color:#ADDCFF"> server-functions.json</span><span style="color:#91CBFF"> --out</span><span style="color:#ADDCFF"> app/server-functions.ts</span><span style="color:#91CBFF"> --check</span></span></code></pre>
+<span class="line"><span style="color:#FFB757">pnpm</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> functions</span><span style="color:#ADDCFF"> server-functions.json</span><span style="color:#91CBFF"> --out</span><span style="color:#ADDCFF"> app/server-functions.ts</span><span style="color:#91CBFF"> --check</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC"># A formatter changes the module, and then --check fails.</span></span>
+<span class="line"><span style="color:#91CBFF">echo</span><span style="color:#ADDCFF"> app/server-functions.ts</span><span style="color:#FF9492"> >></span><span style="color:#ADDCFF"> .prettierignore</span></span></code></pre>
+          <p>
+            Put the module in the ignore file of the formatter of the app, for example
+            <code>.prettierignore</code>. The module is the same for the same manifest, so
+            <code>--check</code> can compare it.
+          </p>
           <h4>Call it <code>app/components/new-comment.gjs</code></h4>
           <pre
             data-lang="glimmer-js"
@@ -771,27 +786,312 @@
 <span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#91CBFF">  {{#</span><span style="color:#FF9492">let</span><span style="color:#FF9492"> (serverAction</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492">) as</span><span style="color:#91CBFF"> |post|}}</span></span>
 <span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> disabled</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.isPending</span><span style="color:#FF9492">}}</span></span>
-<span class="line"><span style="color:#FF9492">      {{on </span><span style="color:#ADDCFF">"click"</span><span style="color:#FF9492"> (fn</span><span style="color:#91CBFF"> post.run </span><span style="color:#FF9492">(hash</span><span style="color:#FFB757"> postId</span><span style="color:#91CBFF">=@post.id </span><span style="color:#FFB757">body</span><span style="color:#91CBFF">=@body</span><span style="color:#FF9492">))}}</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">      Post comment</span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#91CBFF">    {{#</span><span style="color:#FF9492">if</span><span style="color:#91CBFF"> post.error}}</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.error.message</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#91CBFF">{{/</span><span style="color:#FF9492">if</span><span style="color:#91CBFF">}}</span></span>
+<span class="line"><span style="color:#FF9492">      {{on </span><span style="color:#ADDCFF">"click"</span><span style="color:#FF9492"> (fn</span><span style="color:#91CBFF"> post.run </span><span style="color:#FF9492">(hash</span><span style="color:#FFB757"> postId</span><span style="color:#91CBFF">=@post.id </span><span style="color:#FFB757">body</span><span style="color:#91CBFF">=@body</span><span style="color:#FF9492">))}}</span><span style="color:#F0F3F6">>Post comment&#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#91CBFF">    {{#</span><span style="color:#FF9492">if</span><span style="color:#91CBFF"> post.error}}</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.error.message</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">>&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.error.fields.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#91CBFF">{{/</span><span style="color:#FF9492">if</span><span style="color:#91CBFF">}}</span></span>
 <span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+          <ul>
+            <li>
+              <code>run(args)</code> calls the function. Its promise gives the value, or undefined
+              after an error. It never rejects, so a click handler has no unhandled rejection.
+            </li>
+            <li>
+              <code>isPending</code>, <code>error</code>, <code>value</code> and
+              <code>refresh</code> are tracked. A new call clears <code>error</code>. An error does
+              not clear <code>value</code>.
+            </li>
+            <li>
+              Two calls can run at the same time. The state shows the last call that started: an
+              earlier answer that comes later does not change it.
+            </li>
+          </ul>
+          <h4>Call it in code <code>app/components/new-comment.gts</code></h4>
+          <pre
+            data-lang="ts"
+          ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> {</span></span>
+<span class="line"><span style="color:#F0F3F6">  ServerFunctionError,</span></span>
+<span class="line"><span style="color:#F0F3F6">  setServerFunctionPrefix,</span></span>
+<span class="line"><span style="color:#F0F3F6">} </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createComment } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'my-app/server-functions'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC">// Only when the host serves the functions at a different path. Call it one time,</span></span>
+<span class="line"><span style="color:#BDC4CC">// before the first call.</span></span>
+<span class="line"><span style="color:#DBB7FF">setServerFunctionPrefix</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'/api/fn/'</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">try</span><span style="color:#F0F3F6"> {</span></span>
+<span class="line"><span style="color:#FF9492">  const</span><span style="color:#91CBFF"> comment</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#DBB7FF"> createComment</span><span style="color:#F0F3F6">({ postId: </span><span style="color:#91CBFF">7</span><span style="color:#F0F3F6">, body: </span><span style="color:#ADDCFF">'Nice post'</span><span style="color:#F0F3F6"> })</span></span>
+<span class="line"><span style="color:#F0F3F6">} </span><span style="color:#FF9492">catch</span><span style="color:#F0F3F6"> (error) {</span></span>
+<span class="line"><span style="color:#FF9492">  if</span><span style="color:#F0F3F6"> (error </span><span style="color:#FF9492">instanceof</span><span style="color:#FFB757"> ServerFunctionError</span><span style="color:#F0F3F6">) {</span></span>
+<span class="line"><span style="color:#F0F3F6">    error.kind    </span><span style="color:#BDC4CC">// 'invalid', 'forbidden', 'not-found' or 'failed'</span></span>
+<span class="line"><span style="color:#F0F3F6">    error.status  </span><span style="color:#BDC4CC">// 422, for example; 0 when the server did not answer</span></span>
+<span class="line"><span style="color:#F0F3F6">    error.fields  </span><span style="color:#BDC4CC">// for a 422: { body: ['must have 1 character or more'] }</span></span>
+<span class="line"><span style="color:#F0F3F6">  }</span></span>
+<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+          <p>
+            The function sends <code>Content-Type: application/json</code>,
+            <code>Veneer-Function: 1</code>, and <code>X-CSRF-Token</code> when the state script of
+            the page has a CSRF token (Rails, Django and Laravel). The paths of
+            <code>fields</code> are in camel case, for example <code>author.userId</code>.
+          </p>
           <h4>No JavaScript <code>app/components/new-comment-form.gjs</code></h4>
           <pre
             data-lang="glimmer-js"
-          ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverForm } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
+          ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { ServerForm } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember/server-form'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createComment } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'my-app/server-functions'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#BDC4CC">  {{! The server render writes method="post", the URL and the CSRF field.</span></span>
-<span class="line"><span style="color:#BDC4CC">      The host answers 303 to the page; errors come back in the props. }}</span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#72F088">form</span><span style="color:#FF9492"> {{serverForm </span><span style="color:#91CBFF">createComment</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">ServerForm</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">fn</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">createComment</span><span style="color:#FF9492">}} as</span><span style="color:#91CBFF"> |form|</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">input</span><span style="color:#91CBFF"> type</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"hidden"</span><span style="color:#91CBFF"> name</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"post-id"</span><span style="color:#91CBFF"> value</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@post.id</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">textarea</span><span style="color:#91CBFF"> name</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"body"</span><span style="color:#F0F3F6">>&#x3C;/</span><span style="color:#72F088">textarea</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> type</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"submit"</span><span style="color:#F0F3F6">>Post comment&#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;/</span><span style="color:#72F088">form</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">textarea</span><span style="color:#91CBFF"> name</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"body"</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">form.values.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">textarea</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#91CBFF">    {{#</span><span style="color:#FF9492">if</span><span style="color:#91CBFF"> form.error}}</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">form.error.fields.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#91CBFF">{{/</span><span style="color:#FF9492">if</span><span style="color:#91CBFF">}}</span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> type</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"submit"</span><span style="color:#91CBFF"> disabled</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">form.isPending</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">>Post comment&#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;/</span><span style="color:#FFB757">ServerForm</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+          <p>
+            <code>&lt;ServerForm&gt;</code> is a component, not a modifier, because a server render
+            does not run modifiers. See <a href="#forms">Forms with no JavaScript</a>.
+          </p>
+        </section>
+
+        <section id="refresh" aria-labelledby="refresh-title">
+          <h2 id="refresh-title">The refresh of the page props <span class="tag">Built</span></h2>
+          <p>
+            A function can ask the page to load its data again: <code>refresh!</code> in Ruby,
+            <code>refresh</code> in Python, <code>Veneer::refresh()</code> in PHP and
+            <code>refresh()</code> in TypeScript. The answer then has <code>"refresh":true</code>.
+            The call refreshes the page before its promise resolves, so
+            <code>serverAction</code> stays pending until the page has the new data.
+          </p>
+          <pre
+            data-lang="http"
+          ><code><span class="line"><span style="color:#FF9492">GET</span><span style="color:#F0F3F6"> /posts/7 </span><span style="color:#FF9492">HTTP</span><span style="color:#F0F3F6">/</span><span style="color:#91CBFF">1.1</span></span>
+<span class="line"><span style="color:#72F088">Accept</span><span style="color:#FF9492">:</span><span style="color:#ADDCFF"> application/vnd.veneer.props+json</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">HTTP</span><span style="color:#F0F3F6">/</span><span style="color:#91CBFF">1.1</span><span style="color:#91CBFF"> 200</span><span style="color:#ADDCFF"> OK</span></span>
+<span class="line"><span style="color:#72F088">Content-Type</span><span style="color:#FF9492">:</span><span style="color:#ADDCFF"> application/json</span></span>
+<span class="line"><span style="color:#72F088">Cache-Control</span><span style="color:#FF9492">:</span><span style="color:#ADDCFF"> no-store</span></span>
+<span class="line"><span style="color:#72F088">Vary</span><span style="color:#FF9492">:</span><span style="color:#ADDCFF"> Accept</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">{</span><span style="color:#72F088">"url"</span><span style="color:#F0F3F6">:</span><span style="color:#ADDCFF">"/posts/7"</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"props"</span><span style="color:#F0F3F6">:{</span><span style="color:#72F088">"post"</span><span style="color:#F0F3F6">:{</span><span style="color:#72F088">"id"</span><span style="color:#F0F3F6">:</span><span style="color:#91CBFF">7</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"comments"</span><span style="color:#F0F3F6">:[</span><span style="color:#FFB1AF;font-style:italic">…</span><span style="color:#F0F3F6">]}}}</span></span></code></pre>
+          <ul>
+            <li>
+              <code>VeneerService.refresh()</code> sends <code>GET</code> for the full URL of the
+              page, with <code>mode: 'same-origin'</code>. The host runs the page action and answers
+              the state of the page as JSON, with no render. The body has the bytes of the state
+              script.
+            </li>
+            <li>
+              The service replaces the props and the CSRF token, then calls
+              <code>refresh()</code> of the router service. Each model hook runs again.
+            </li>
+            <li>
+              The HTML page has <code>Vary: Accept</code> too, so a cache keeps the two answers
+              apart.
+            </li>
+            <li>
+              A 4xx answer with a state is used, for example a 404 after the function deleted the
+              record of the page.
+            </li>
+            <li>
+              The instance initializer of the addon makes the service at boot. With no
+              <code>veneer</code> service (an island page), the call reloads the page.
+            </li>
+            <li>
+              After a redirect, the answer is the state of a different page, so the service reloads
+              the page.
+            </li>
+            <li>
+              A failed refresh does not lose the value of the call. The page keeps its props, and
+              the error goes to <code>console.error</code>.
+            </li>
+          </ul>
+        </section>
+
+        <section id="js-functions" aria-labelledby="js-functions-title">
+          <h2 id="js-functions-title">
+            JS functions in the sidecar <span class="tag">Built</span>
+          </h2>
+          <p>
+            A Ruby, Python or PHP host can call a function that you write in TypeScript. The render
+            sidecar runs it. The browser always calls the host. The host does each check of the
+            contract, then it sends the call to the sidecar with the token and a context.
+          </p>
+          <h4>Declare <code>app/js-functions.ts</code></h4>
+          <pre
+            data-lang="ts"
+          ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC">// The context is the JSON object that the host gives, for example the user.</span></span>
+<span class="line"><span style="color:#FF9492">type</span><span style="color:#FFB757"> Context</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">user</span><span style="color:#FF9492">:</span><span style="color:#91CBFF"> number</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> const</span><span style="color:#91CBFF"> previewComment</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> serverFunction</span><span style="color:#F0F3F6">({</span></span>
+<span class="line"><span style="color:#F0F3F6">  args: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({ body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">).</span><span style="color:#DBB7FF">max</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">) }),</span></span>
+<span class="line"><span style="color:#F0F3F6">  result: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({ html: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">() }),</span></span>
+<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">signal</span><span style="color:#F0F3F6"> }</span><span style="color:#FF9492">:</span><span style="color:#FFB757"> FunctionTools</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">Context</span><span style="color:#F0F3F6">>) {</span></span>
+<span class="line"><span style="color:#BDC4CC">    // Give signal to fetch or to the database client: it aborts after the time limit.</span></span>
+<span class="line"><span style="color:#FF9492">    const</span><span style="color:#91CBFF"> response</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#DBB7FF"> fetch</span><span style="color:#F0F3F6">(markdownUrl, { method: </span><span style="color:#ADDCFF">'POST'</span><span style="color:#F0F3F6">, body, signal })</span></span>
+<span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { html: </span><span style="color:#FF9492">await</span><span style="color:#F0F3F6"> response.</span><span style="color:#DBB7FF">text</span><span style="color:#F0F3F6">() }</span></span>
+<span class="line"><span style="color:#F0F3F6">  },</span></span>
+<span class="line"><span style="color:#F0F3F6">})</span></span></code></pre>
+          <h4>Manifest and sidecar <code>terminal</code></h4>
+          <pre
+            data-lang="bash"
+          ><code><span class="line"><span style="color:#BDC4CC"># Each entry gets "runtime": "js".</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> manifest</span><span style="color:#ADDCFF"> app/js-functions.ts</span><span style="color:#91CBFF"> --runtime</span><span style="color:#ADDCFF"> js</span><span style="color:#91CBFF"> --out</span><span style="color:#ADDCFF"> js-functions.json</span></span>
+<span class="line"><span style="color:#BDC4CC"># --functions needs a token, also on a loopback address.</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer-sidecar</span><span style="color:#ADDCFF"> dist/ssr/ssr.js</span><span style="color:#91CBFF"> --functions</span><span style="color:#ADDCFF"> app/js-functions.ts</span><span style="color:#FF9492"> \</span></span>
+<span class="line"><span style="color:#91CBFF">  --token-file</span><span style="color:#ADDCFF"> /run/secrets/veneer-token</span></span></code></pre>
+          <ul>
+            <li>
+              The sidecar serves <code>POST /function</code> behind its token. With no token, the
+              CLI stops with code 2: a function trusts the context that the host sends.
+            </li>
+            <li>
+              The time limit of one call is 10 seconds (<code>--function-timeout</code>). After it,
+              <code>signal</code> aborts and the answer is 500 <code>failed</code>.
+            </li>
+            <li>
+              Eight calls can run at one time (<code>--max-functions</code>). Over that, the sidecar
+              answers 503, and the host gives the client 500 <code>failed</code>.
+            </li>
+            <li>
+              The host gives the client the answer of the sidecar for 200, 404, 422 and 500. Each
+              other answer, a refused connection or the time limit gives 500 <code>failed</code>.
+            </li>
+          </ul>
+          <h4>The configuration of each host</h4>
+          <p>
+            Each host reads the JS manifest and merges it into the manifest of its own functions.
+            The time limit of the forward is a setting of its own (12 seconds), not the time limit
+            of the render.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Host</th>
+                  <th scope="col">JS manifest</th>
+                  <th scope="col">Context</th>
+                  <th scope="col">Time limit</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Rails</td>
+                  <td><code>config.js_functions_manifest</code></td>
+                  <td><code>config.function_context</code></td>
+                  <td><code>config.function_timeout</code></td>
+                </tr>
+                <tr>
+                  <td>Rack</td>
+                  <td><code>config.js_functions_manifest</code></td>
+                  <td><code>context:</code> of <code>Veneer::Rack::Functions</code></td>
+                  <td><code>config.function_timeout</code></td>
+                </tr>
+                <tr>
+                  <td>Django</td>
+                  <td><code>VENEER["JS_FUNCTIONS_MANIFEST"]</code></td>
+                  <td><code>VENEER["FUNCTION_CONTEXT"]</code></td>
+                  <td><code>VENEER["FUNCTION_TIMEOUT"]</code></td>
+                </tr>
+                <tr>
+                  <td>WSGI and ASGI</td>
+                  <td><code>Functions(js_manifest=...)</code></td>
+                  <td>
+                    <code>context=</code> of <code>veneer.wsgi.functions</code> or
+                    <code>veneer.asgi.functions</code>
+                  </td>
+                  <td><code>Config(function_timeout=12)</code></td>
+                </tr>
+                <tr>
+                  <td>FastAPI</td>
+                  <td><code>functions.load_js_manifest(...)</code></td>
+                  <td><code>context=</code> of <code>functions.router</code></td>
+                  <td><code>Config(function_timeout=12)</code></td>
+                </tr>
+                <tr>
+                  <td>Laravel</td>
+                  <td><code>veneer.functions.js_manifest</code></td>
+                  <td><code>Veneer::functionContext(...)</code></td>
+                  <td><code>veneer.functions.timeout</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            A Node host runs a TypeScript function in its own process, so it needs no sidecar for
+            it.
+          </p>
+        </section>
+
+        <section id="forms" aria-labelledby="forms-title">
+          <h2 id="forms-title">Forms with no JavaScript <span class="tag">Built</span></h2>
+          <p>
+            <code>&lt;ServerForm&gt;</code> renders
+            <code>&lt;form method="post" action="/_veneer/fn/&lt;name&gt;"&gt;</code>, the hidden
+            field <code>_veneer_return</code> (the URL of the page) and the CSRF field of the host.
+            The server render writes them, so the form works before the app boots. With JavaScript,
+            a submit posts the same body with <code>fetch</code>, and the page does not load again.
+            In this example, the body field is empty, so the host answers 303 with the form cookie.
+          </p>
+          <pre
+            data-lang="http"
+          ><code><span class="line"><span style="color:#FF9492">POST</span><span style="color:#F0F3F6"> /_veneer/fn/create-comment </span><span style="color:#FF9492">HTTP</span><span style="color:#F0F3F6">/</span><span style="color:#91CBFF">1.1</span></span>
+<span class="line"><span style="color:#72F088">Content-Type</span><span style="color:#FF9492">:</span><span style="color:#ADDCFF"> application/x-www-form-urlencoded</span></span>
+<span class="line"><span style="color:#72F088">Origin</span><span style="color:#FF9492">:</span><span style="color:#ADDCFF"> https://blog.example</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">_veneer_return=%2Fposts%2F7&#x26;#x26;post-id=7&#x26;#x26;body=</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">HTTP</span><span style="color:#F0F3F6">/</span><span style="color:#91CBFF">1.1</span><span style="color:#91CBFF"> 303</span><span style="color:#ADDCFF"> See Other</span></span>
+<span class="line"><span style="color:#72F088">Location</span><span style="color:#FF9492">:</span><span style="color:#ADDCFF"> /posts/7</span></span>
+<span class="line"><span style="color:#72F088">Set-Cookie</span><span style="color:#FF9492">:</span><span style="color:#ADDCFF"> __Host-veneer-form=…; Path=/; Max-Age=60; SameSite=Lax; HttpOnly; Secure</span></span></code></pre>
+          <ul>
+            <li>
+              A field name is the key of the args in kebab case (<code>post-id</code>), with a dot
+              for a nested object. The host converts the text to the type of the args schema.
+            </li>
+            <li>
+              With no JavaScript, the host answers 303 to the path of <code>_veneer_return</code>. A
+              value that is not a path on this site gives <code>/</code>.
+            </li>
+            <li>
+              After a 422 or a 500, the 303 sets a cookie with the error and the text of the fields,
+              for 60 seconds: <code>veneer-form</code> on HTTP, <code>__Host-veneer-form</code> on
+              HTTPS. The cookie never keeps the text of a password field. The next render shows
+              <code>form.error</code> and <code>form.values</code>.
+            </li>
+            <li>
+              With <code>Veneer-Function: 1</code> (a submit with JavaScript), the answer is the
+              JSON of a call.
+            </li>
+            <li>
+              Rails, Django and Laravel check their own CSRF field: <code>authenticity_token</code>,
+              <code>csrfmiddlewaretoken</code> and <code>_token</code>. The render request carries
+              <code>csrf: {field, token}</code>, so the server render writes the field.
+            </li>
+            <li>
+              The other hosts check the Origin: it must be there and be the site or an allowed
+              origin. A plain HTML form cannot send <code>Veneer-Function</code>, so a form body
+              does not need it.
+            </li>
+            <li>
+              Thus an allowed origin can post a form with no CORS preflight. Add only the origins
+              that you trust.
+            </li>
+            <li>
+              A page with <code>Referrer-Policy: no-referrer</code> makes the browser send
+              <code>Origin: null</code> with a form post, and each host refuses it. Use a different
+              policy, for example <code>strict-origin-when-cross-origin</code>.
+            </li>
+            <li><code>multipart/form-data</code> gets 415: there are no file uploads.</li>
+            <li>
+              The component compiles its template with <code>template()</code> of
+              <code>@ember/template-compiler</code>. Without a build that compiles it ahead of time,
+              the bundle has the template compiler. So it has its own entry,
+              <code>@veneer-ts/ember/server-form</code>.
+            </li>
+          </ul>
         </section>
 
         <section id="refusals" aria-labelledby="refusals-title">
@@ -831,7 +1131,7 @@
                   </td>
                 </tr>
                 <tr>
-                  <td>No Origin, or no Veneer-Function: 1 (the other hosts)</td>
+                  <td>No Origin, or a JSON call with no Veneer-Function: 1 (the other hosts)</td>
                   <td>403</td>
                   <td>
                     <code
@@ -849,7 +1149,9 @@
                   </td>
                 </tr>
                 <tr>
-                  <td>A content type that is not JSON</td>
+                  <td>
+                    A content type that is not JSON or a form body, for example multipart/form-data
+                  </td>
                   <td>415</td>
                   <td>
                     <code
@@ -900,10 +1202,15 @@
         </section>
 
         <section id="demo" aria-labelledby="demo-title">
-          <h2 id="demo-title">Demo 5 <span class="tag">Planned</span></h2>
+          <h2 id="demo-title">Demo 5 <span class="tag">Built</span></h2>
           <p>
-            Demo 5 comes in step 7, after the host adapters, the client, the refresh and the forms.
-            These are its steps and the code that each step shows.
+            Demo 5 runs on the Hono host of the demos, and keeps the comments of each reader in a
+            signed cookie. These are its steps and the code that each step shows.
+          </p>
+          <p>
+            <a class="demo-link" href="../../demos/server-functions/index.html"
+              >See the live demo</a
+            >
           </p>
           <ol class="guide-demo">
             <li>
@@ -974,20 +1281,22 @@
             </li>
             <li>
               <h3>5. Turn off JavaScript</h3>
-              <p>The form still posts. The host answers 303 to the page.</p>
+              <p>
+                The form still posts. The host answers 303 to the page. After an error, the next
+                render shows the error and the text of the fields.
+              </p>
               <pre
                 data-lang="glimmer-js"
-              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverForm } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
+              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { ServerForm } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember/server-form'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createComment } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'my-app/server-functions'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#BDC4CC">  {{! The server render writes method="post", the URL and the CSRF field.</span></span>
-<span class="line"><span style="color:#BDC4CC">      The host answers 303 to the page; errors come back in the props. }}</span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#72F088">form</span><span style="color:#FF9492"> {{serverForm </span><span style="color:#91CBFF">createComment</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">ServerForm</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">fn</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">createComment</span><span style="color:#FF9492">}} as</span><span style="color:#91CBFF"> |form|</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">input</span><span style="color:#91CBFF"> type</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"hidden"</span><span style="color:#91CBFF"> name</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"post-id"</span><span style="color:#91CBFF"> value</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@post.id</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">textarea</span><span style="color:#91CBFF"> name</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"body"</span><span style="color:#F0F3F6">>&#x3C;/</span><span style="color:#72F088">textarea</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> type</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"submit"</span><span style="color:#F0F3F6">>Post comment&#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">  &#x3C;/</span><span style="color:#72F088">form</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">textarea</span><span style="color:#91CBFF"> name</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"body"</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">form.values.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">textarea</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#91CBFF">    {{#</span><span style="color:#FF9492">if</span><span style="color:#91CBFF"> form.error}}</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">form.error.fields.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#91CBFF">{{/</span><span style="color:#FF9492">if</span><span style="color:#91CBFF">}}</span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> type</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"submit"</span><span style="color:#91CBFF"> disabled</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">form.isPending</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">>Post comment&#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;/</span><span style="color:#FFB757">ServerForm</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
             </li>
           </ol>
@@ -1066,7 +1375,7 @@
                 <tr>
                   <th scope="row">No JavaScript</th>
                   <td>A form can post “before the JavaScript bundle is loaded”.</td>
-                  <td><code>serverForm</code> posts the form, and the host answers 303.</td>
+                  <td><code>&lt;ServerForm&gt;</code> posts the form, and the host answers 303.</td>
                 </tr>
                 <tr>
                   <th scope="row">After the call</th>

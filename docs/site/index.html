@@ -359,13 +359,13 @@
 
       <section class="section" id="functions" aria-labelledby="functions-title">
         <div class="container">
-          <p class="eyebrow">Next</p>
-          <h2 id="functions-title">Server functions <span class="tag">Planned</span></h2>
+          <p class="eyebrow">New</p>
+          <h2 id="functions-title">Server functions <span class="tag">Built</span></h2>
           <p class="lead">
             Write a function on your server, in Ruby, Python, PHP or TypeScript. An Ember component
             calls it with a typed import. The host checks the origin, the CSRF token, the size and
-            the args before the function runs. The wire contract and the adapters of the 12 hosts
-            are built. The Ember client comes next.
+            the args before the function runs. It is built on the 12 hosts, with the Ember client,
+            the refresh of the page props, JS functions in the sidecar and forms with no JavaScript.
           </p>
           <ul class="cards">
             <li class="card">
@@ -395,20 +395,22 @@
               <h3>Call it from Ember</h3>
               <p>
                 <code>veneer functions</code> writes a typed module from the manifest. A bad arg
-                gives a message for each field. With no JavaScript, the form still posts.
+                gives a message for each field. With no JavaScript,
+                <code>&lt;ServerForm&gt;</code> still posts.
               </p>
               <pre
                 data-lang="glimmer-js"
-              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverAction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
+              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { on } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/modifier'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { fn, hash } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverAction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createComment } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'my-app/server-functions'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#91CBFF">  {{#</span><span style="color:#FF9492">let</span><span style="color:#FF9492"> (serverAction</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492">) as</span><span style="color:#91CBFF"> |post|}}</span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#FF9492"> {{on </span><span style="color:#ADDCFF">"click"</span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> disabled</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.isPending</span><span style="color:#FF9492">}}</span><span style="color:#FF9492"> {{on </span><span style="color:#ADDCFF">"click"</span></span>
 <span class="line"><span style="color:#FF9492">      (fn</span><span style="color:#91CBFF"> post.run </span><span style="color:#FF9492">(hash</span><span style="color:#FFB757"> postId</span><span style="color:#91CBFF">=@post.id </span><span style="color:#FFB757">body</span><span style="color:#91CBFF">=@body</span><span style="color:#FF9492">))</span></span>
-<span class="line"><span style="color:#FF9492">    }}</span><span style="color:#F0F3F6">></span></span>
-<span class="line"><span style="color:#F0F3F6">      Post comment</span></span>
-<span class="line"><span style="color:#F0F3F6">    &#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#FF9492">    }}</span><span style="color:#F0F3F6">>Post comment&#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#91CBFF">    {{#</span><span style="color:#FF9492">if</span><span style="color:#91CBFF"> post.error}}</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.error.fields.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#91CBFF">{{/</span><span style="color:#FF9492">if</span><span style="color:#91CBFF">}}</span></span>
 <span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
             </li>
@@ -417,6 +419,9 @@
             <a class="demo-link" href="guide/server-functions/index.html"
               >Read the guide: the code for each of the 12 hosts</a
             >
+          </p>
+          <p>
+            <a class="demo-link" href="demos/server-functions/index.html">See the live demo</a>
           </p>
         </div>
       </section>
@@ -853,9 +858,9 @@
             <li>Template strings, the typed router and spread args. Built.</li>
             <li>The codemod: <code>veneer adopt</code> and <code>veneer eject</code>. Built.</li>
             <li>
-              Server functions. The wire contract, its fixtures and the 12 host adapters are built.
-              Next: the Ember client, the refresh of the page props, JS functions in the sidecar,
-              forms with no JavaScript, and demo 5.
+              Server functions. Built on the 12 hosts: the wire contract, the Ember client, the
+              refresh of the page props, JS functions in the sidecar, forms with no JavaScript, and
+              demo 5.
               <a href="guide/server-functions/index.html">Read the guide</a>.
             </li>
           </ol>

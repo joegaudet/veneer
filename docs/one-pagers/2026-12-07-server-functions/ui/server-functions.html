@@ -1326,7 +1326,7 @@ body .site-nav :focus-visible {
   .demo pre { white-space: pre-wrap; background: var(--code); color: var(--code-text); }
   .demo pre code { background: none; color: inherit; padding: 0; }
 </style>
-<div class="ui-banner"><strong>Demo 5 (planned)</strong><p>The demo page at ember-workbench.dev/veneer/demos/server-functions/. Click each step, and choose a host: the code changes, the Ember component stays the same.</p><div class="ui-states"><button class="btn small" data-set="step:1">Start again</button></div></div>
+<div class="ui-banner"><strong>Demo 5</strong><p>The demo page at ember-workbench.dev/veneer/demos/server-functions/. Click each step, and choose a host: the code changes, the Ember component stays the same.</p><div class="ui-states"><button class="btn small" data-set="step:1">Start again</button></div></div>
 <div class="container demo">
   <p class="eyebrow">Demo 5 of 5</p>
   <h1>Server functions</h1>
@@ -1448,8 +1448,8 @@ async def create_comment(args: NewComment, user: User = Depends(current_user)) -
           <div><button class="btn primary mark" data-toast="303 See Other → /posts/1">Post comment</button></div>
         </div>
       </div>
-      <div class="explain"><h3>Turn off JavaScript</h3><p>The server render writes a real form with the function URL and the CSRF token. The host runs the function, then redirects back. Errors come back in the props of the page.</p></div>
-      <pre><code>&lt;form method="post" action="/_veneer/fn/createComment" {{serverForm createComment}}&gt;</code></pre>
+      <div class="explain"><h3>Turn off JavaScript</h3><p>The server render writes a real form with the function URL and the CSRF token. The host runs the function, then redirects back. The next render shows the errors from a short-lived cookie.</p></div>
+      <pre><code>&lt;ServerForm @fn={{createComment}} as |form|&gt;</code></pre>
     </div>
   </div>
 </div>
