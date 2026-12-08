@@ -18,8 +18,8 @@ importers:
         specifier: 2.2.1
         version: 2.2.1
       '@skillsaw/cli':
-        specifier: 0.4.0
-        version: 0.4.0(playwright@1.63.0)
+        specifier: 0.6.0
+        version: 0.6.0(playwright@1.63.0)
       '@types/node':
         specifier: ^26.6.3
         version: 26.6.11
@@ -1804,8 +1804,8 @@ packages:
     resolution: {integrity: sha512-P1Cz1dWaFfR4IR+U13mqqiGsLFf1KbayybWwdd2vfctdV6hDpUkgCY0nKOLLTMSoRd/jJNjtbqzf13K8DCCXQw==}
     engines: {node: '>=18'}
 
-  '@skillsaw/cli@0.4.0':
-    resolution: {integrity: sha512-ZLv/tHbu7fIMa+5yDqpWY9dnLxl7ARX/bU0nZyuvGpwGhftlyZep7djSU1P/CFOPZfai330Vk1w5Cq9hgDznyA==}
+  '@skillsaw/cli@0.6.0':
+    resolution: {integrity: sha512-rmA5LrqR9X2jgo5PTy7nQaAjJSOQ1NtGpFwOm2qMw+uCQ9LICsikXf3k/jsP3SR/wTiwT1C3k/Uf7hfaqMYXDw==}
     engines: {node: '>=22.12.0'}
     hasBin: true
     peerDependencies:
@@ -5319,7 +5319,7 @@ snapshots:
 
   '@sindresorhus/is@7.2.0': {}
 
-  '@skillsaw/cli@0.4.0(playwright@1.63.0)':
+  '@skillsaw/cli@0.6.0(playwright@1.63.0)':
     dependencies:
       mermaid: 11.17.2
     optionalDependencies:
