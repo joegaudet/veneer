@@ -39,6 +39,9 @@
     },
     {
       "path": "./packages/next"
+    },
+    {
+      "path": "./packages/skills"
     }
   ]
 }

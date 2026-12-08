@@ -8,6 +8,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire, register } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { configure } from '@harnessed-ts/core'
+import { pw } from '@harnessed-ts/playwright'
+import '@harnessed-ts/should/register'
+import { MainHarness, VENEER_TEST_IDS } from '../support/harnesses.ts'
+
+configure(VENEER_TEST_IDS)
 
 const packages = fileURLToPath(new URL('../../../', import.meta.url))
 const require = createRequire(import.meta.url)
@@ -51,13 +57,17 @@ test('the browser keeps the server DOM, and the app is live', { timeout: 120_000
     await page.goto('http://veneer.test/')
     assert.equal(await page.evaluate(() => globalThis.booted), 'booted')
 
+    const app = new MainHarness(pw(page))
+    await app.count.should.equal(1)
+    await app.heading.should.equal('Home')
+
+    // Rehydration keeps each server node: the checks of identity read the DOM.
     const kept = await page.evaluate(() => ({
       h1: globalThis.document.querySelector('h1') === globalThis.server.h1,
       marker: globalThis.document.querySelector('h1').veneerMarker,
       button: globalThis.document.querySelector('button') === globalThis.server.button,
       title: globalThis.document.querySelector('title') === globalThis.server.title,
       titles: globalThis.document.querySelectorAll('title').length,
-      mains: globalThis.document.querySelectorAll('main').length,
       markers: globalThis.document.body.innerHTML.includes('%+b'),
       state: globalThis.document.getElementById('veneer-state') !== null,
     }))
@@ -67,18 +77,17 @@ test('the browser keeps the server DOM, and the app is live', { timeout: 120_000
       button: true,
       title: true,
       titles: 1,
-      mains: 1,
       markers: false,
       state: true,
     })
 
-    await page.click('button')
+    await app.press()
     await page.waitForFunction(() => globalThis.document.title === 'Count 1')
-    const live = await page.evaluate(() => ({
-      text: globalThis.document.querySelector('button').textContent,
-      same: globalThis.document.querySelector('button') === globalThis.server.button,
-    }))
-    assert.deepEqual(live, { text: 'Count 1', same: true })
+    await app.label.should.equal('Count 1')
+    const same = await page.evaluate(
+      () => globalThis.document.querySelector('button') === globalThis.server.button,
+    )
+    assert.equal(same, true)
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

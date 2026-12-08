@@ -18,6 +18,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
     />
     <link rel="stylesheet" href="../../site.css" />
+    <script src="../../code-variants.js"></script>
     <script type="module" src="../explainer.js"></script>
     <link rel="stylesheet" href="../../workbench-footer.css" />
   </head>
@@ -100,11 +101,32 @@
                 An array literal, an object literal and a template string, in the forms of the RFCs.
                 The sidecar renders the component on the server: the result is in the frame.
               </p>
-              <pre
-                data-lang="handlebars"
-              ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#F0F3F6">[</span><span style="color:#ADDCFF">"ember"</span><span style="color:#ADDCFF"> "ssr"</span><span style="color:#F0F3F6">]</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
-<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#FFB757">name</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"Tom"</span><span style="color:#FFB757"> lang</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"en"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="handlebars"
+                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#F0F3F6">[</span><span style="color:#ADDCFF">"ember"</span><span style="color:#F0F3F6">, </span><span style="color:#ADDCFF">"ssr"</span><span style="color:#F0F3F6">]</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">name</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"Tom"</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">lang</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"en"</span><span style="color:#F0F3F6"> } </span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#F0F3F6">`${</span><span style="color:#FFB757">this.state.count</span><span style="color:#F0F3F6">} </span><span style="color:#FFB757">new</span><span style="color:#F0F3F6">`</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="handlebars"
+                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#FFB757">array</span><span style="color:#ADDCFF"> "ember"</span><span style="color:#ADDCFF"> "ssr"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#FFB757">hash</span><span style="color:#FFB757"> name</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"Tom"</span><span style="color:#FFB757"> lang</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"en"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#FFB757">concat</span><span style="color:#FFB757"> this.state.count</span><span style="color:#ADDCFF"> " new"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="2" hidden>
@@ -116,11 +138,32 @@
                 the same, so an error points to your line. The frame shows the real output of the
                 compiler.
               </p>
-              <pre
-                data-lang="handlebars"
-              ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#FFB757">array</span><span style="color:#ADDCFF"> "ember"</span><span style="color:#ADDCFF"> "ssr"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="handlebars"
+                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#F0F3F6">[</span><span style="color:#ADDCFF">"ember"</span><span style="color:#F0F3F6">, </span><span style="color:#ADDCFF">"ssr"</span><span style="color:#F0F3F6">]</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">name</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"Tom"</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">lang</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"en"</span><span style="color:#F0F3F6"> } </span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#F0F3F6">`${</span><span style="color:#FFB757">this.state.count</span><span style="color:#F0F3F6">} </span><span style="color:#FFB757">new</span><span style="color:#F0F3F6">`</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="handlebars"
+                  ><code><span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Tags</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">tags={{</span><span style="color:#FFB757">array</span><span style="color:#ADDCFF"> "ember"</span><span style="color:#ADDCFF"> "ssr"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Greet</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">to={{</span><span style="color:#FFB757">hash</span><span style="color:#FFB757"> name</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"Tom"</span><span style="color:#FFB757"> lang</span><span style="color:#91CBFF">=</span><span style="color:#ADDCFF">"en"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">Badge</span><span style="color:#F0F3F6"> @</span><span style="color:#91CBFF">label={{</span><span style="color:#FFB757">concat</span><span style="color:#FFB757"> this.state.count</span><span style="color:#ADDCFF"> " new"</span><span style="color:#91CBFF">}}</span><span style="color:#F0F3F6"> /></span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="3" hidden>
@@ -129,12 +172,32 @@
                 The island boots in the browser. Click <b>Add one</b> in the demo: the template
                 string changes with the count, the same as a <code>concat</code> helper.
               </p>
-              <pre
-                data-lang="ts"
-              ><code><span class="line"><span style="color:#BDC4CC">// vite.config.mjs</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="hand">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#BDC4CC">// vite.config.mjs</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { veneerLiterals } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/compiler/vite'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> default</span><span style="color:#FFB757"> { </span><span style="color:#F0F3F6">plugins: [</span><span style="color:#DBB7FF">veneerLiterals</span><span style="color:#F0F3F6">()] </span><span style="color:#FFB757">}</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#BDC4CC">// vite.config.mjs: stock Ember needs no plugin for its templates.</span></span>
+<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> default</span><span style="color:#FFB757"> { </span><span style="color:#F0F3F6">plugins: [] </span><span style="color:#FFB757">}</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="4" hidden>
@@ -145,11 +208,33 @@
                 <code>veneer eject</code> writes the stock form back, so the syntax is not a
                 lock-in. The frame shows the real output of the codemod.
               </p>
-              <pre
-                data-lang="bash"
-              ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#91CBFF"> --dry-run</span><span style="color:#BDC4CC">  # show the diff</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="bash"
+                  ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#91CBFF"> --dry-run</span><span style="color:#BDC4CC">  # show the diff</span></span>
 <span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#BDC4CC">            # write the literals</span></span>
 <span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> eject</span><span style="color:#BDC4CC">            # back to stock Ember</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="bash"
+                  ><code><span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#91CBFF"> --dry-run</span><span style="color:#BDC4CC">  # show the diff</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> adopt</span><span style="color:#BDC4CC">            # write the literals</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> veneer</span><span style="color:#ADDCFF"> eject</span><span style="color:#BDC4CC">            # back to stock Ember</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
           </div>
         </div>

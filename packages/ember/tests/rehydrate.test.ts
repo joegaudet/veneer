@@ -5,7 +5,6 @@ import Application from '@ember/application'
 import EmberRouter from '@ember/routing/router'
 import Component from '@glimmer/component'
 import { on } from '@ember/modifier'
-import { renderSettled } from '@ember/renderer'
 import { trackedObject } from '@ember/reactive/collections'
 import { template } from '@ember/template-compiler/runtime'
 import { VERSION } from '@ember/version'
@@ -20,6 +19,8 @@ import {
   visitWithRehydration,
 } from '@veneer-ts/ember'
 import { openPage, type Page } from './support/dom'
+import { harnessEnv } from './support/harness-env'
+import { MainHarness } from './support/harnesses'
 
 class Router extends EmberRouter {
   override location = 'none'
@@ -128,6 +129,7 @@ describe('visitWithRehydration', () => {
       rootElement: root,
     })) as { destroy(): void }
 
+    // Rehydration keeps each server node: the checks of identity read the DOM.
     expect(root.querySelector('h1')).toBe(h1)
     expect(Reflect.get(h1, 'veneerMarker')).toBe('from the server')
     expect(root.querySelector('button')).toBe(button)
@@ -136,10 +138,13 @@ describe('visitWithRehydration', () => {
     // The markers are gone; the state script after the app stays.
     expect(root.innerHTML).not.toContain('%+b')
     expect(root.querySelector('#veneer-state')).not.toBeNull()
-    expect(root.querySelectorAll('main')).toHaveLength(1)
+    const app = new MainHarness(harnessEnv(page))
+    await app.count.should.equal(1)
+    await app.heading.should.equal('Home')
 
-    button.click()
-    await renderSettled()
+    await app.press()
+    await app.label.should.equal('Count 1')
+    // The server button is the live one.
     expect(button.textContent).toBe('Count 1')
     instance.destroy()
   })
@@ -151,8 +156,9 @@ describe('visitWithRehydration', () => {
       ...browser,
       rootElement: root,
     })) as { destroy(): void }
-    expect(root.querySelector('h1')!.textContent).toBe('Home')
-    expect(root.querySelectorAll('main')).toHaveLength(1)
+    const app = new MainHarness(harnessEnv(page))
+    await app.heading.should.equal('Home')
+    await app.count.should.equal(1)
     instance.destroy()
   })
 })

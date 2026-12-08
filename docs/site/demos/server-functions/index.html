@@ -18,6 +18,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
     />
     <link rel="stylesheet" href="../../site.css" />
+    <script src="../../code-variants.js"></script>
     <script type="module" src="../explainer.js"></script>
     <script type="module" src="../tabs.js"></script>
     <link rel="stylesheet" href="../../workbench-footer.css" />
@@ -234,9 +235,21 @@
               </div>
               <div role="tabpanel" id="panel-rails" aria-labelledby="tab-rails" hidden>
                 <p class="demo-tab-file"><code>app/functions/comment_functions.rb</code></p>
-                <pre
-                  data-lang="ruby"
-                ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentFunctions</span><span style="color:#F0F3F6"> &#x3C; </span><span style="color:#91CBFF">Veneer::Functions</span></span>
+                <div class="code-variants">
+                  <!-- code-variants -->
+                  <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                    <button type="button" data-code-variant="veneer" aria-pressed="true">
+                      Veneer</button
+                    ><button type="button" data-code-variant="stock" aria-pressed="false">
+                      Stock Ember
+                    </button>
+                  </div>
+                  <div class="code-variant" data-variant="veneer" data-source="codemod">
+                    <p class="code-variant-note">Veneer is not released yet.</p>
+                    <p class="code-variant-note">No change on Veneer.</p>
+                    <pre
+                      data-lang="ruby"
+                    ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentFunctions</span><span style="color:#F0F3F6"> &#x3C; </span><span style="color:#91CBFF">Veneer::Functions</span></span>
 <span class="line"><span style="color:#F0F3F6">  function </span><span style="color:#91CBFF">:create_comment</span><span style="color:#FF9492"> do</span></span>
 <span class="line"><span style="color:#F0F3F6">    params </span><span style="color:#FF9492">do</span></span>
 <span class="line"><span style="color:#F0F3F6">      integer </span><span style="color:#91CBFF">:post_id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span></span>
@@ -250,12 +263,45 @@
 <span class="line"><span style="color:#FF9492">    end</span></span>
 <span class="line"><span style="color:#FF9492">  end</span></span>
 <span class="line"><span style="color:#FF9492">end</span></span></code></pre>
+                  </div>
+                  <div class="code-variant" data-variant="stock">
+                    <pre
+                      data-lang="ruby"
+                    ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentFunctions</span><span style="color:#F0F3F6"> &#x3C; </span><span style="color:#91CBFF">Veneer::Functions</span></span>
+<span class="line"><span style="color:#F0F3F6">  function </span><span style="color:#91CBFF">:create_comment</span><span style="color:#FF9492"> do</span></span>
+<span class="line"><span style="color:#F0F3F6">    params </span><span style="color:#FF9492">do</span></span>
+<span class="line"><span style="color:#F0F3F6">      integer </span><span style="color:#91CBFF">:post_id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span></span>
+<span class="line"><span style="color:#F0F3F6">      string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">max:</span><span style="color:#91CBFF"> 2000</span></span>
+<span class="line"><span style="color:#FF9492">    end</span></span>
+<span class="line"><span style="color:#F0F3F6">    returns { integer </span><span style="color:#91CBFF">:id</span><span style="color:#F0F3F6">; string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"><span style="color:#F0F3F6">    run </span><span style="color:#FF9492">do</span><span style="color:#F0F3F6"> |post_id:, body:|</span></span>
+<span class="line"><span style="color:#FFB757">      comment</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> current_user.</span><span style="color:#DBB7FF">comments</span><span style="color:#F0F3F6">.</span><span style="color:#DBB7FF">create!</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">post_id:</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">body:</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"><span style="color:#F0F3F6">      refresh!                 </span><span style="color:#BDC4CC"># the client gets the props again</span></span>
+<span class="line"><span style="color:#F0F3F6">      { </span><span style="color:#91CBFF">id:</span><span style="color:#F0F3F6"> comment.</span><span style="color:#DBB7FF">id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">body:</span><span style="color:#F0F3F6"> comment.</span><span style="color:#DBB7FF">body</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"><span style="color:#FF9492">    end</span></span>
+<span class="line"><span style="color:#FF9492">  end</span></span>
+<span class="line"><span style="color:#FF9492">end</span></span></code></pre>
+                  </div>
+                  <!-- /code-variants -->
+                </div>
               </div>
               <div role="tabpanel" id="panel-rack" aria-labelledby="tab-rack" hidden>
                 <p class="demo-tab-file"><code>functions/comment_functions.rb</code></p>
-                <pre
-                  data-lang="ruby"
-                ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentFunctions</span><span style="color:#F0F3F6"> &#x3C; </span><span style="color:#91CBFF">Veneer::Functions</span></span>
+                <div class="code-variants">
+                  <!-- code-variants -->
+                  <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                    <button type="button" data-code-variant="veneer" aria-pressed="true">
+                      Veneer</button
+                    ><button type="button" data-code-variant="stock" aria-pressed="false">
+                      Stock Ember
+                    </button>
+                  </div>
+                  <div class="code-variant" data-variant="veneer" data-source="codemod">
+                    <p class="code-variant-note">Veneer is not released yet.</p>
+                    <p class="code-variant-note">No change on Veneer.</p>
+                    <pre
+                      data-lang="ruby"
+                    ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentFunctions</span><span style="color:#F0F3F6"> &#x3C; </span><span style="color:#91CBFF">Veneer::Functions</span></span>
 <span class="line"><span style="color:#F0F3F6">  function </span><span style="color:#91CBFF">:create_comment</span><span style="color:#FF9492"> do</span></span>
 <span class="line"><span style="color:#F0F3F6">    params </span><span style="color:#FF9492">do</span></span>
 <span class="line"><span style="color:#F0F3F6">      integer </span><span style="color:#91CBFF">:post_id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span></span>
@@ -269,12 +315,45 @@
 <span class="line"><span style="color:#FF9492">    end</span></span>
 <span class="line"><span style="color:#FF9492">  end</span></span>
 <span class="line"><span style="color:#FF9492">end</span></span></code></pre>
+                  </div>
+                  <div class="code-variant" data-variant="stock">
+                    <pre
+                      data-lang="ruby"
+                    ><code><span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentFunctions</span><span style="color:#F0F3F6"> &#x3C; </span><span style="color:#91CBFF">Veneer::Functions</span></span>
+<span class="line"><span style="color:#F0F3F6">  function </span><span style="color:#91CBFF">:create_comment</span><span style="color:#FF9492"> do</span></span>
+<span class="line"><span style="color:#F0F3F6">    params </span><span style="color:#FF9492">do</span></span>
+<span class="line"><span style="color:#F0F3F6">      integer </span><span style="color:#91CBFF">:post_id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span></span>
+<span class="line"><span style="color:#F0F3F6">      string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">min:</span><span style="color:#91CBFF"> 1</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">max:</span><span style="color:#91CBFF"> 2000</span></span>
+<span class="line"><span style="color:#FF9492">    end</span></span>
+<span class="line"><span style="color:#F0F3F6">    returns { integer </span><span style="color:#91CBFF">:id</span><span style="color:#F0F3F6">; string </span><span style="color:#91CBFF">:body</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"><span style="color:#F0F3F6">    run </span><span style="color:#FF9492">do</span><span style="color:#F0F3F6"> |post_id:, body:|</span></span>
+<span class="line"><span style="color:#FFB757">      comment</span><span style="color:#FF9492"> =</span><span style="color:#91CBFF"> User</span><span style="color:#F0F3F6">.</span><span style="color:#DBB7FF">from_env</span><span style="color:#F0F3F6">(env).</span><span style="color:#DBB7FF">comments</span><span style="color:#F0F3F6">.</span><span style="color:#DBB7FF">create!</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">post_id:</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">body:</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"><span style="color:#F0F3F6">      refresh!                 </span><span style="color:#BDC4CC"># the client gets the props again</span></span>
+<span class="line"><span style="color:#F0F3F6">      { </span><span style="color:#91CBFF">id:</span><span style="color:#F0F3F6"> comment.</span><span style="color:#DBB7FF">id</span><span style="color:#F0F3F6">, </span><span style="color:#91CBFF">body:</span><span style="color:#F0F3F6"> comment.</span><span style="color:#DBB7FF">body</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"><span style="color:#FF9492">    end</span></span>
+<span class="line"><span style="color:#FF9492">  end</span></span>
+<span class="line"><span style="color:#FF9492">end</span></span></code></pre>
+                  </div>
+                  <!-- /code-variants -->
+                </div>
               </div>
               <div role="tabpanel" id="panel-django" aria-labelledby="tab-django" hidden>
                 <p class="demo-tab-file"><code>blog/functions.py</code></p>
-                <pre
-                  data-lang="python"
-                ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> veneer_django</span></span>
+                <div class="code-variants">
+                  <!-- code-variants -->
+                  <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                    <button type="button" data-code-variant="veneer" aria-pressed="true">
+                      Veneer</button
+                    ><button type="button" data-code-variant="stock" aria-pressed="false">
+                      Stock Ember
+                    </button>
+                  </div>
+                  <div class="code-variant" data-variant="veneer" data-source="codemod">
+                    <p class="code-variant-note">Veneer is not released yet.</p>
+                    <p class="code-variant-note">No change on Veneer.</p>
+                    <pre
+                      data-lang="python"
+                    ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> veneer_django</span></span>
 <span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> pydantic </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> BaseModel, Field</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> NewComment</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">BaseModel</span><span style="color:#F0F3F6">):</span></span>
@@ -290,12 +369,47 @@
 <span class="line"><span style="color:#F0F3F6">    comment </span><span style="color:#FF9492">=</span><span style="color:#F0F3F6"> Comment.objects.create(</span><span style="color:#FFB757">user</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">request.user, </span><span style="color:#FF9492">**</span><span style="color:#F0F3F6">args.model_dump())</span></span>
 <span class="line"><span style="color:#F0F3F6">    veneer_django.refresh(request)</span></span>
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> CommentOut(</span><span style="color:#FFB757">id</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.id, </span><span style="color:#FFB757">body</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.body)</span></span></code></pre>
+                  </div>
+                  <div class="code-variant" data-variant="stock">
+                    <pre
+                      data-lang="python"
+                    ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> veneer_django</span></span>
+<span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> pydantic </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> BaseModel, Field</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> NewComment</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">BaseModel</span><span style="color:#F0F3F6">):</span></span>
+<span class="line"><span style="color:#F0F3F6">    post_id: </span><span style="color:#91CBFF">int</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> Field(</span><span style="color:#FFB757">ge</span><span style="color:#FF9492">=</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"><span style="color:#F0F3F6">    body: </span><span style="color:#91CBFF">str</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> Field(</span><span style="color:#FFB757">min_length</span><span style="color:#FF9492">=</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">max_length</span><span style="color:#FF9492">=</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentOut</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">BaseModel</span><span style="color:#F0F3F6">):</span></span>
+<span class="line"><span style="color:#91CBFF">    id</span><span style="color:#F0F3F6">: </span><span style="color:#91CBFF">int</span></span>
+<span class="line"><span style="color:#F0F3F6">    body: </span><span style="color:#91CBFF">str</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#DBB7FF">@veneer_django.function</span></span>
+<span class="line"><span style="color:#FF9492">def</span><span style="color:#DBB7FF"> create_comment</span><span style="color:#F0F3F6">(request, args: NewComment) -> CommentOut:</span></span>
+<span class="line"><span style="color:#F0F3F6">    comment </span><span style="color:#FF9492">=</span><span style="color:#F0F3F6"> Comment.objects.create(</span><span style="color:#FFB757">user</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">request.user, </span><span style="color:#FF9492">**</span><span style="color:#F0F3F6">args.model_dump())</span></span>
+<span class="line"><span style="color:#F0F3F6">    veneer_django.refresh(request)</span></span>
+<span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> CommentOut(</span><span style="color:#FFB757">id</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.id, </span><span style="color:#FFB757">body</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.body)</span></span></code></pre>
+                  </div>
+                  <!-- /code-variants -->
+                </div>
               </div>
               <div role="tabpanel" id="panel-wsgi" aria-labelledby="tab-wsgi" hidden>
                 <p class="demo-tab-file"><code>blog/functions.py</code></p>
-                <pre
-                  data-lang="python"
-                ><code><span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> veneer.functions </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> Functions</span></span>
+                <div class="code-variants">
+                  <!-- code-variants -->
+                  <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                    <button type="button" data-code-variant="veneer" aria-pressed="true">
+                      Veneer</button
+                    ><button type="button" data-code-variant="stock" aria-pressed="false">
+                      Stock Ember
+                    </button>
+                  </div>
+                  <div class="code-variant" data-variant="veneer" data-source="codemod">
+                    <p class="code-variant-note">Veneer is not released yet.</p>
+                    <p class="code-variant-note">No change on Veneer.</p>
+                    <pre
+                      data-lang="python"
+                    ><code><span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> veneer.functions </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> Functions</span></span>
 <span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> pydantic </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> BaseModel, Field</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> NewComment</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">BaseModel</span><span style="color:#F0F3F6">):</span></span>
@@ -313,12 +427,49 @@
 <span class="line"><span style="color:#F0F3F6">    comment </span><span style="color:#FF9492">=</span><span style="color:#F0F3F6"> comments.create(user_from(environ), args)</span></span>
 <span class="line"><span style="color:#F0F3F6">    functions.refresh(environ)</span></span>
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> CommentOut(</span><span style="color:#FFB757">id</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.id, </span><span style="color:#FFB757">body</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.body)</span></span></code></pre>
+                  </div>
+                  <div class="code-variant" data-variant="stock">
+                    <pre
+                      data-lang="python"
+                    ><code><span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> veneer.functions </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> Functions</span></span>
+<span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> pydantic </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> BaseModel, Field</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> NewComment</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">BaseModel</span><span style="color:#F0F3F6">):</span></span>
+<span class="line"><span style="color:#F0F3F6">    post_id: </span><span style="color:#91CBFF">int</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> Field(</span><span style="color:#FFB757">ge</span><span style="color:#FF9492">=</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"><span style="color:#F0F3F6">    body: </span><span style="color:#91CBFF">str</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> Field(</span><span style="color:#FFB757">min_length</span><span style="color:#FF9492">=</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">max_length</span><span style="color:#FF9492">=</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentOut</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">BaseModel</span><span style="color:#F0F3F6">):</span></span>
+<span class="line"><span style="color:#91CBFF">    id</span><span style="color:#F0F3F6">: </span><span style="color:#91CBFF">int</span></span>
+<span class="line"><span style="color:#F0F3F6">    body: </span><span style="color:#91CBFF">str</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">functions </span><span style="color:#FF9492">=</span><span style="color:#F0F3F6"> Functions()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#DBB7FF">@functions.function</span></span>
+<span class="line"><span style="color:#FF9492">def</span><span style="color:#DBB7FF"> create_comment</span><span style="color:#F0F3F6">(environ, args: NewComment) -> CommentOut:</span></span>
+<span class="line"><span style="color:#F0F3F6">    comment </span><span style="color:#FF9492">=</span><span style="color:#F0F3F6"> comments.create(user_from(environ), args)</span></span>
+<span class="line"><span style="color:#F0F3F6">    functions.refresh(environ)</span></span>
+<span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> CommentOut(</span><span style="color:#FFB757">id</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.id, </span><span style="color:#FFB757">body</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.body)</span></span></code></pre>
+                  </div>
+                  <!-- /code-variants -->
+                </div>
               </div>
               <div role="tabpanel" id="panel-asgi" aria-labelledby="tab-asgi" hidden>
                 <p class="demo-tab-file"><code>blog/functions.py</code></p>
-                <pre
-                  data-lang="python"
-                ><code><span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> veneer.functions </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> Functions</span></span>
+                <div class="code-variants">
+                  <!-- code-variants -->
+                  <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                    <button type="button" data-code-variant="veneer" aria-pressed="true">
+                      Veneer</button
+                    ><button type="button" data-code-variant="stock" aria-pressed="false">
+                      Stock Ember
+                    </button>
+                  </div>
+                  <div class="code-variant" data-variant="veneer" data-source="codemod">
+                    <p class="code-variant-note">Veneer is not released yet.</p>
+                    <p class="code-variant-note">No change on Veneer.</p>
+                    <pre
+                      data-lang="python"
+                    ><code><span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> veneer.functions </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> Functions</span></span>
 <span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> pydantic </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> BaseModel, Field</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> NewComment</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">BaseModel</span><span style="color:#F0F3F6">):</span></span>
@@ -336,12 +487,49 @@
 <span class="line"><span style="color:#F0F3F6">    comment </span><span style="color:#FF9492">=</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> comments.create(user_from(scope), args)</span></span>
 <span class="line"><span style="color:#F0F3F6">    functions.refresh(scope)</span></span>
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> CommentOut(</span><span style="color:#FFB757">id</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.id, </span><span style="color:#FFB757">body</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.body)</span></span></code></pre>
+                  </div>
+                  <div class="code-variant" data-variant="stock">
+                    <pre
+                      data-lang="python"
+                    ><code><span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> veneer.functions </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> Functions</span></span>
+<span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> pydantic </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> BaseModel, Field</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> NewComment</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">BaseModel</span><span style="color:#F0F3F6">):</span></span>
+<span class="line"><span style="color:#F0F3F6">    post_id: </span><span style="color:#91CBFF">int</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> Field(</span><span style="color:#FFB757">ge</span><span style="color:#FF9492">=</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"><span style="color:#F0F3F6">    body: </span><span style="color:#91CBFF">str</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> Field(</span><span style="color:#FFB757">min_length</span><span style="color:#FF9492">=</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">max_length</span><span style="color:#FF9492">=</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentOut</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">BaseModel</span><span style="color:#F0F3F6">):</span></span>
+<span class="line"><span style="color:#91CBFF">    id</span><span style="color:#F0F3F6">: </span><span style="color:#91CBFF">int</span></span>
+<span class="line"><span style="color:#F0F3F6">    body: </span><span style="color:#91CBFF">str</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">functions </span><span style="color:#FF9492">=</span><span style="color:#F0F3F6"> Functions()</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#DBB7FF">@functions.function</span></span>
+<span class="line"><span style="color:#FF9492">async</span><span style="color:#FF9492"> def</span><span style="color:#DBB7FF"> create_comment</span><span style="color:#F0F3F6">(scope, args: NewComment) -> CommentOut:</span></span>
+<span class="line"><span style="color:#F0F3F6">    comment </span><span style="color:#FF9492">=</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> comments.create(user_from(scope), args)</span></span>
+<span class="line"><span style="color:#F0F3F6">    functions.refresh(scope)</span></span>
+<span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> CommentOut(</span><span style="color:#FFB757">id</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.id, </span><span style="color:#FFB757">body</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.body)</span></span></code></pre>
+                  </div>
+                  <!-- /code-variants -->
+                </div>
               </div>
               <div role="tabpanel" id="panel-fastapi" aria-labelledby="tab-fastapi" hidden>
                 <p class="demo-tab-file"><code>app/functions.py</code></p>
-                <pre
-                  data-lang="python"
-                ><code><span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> fastapi </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> Depends</span></span>
+                <div class="code-variants">
+                  <!-- code-variants -->
+                  <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                    <button type="button" data-code-variant="veneer" aria-pressed="true">
+                      Veneer</button
+                    ><button type="button" data-code-variant="stock" aria-pressed="false">
+                      Stock Ember
+                    </button>
+                  </div>
+                  <div class="code-variant" data-variant="veneer" data-source="codemod">
+                    <p class="code-variant-note">Veneer is not released yet.</p>
+                    <p class="code-variant-note">No change on Veneer.</p>
+                    <pre
+                      data-lang="python"
+                    ><code><span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> fastapi </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> Depends</span></span>
 <span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> veneer_fastapi </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> functions</span></span>
 <span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> pydantic </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> BaseModel, Field</span></span>
 <span class="line"></span>
@@ -359,12 +547,49 @@
 <span class="line"><span style="color:#F0F3F6">    comment </span><span style="color:#FF9492">=</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> comments.create(user, args)</span></span>
 <span class="line"><span style="color:#F0F3F6">    functions.refresh()</span></span>
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> CommentOut(</span><span style="color:#FFB757">id</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.id, </span><span style="color:#FFB757">body</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.body)</span></span></code></pre>
+                  </div>
+                  <div class="code-variant" data-variant="stock">
+                    <pre
+                      data-lang="python"
+                    ><code><span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> fastapi </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> Depends</span></span>
+<span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> veneer_fastapi </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> functions</span></span>
+<span class="line"><span style="color:#FF9492">from</span><span style="color:#F0F3F6"> pydantic </span><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> BaseModel, Field</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> NewComment</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">BaseModel</span><span style="color:#F0F3F6">):</span></span>
+<span class="line"><span style="color:#F0F3F6">    post_id: </span><span style="color:#91CBFF">int</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> Field(</span><span style="color:#FFB757">ge</span><span style="color:#FF9492">=</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"><span style="color:#F0F3F6">    body: </span><span style="color:#91CBFF">str</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> Field(</span><span style="color:#FFB757">min_length</span><span style="color:#FF9492">=</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">max_length</span><span style="color:#FF9492">=</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">)</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">class</span><span style="color:#FFB757"> CommentOut</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">BaseModel</span><span style="color:#F0F3F6">):</span></span>
+<span class="line"><span style="color:#91CBFF">    id</span><span style="color:#F0F3F6">: </span><span style="color:#91CBFF">int</span></span>
+<span class="line"><span style="color:#F0F3F6">    body: </span><span style="color:#91CBFF">str</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#DBB7FF">@functions.function</span></span>
+<span class="line"><span style="color:#FF9492">async</span><span style="color:#FF9492"> def</span><span style="color:#DBB7FF"> create_comment</span><span style="color:#F0F3F6">(args: NewComment,</span></span>
+<span class="line"><span style="color:#F0F3F6">                         user: User </span><span style="color:#FF9492">=</span><span style="color:#F0F3F6"> Depends(current_user)) -> CommentOut:</span></span>
+<span class="line"><span style="color:#F0F3F6">    comment </span><span style="color:#FF9492">=</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> comments.create(user, args)</span></span>
+<span class="line"><span style="color:#F0F3F6">    functions.refresh()</span></span>
+<span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> CommentOut(</span><span style="color:#FFB757">id</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.id, </span><span style="color:#FFB757">body</span><span style="color:#FF9492">=</span><span style="color:#F0F3F6">comment.body)</span></span></code></pre>
+                  </div>
+                  <!-- /code-variants -->
+                </div>
               </div>
               <div role="tabpanel" id="panel-laravel" aria-labelledby="tab-laravel" hidden>
                 <p class="demo-tab-file"><code>routes/veneer.php</code></p>
-                <pre
-                  data-lang="php"
-                ><code><span class="line"><span style="color:#FF9492">use</span><span style="color:#91CBFF"> Illuminate\Http\Request</span><span style="color:#F0F3F6">;</span></span>
+                <div class="code-variants">
+                  <!-- code-variants -->
+                  <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                    <button type="button" data-code-variant="veneer" aria-pressed="true">
+                      Veneer</button
+                    ><button type="button" data-code-variant="stock" aria-pressed="false">
+                      Stock Ember
+                    </button>
+                  </div>
+                  <div class="code-variant" data-variant="veneer" data-source="codemod">
+                    <p class="code-variant-note">Veneer is not released yet.</p>
+                    <p class="code-variant-note">No change on Veneer.</p>
+                    <pre
+                      data-lang="php"
+                    ><code><span class="line"><span style="color:#FF9492">use</span><span style="color:#91CBFF"> Illuminate\Http\Request</span><span style="color:#F0F3F6">;</span></span>
 <span class="line"><span style="color:#FF9492">use</span><span style="color:#91CBFF"> Veneer\Laravel\Facades\Veneer</span><span style="color:#F0F3F6">;</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#91CBFF">Veneer</span><span style="color:#FF9492">::</span><span style="color:#DBB7FF">function</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'create_comment'</span><span style="color:#F0F3F6">, [</span></span>
@@ -378,12 +603,45 @@
 <span class="line"><span style="color:#ADDCFF">    'id'</span><span style="color:#FF9492">   =></span><span style="color:#ADDCFF"> 'required|integer'</span><span style="color:#F0F3F6">,</span></span>
 <span class="line"><span style="color:#ADDCFF">    'body'</span><span style="color:#FF9492"> =></span><span style="color:#ADDCFF"> 'required|string'</span><span style="color:#F0F3F6">,</span></span>
 <span class="line"><span style="color:#F0F3F6">]);</span></span></code></pre>
+                  </div>
+                  <div class="code-variant" data-variant="stock">
+                    <pre
+                      data-lang="php"
+                    ><code><span class="line"><span style="color:#FF9492">use</span><span style="color:#91CBFF"> Illuminate\Http\Request</span><span style="color:#F0F3F6">;</span></span>
+<span class="line"><span style="color:#FF9492">use</span><span style="color:#91CBFF"> Veneer\Laravel\Facades\Veneer</span><span style="color:#F0F3F6">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#91CBFF">Veneer</span><span style="color:#FF9492">::</span><span style="color:#DBB7FF">function</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'create_comment'</span><span style="color:#F0F3F6">, [</span></span>
+<span class="line"><span style="color:#ADDCFF">    'post_id'</span><span style="color:#FF9492"> =></span><span style="color:#ADDCFF"> 'required|integer|min:1'</span><span style="color:#F0F3F6">,</span></span>
+<span class="line"><span style="color:#ADDCFF">    'body'</span><span style="color:#FF9492">    =></span><span style="color:#ADDCFF"> 'required|string|min:1|max:2000'</span><span style="color:#F0F3F6">,</span></span>
+<span class="line"><span style="color:#F0F3F6">], </span><span style="color:#FF9492">function</span><span style="color:#F0F3F6"> (</span><span style="color:#91CBFF">Request</span><span style="color:#F0F3F6"> $request, </span><span style="color:#FF9492">array</span><span style="color:#F0F3F6"> $args) {</span></span>
+<span class="line"><span style="color:#F0F3F6">    $comment </span><span style="color:#FF9492">=</span><span style="color:#F0F3F6"> $request</span><span style="color:#FF9492">-></span><span style="color:#DBB7FF">user</span><span style="color:#F0F3F6">()</span><span style="color:#FF9492">-></span><span style="color:#DBB7FF">comments</span><span style="color:#F0F3F6">()</span><span style="color:#FF9492">-></span><span style="color:#DBB7FF">create</span><span style="color:#F0F3F6">($args);</span></span>
+<span class="line"><span style="color:#91CBFF">    Veneer</span><span style="color:#FF9492">::</span><span style="color:#DBB7FF">refresh</span><span style="color:#F0F3F6">();</span></span>
+<span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> $comment</span><span style="color:#FF9492">-></span><span style="color:#DBB7FF">only</span><span style="color:#F0F3F6">(</span><span style="color:#ADDCFF">'id'</span><span style="color:#F0F3F6">, </span><span style="color:#ADDCFF">'body'</span><span style="color:#F0F3F6">);</span></span>
+<span class="line"><span style="color:#F0F3F6">})</span><span style="color:#FF9492">-></span><span style="color:#DBB7FF">returns</span><span style="color:#F0F3F6">([</span></span>
+<span class="line"><span style="color:#ADDCFF">    'id'</span><span style="color:#FF9492">   =></span><span style="color:#ADDCFF"> 'required|integer'</span><span style="color:#F0F3F6">,</span></span>
+<span class="line"><span style="color:#ADDCFF">    'body'</span><span style="color:#FF9492"> =></span><span style="color:#ADDCFF"> 'required|string'</span><span style="color:#F0F3F6">,</span></span>
+<span class="line"><span style="color:#F0F3F6">]);</span></span></code></pre>
+                  </div>
+                  <!-- /code-variants -->
+                </div>
               </div>
               <div role="tabpanel" id="panel-express" aria-labelledby="tab-express" hidden>
                 <p class="demo-tab-file"><code>src/functions.ts</code></p>
-                <pre
-                  data-lang="ts"
-                ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
+                <div class="code-variants">
+                  <!-- code-variants -->
+                  <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                    <button type="button" data-code-variant="veneer" aria-pressed="true">
+                      Veneer</button
+                    ><button type="button" data-code-variant="stock" aria-pressed="false">
+                      Stock Ember
+                    </button>
+                  </div>
+                  <div class="code-variant" data-variant="veneer" data-source="codemod">
+                    <p class="code-variant-note">Veneer is not released yet.</p>
+                    <p class="code-variant-note">No change on Veneer.</p>
+                    <pre
+                      data-lang="ts"
+                    ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
@@ -401,12 +659,49 @@
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
 <span class="line"><span style="color:#F0F3F6">  },</span></span>
 <span class="line"><span style="color:#F0F3F6">})</span></span></code></pre>
+                  </div>
+                  <div class="code-variant" data-variant="stock">
+                    <pre
+                      data-lang="ts"
+                    ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
+<span class="line"><span style="color:#FF9492">type</span><span style="color:#FFB757"> Context</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">userId</span><span style="color:#FF9492">:</span><span style="color:#91CBFF"> number</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> const</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> serverFunction</span><span style="color:#F0F3F6">({</span></span>
+<span class="line"><span style="color:#F0F3F6">  args: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({</span></span>
+<span class="line"><span style="color:#F0F3F6">    postId: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">),</span></span>
+<span class="line"><span style="color:#F0F3F6">    body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">).</span><span style="color:#DBB7FF">max</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">),</span></span>
+<span class="line"><span style="color:#F0F3F6">  }),</span></span>
+<span class="line"><span style="color:#F0F3F6">  result: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({ id: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">(), body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">() }),</span></span>
+<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }</span><span style="color:#FF9492">:</span><span style="color:#FFB757"> FunctionTools</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">Context</span><span style="color:#F0F3F6">>) {</span></span>
+<span class="line"><span style="color:#FF9492">    const</span><span style="color:#91CBFF"> comment</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> db.comments.</span><span style="color:#DBB7FF">insert</span><span style="color:#F0F3F6">({ userId: context.userId, postId, body })</span></span>
+<span class="line"><span style="color:#DBB7FF">    refresh</span><span style="color:#F0F3F6">()</span></span>
+<span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
+<span class="line"><span style="color:#F0F3F6">  },</span></span>
+<span class="line"><span style="color:#F0F3F6">})</span></span></code></pre>
+                  </div>
+                  <!-- /code-variants -->
+                </div>
               </div>
               <div role="tabpanel" id="panel-fastify" aria-labelledby="tab-fastify" hidden>
                 <p class="demo-tab-file"><code>src/functions.ts</code></p>
-                <pre
-                  data-lang="ts"
-                ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
+                <div class="code-variants">
+                  <!-- code-variants -->
+                  <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                    <button type="button" data-code-variant="veneer" aria-pressed="true">
+                      Veneer</button
+                    ><button type="button" data-code-variant="stock" aria-pressed="false">
+                      Stock Ember
+                    </button>
+                  </div>
+                  <div class="code-variant" data-variant="veneer" data-source="codemod">
+                    <p class="code-variant-note">Veneer is not released yet.</p>
+                    <p class="code-variant-note">No change on Veneer.</p>
+                    <pre
+                      data-lang="ts"
+                    ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
@@ -424,12 +719,49 @@
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
 <span class="line"><span style="color:#F0F3F6">  },</span></span>
 <span class="line"><span style="color:#F0F3F6">})</span></span></code></pre>
+                  </div>
+                  <div class="code-variant" data-variant="stock">
+                    <pre
+                      data-lang="ts"
+                    ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
+<span class="line"><span style="color:#FF9492">type</span><span style="color:#FFB757"> Context</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">userId</span><span style="color:#FF9492">:</span><span style="color:#91CBFF"> number</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> const</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> serverFunction</span><span style="color:#F0F3F6">({</span></span>
+<span class="line"><span style="color:#F0F3F6">  args: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({</span></span>
+<span class="line"><span style="color:#F0F3F6">    postId: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">),</span></span>
+<span class="line"><span style="color:#F0F3F6">    body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">).</span><span style="color:#DBB7FF">max</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">),</span></span>
+<span class="line"><span style="color:#F0F3F6">  }),</span></span>
+<span class="line"><span style="color:#F0F3F6">  result: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({ id: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">(), body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">() }),</span></span>
+<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }</span><span style="color:#FF9492">:</span><span style="color:#FFB757"> FunctionTools</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">Context</span><span style="color:#F0F3F6">>) {</span></span>
+<span class="line"><span style="color:#FF9492">    const</span><span style="color:#91CBFF"> comment</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> db.comments.</span><span style="color:#DBB7FF">insert</span><span style="color:#F0F3F6">({ userId: context.userId, postId, body })</span></span>
+<span class="line"><span style="color:#DBB7FF">    refresh</span><span style="color:#F0F3F6">()</span></span>
+<span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
+<span class="line"><span style="color:#F0F3F6">  },</span></span>
+<span class="line"><span style="color:#F0F3F6">})</span></span></code></pre>
+                  </div>
+                  <!-- /code-variants -->
+                </div>
               </div>
               <div role="tabpanel" id="panel-hono" aria-labelledby="tab-hono">
                 <p class="demo-tab-file"><code>src/functions.ts</code></p>
-                <pre
-                  data-lang="ts"
-                ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
+                <div class="code-variants">
+                  <!-- code-variants -->
+                  <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                    <button type="button" data-code-variant="veneer" aria-pressed="true">
+                      Veneer</button
+                    ><button type="button" data-code-variant="stock" aria-pressed="false">
+                      Stock Ember
+                    </button>
+                  </div>
+                  <div class="code-variant" data-variant="veneer" data-source="codemod">
+                    <p class="code-variant-note">Veneer is not released yet.</p>
+                    <p class="code-variant-note">No change on Veneer.</p>
+                    <pre
+                      data-lang="ts"
+                    ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
@@ -447,12 +779,49 @@
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
 <span class="line"><span style="color:#F0F3F6">  },</span></span>
 <span class="line"><span style="color:#F0F3F6">})</span></span></code></pre>
+                  </div>
+                  <div class="code-variant" data-variant="stock">
+                    <pre
+                      data-lang="ts"
+                    ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
+<span class="line"><span style="color:#FF9492">type</span><span style="color:#FFB757"> Context</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">userId</span><span style="color:#FF9492">:</span><span style="color:#91CBFF"> number</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> const</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> serverFunction</span><span style="color:#F0F3F6">({</span></span>
+<span class="line"><span style="color:#F0F3F6">  args: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({</span></span>
+<span class="line"><span style="color:#F0F3F6">    postId: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">),</span></span>
+<span class="line"><span style="color:#F0F3F6">    body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">).</span><span style="color:#DBB7FF">max</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">),</span></span>
+<span class="line"><span style="color:#F0F3F6">  }),</span></span>
+<span class="line"><span style="color:#F0F3F6">  result: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({ id: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">(), body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">() }),</span></span>
+<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }</span><span style="color:#FF9492">:</span><span style="color:#FFB757"> FunctionTools</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">Context</span><span style="color:#F0F3F6">>) {</span></span>
+<span class="line"><span style="color:#FF9492">    const</span><span style="color:#91CBFF"> comment</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> db.comments.</span><span style="color:#DBB7FF">insert</span><span style="color:#F0F3F6">({ userId: context.userId, postId, body })</span></span>
+<span class="line"><span style="color:#DBB7FF">    refresh</span><span style="color:#F0F3F6">()</span></span>
+<span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
+<span class="line"><span style="color:#F0F3F6">  },</span></span>
+<span class="line"><span style="color:#F0F3F6">})</span></span></code></pre>
+                  </div>
+                  <!-- /code-variants -->
+                </div>
               </div>
               <div role="tabpanel" id="panel-nestjs" aria-labelledby="tab-nestjs" hidden>
                 <p class="demo-tab-file"><code>src/functions.ts</code></p>
-                <pre
-                  data-lang="ts"
-                ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
+                <div class="code-variants">
+                  <!-- code-variants -->
+                  <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                    <button type="button" data-code-variant="veneer" aria-pressed="true">
+                      Veneer</button
+                    ><button type="button" data-code-variant="stock" aria-pressed="false">
+                      Stock Ember
+                    </button>
+                  </div>
+                  <div class="code-variant" data-variant="veneer" data-source="codemod">
+                    <p class="code-variant-note">Veneer is not released yet.</p>
+                    <p class="code-variant-note">No change on Veneer.</p>
+                    <pre
+                      data-lang="ts"
+                    ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
@@ -470,12 +839,49 @@
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
 <span class="line"><span style="color:#F0F3F6">  },</span></span>
 <span class="line"><span style="color:#F0F3F6">})</span></span></code></pre>
+                  </div>
+                  <div class="code-variant" data-variant="stock">
+                    <pre
+                      data-lang="ts"
+                    ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
+<span class="line"><span style="color:#FF9492">type</span><span style="color:#FFB757"> Context</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">userId</span><span style="color:#FF9492">:</span><span style="color:#91CBFF"> number</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> const</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> serverFunction</span><span style="color:#F0F3F6">({</span></span>
+<span class="line"><span style="color:#F0F3F6">  args: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({</span></span>
+<span class="line"><span style="color:#F0F3F6">    postId: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">),</span></span>
+<span class="line"><span style="color:#F0F3F6">    body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">).</span><span style="color:#DBB7FF">max</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">),</span></span>
+<span class="line"><span style="color:#F0F3F6">  }),</span></span>
+<span class="line"><span style="color:#F0F3F6">  result: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({ id: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">(), body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">() }),</span></span>
+<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }</span><span style="color:#FF9492">:</span><span style="color:#FFB757"> FunctionTools</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">Context</span><span style="color:#F0F3F6">>) {</span></span>
+<span class="line"><span style="color:#FF9492">    const</span><span style="color:#91CBFF"> comment</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> db.comments.</span><span style="color:#DBB7FF">insert</span><span style="color:#F0F3F6">({ userId: context.userId, postId, body })</span></span>
+<span class="line"><span style="color:#DBB7FF">    refresh</span><span style="color:#F0F3F6">()</span></span>
+<span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
+<span class="line"><span style="color:#F0F3F6">  },</span></span>
+<span class="line"><span style="color:#F0F3F6">})</span></span></code></pre>
+                  </div>
+                  <!-- /code-variants -->
+                </div>
               </div>
               <div role="tabpanel" id="panel-next" aria-labelledby="tab-next" hidden>
                 <p class="demo-tab-file"><code>src/functions.ts</code></p>
-                <pre
-                  data-lang="ts"
-                ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
+                <div class="code-variants">
+                  <!-- code-variants -->
+                  <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                    <button type="button" data-code-variant="veneer" aria-pressed="true">
+                      Veneer</button
+                    ><button type="button" data-code-variant="stock" aria-pressed="false">
+                      Stock Ember
+                    </button>
+                  </div>
+                  <div class="code-variant" data-variant="veneer" data-source="codemod">
+                    <p class="code-variant-note">Veneer is not released yet.</p>
+                    <p class="code-variant-note">No change on Veneer.</p>
+                    <pre
+                      data-lang="ts"
+                    ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
@@ -493,6 +899,31 @@
 <span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
 <span class="line"><span style="color:#F0F3F6">  },</span></span>
 <span class="line"><span style="color:#F0F3F6">})</span></span></code></pre>
+                  </div>
+                  <div class="code-variant" data-variant="stock">
+                    <pre
+                      data-lang="ts"
+                    ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { z } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'zod'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverFunction, </span><span style="color:#FF9492">type</span><span style="color:#F0F3F6"> FunctionTools } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ssr'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#BDC4CC">// The value that the context option of the adapter gives.</span></span>
+<span class="line"><span style="color:#FF9492">type</span><span style="color:#FFB757"> Context</span><span style="color:#FF9492"> =</span><span style="color:#F0F3F6"> { </span><span style="color:#FFB757">userId</span><span style="color:#FF9492">:</span><span style="color:#91CBFF"> number</span><span style="color:#F0F3F6"> }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#FF9492">export</span><span style="color:#FF9492"> const</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492"> =</span><span style="color:#DBB7FF"> serverFunction</span><span style="color:#F0F3F6">({</span></span>
+<span class="line"><span style="color:#F0F3F6">  args: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({</span></span>
+<span class="line"><span style="color:#F0F3F6">    postId: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">),</span></span>
+<span class="line"><span style="color:#F0F3F6">    body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">min</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">1</span><span style="color:#F0F3F6">).</span><span style="color:#DBB7FF">max</span><span style="color:#F0F3F6">(</span><span style="color:#91CBFF">2000</span><span style="color:#F0F3F6">),</span></span>
+<span class="line"><span style="color:#F0F3F6">  }),</span></span>
+<span class="line"><span style="color:#F0F3F6">  result: z.</span><span style="color:#DBB7FF">object</span><span style="color:#F0F3F6">({ id: z.</span><span style="color:#DBB7FF">number</span><span style="color:#F0F3F6">().</span><span style="color:#DBB7FF">int</span><span style="color:#F0F3F6">(), body: z.</span><span style="color:#DBB7FF">string</span><span style="color:#F0F3F6">() }),</span></span>
+<span class="line"><span style="color:#FF9492">  async</span><span style="color:#DBB7FF"> run</span><span style="color:#F0F3F6">({ </span><span style="color:#FFB757">postId</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">body</span><span style="color:#F0F3F6"> }, { </span><span style="color:#FFB757">context</span><span style="color:#F0F3F6">, </span><span style="color:#FFB757">refresh</span><span style="color:#F0F3F6"> }</span><span style="color:#FF9492">:</span><span style="color:#FFB757"> FunctionTools</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#FFB757">Context</span><span style="color:#F0F3F6">>) {</span></span>
+<span class="line"><span style="color:#FF9492">    const</span><span style="color:#91CBFF"> comment</span><span style="color:#FF9492"> =</span><span style="color:#FF9492"> await</span><span style="color:#F0F3F6"> db.comments.</span><span style="color:#DBB7FF">insert</span><span style="color:#F0F3F6">({ userId: context.userId, postId, body })</span></span>
+<span class="line"><span style="color:#DBB7FF">    refresh</span><span style="color:#F0F3F6">()</span></span>
+<span class="line"><span style="color:#FF9492">    return</span><span style="color:#F0F3F6"> { id: comment.id, body: comment.body }</span></span>
+<span class="line"><span style="color:#F0F3F6">  },</span></span>
+<span class="line"><span style="color:#F0F3F6">})</span></span></code></pre>
+                  </div>
+                  <!-- /code-variants -->
+                </div>
               </div>
             </div>
 
@@ -504,9 +935,38 @@
                 Write a comment in the frame and post it: the request window shows the call,
                 <code>POST /_veneer/fn/create-comment</code>.
               </p>
-              <pre
-                data-lang="glimmer-js"
-              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { on } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/modifier'</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <pre
+                    data-lang="glimmer-js"
+                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { on } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/modifier'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { fn } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverAction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createComment } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'my-app/server-functions'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#91CBFF">  {{#</span><span style="color:#FF9492">let</span><span style="color:#FF9492"> (serverAction</span><span style="color:#91CBFF"> createComment</span><span style="color:#FF9492">) as</span><span style="color:#91CBFF"> |post|}}</span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> disabled</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.isPending</span><span style="color:#FF9492">}}</span></span>
+<span class="line"><span style="color:#FF9492">      {{on </span><span style="color:#ADDCFF">"click"</span><span style="color:#FF9492"> (fn</span><span style="color:#91CBFF"> post.run { postId: @post.id, body: @body }</span><span style="color:#FF9492">)}}</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">      Post comment</span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#91CBFF">    {{#</span><span style="color:#FF9492">if</span><span style="color:#91CBFF"> post.error}}</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.error.message</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#91CBFF">{{/</span><span style="color:#FF9492">if</span><span style="color:#91CBFF">}}</span></span>
+<span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="glimmer-js"
+                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { on } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/modifier'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { fn, hash } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@ember/helper'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { serverAction } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createComment } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'my-app/server-functions'</span></span>
@@ -520,6 +980,9 @@
 <span class="line"><span style="color:#91CBFF">    {{#</span><span style="color:#FF9492">if</span><span style="color:#91CBFF"> post.error}}</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">post.error.message</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#91CBFF">{{/</span><span style="color:#FF9492">if</span><span style="color:#91CBFF">}}</span></span>
 <span class="line"><span style="color:#91CBFF">  {{/</span><span style="color:#FF9492">let</span><span style="color:#91CBFF">}}</span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="3" hidden>
@@ -529,9 +992,29 @@
                 runs. The answer is 422 with a message for each field, and
                 <code>post.error.fields</code> has them. Any other error gives 500 with no detail.
               </p>
-              <pre
-                data-lang="json"
-              ><code><span class="line"><span style="color:#F0F3F6">{</span><span style="color:#72F088">"ok"</span><span style="color:#F0F3F6">:</span><span style="color:#91CBFF">false</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"error"</span><span style="color:#F0F3F6">:{</span><span style="color:#72F088">"kind"</span><span style="color:#F0F3F6">:</span><span style="color:#ADDCFF">"invalid"</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"fields"</span><span style="color:#F0F3F6">:{</span><span style="color:#72F088">"body"</span><span style="color:#F0F3F6">:[</span><span style="color:#ADDCFF">"must have 1 character or more"</span><span style="color:#F0F3F6">]}}}</span></span></code></pre>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="json"
+                  ><code><span class="line"><span style="color:#F0F3F6">{</span><span style="color:#72F088">"ok"</span><span style="color:#F0F3F6">:</span><span style="color:#91CBFF">false</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"error"</span><span style="color:#F0F3F6">:{</span><span style="color:#72F088">"kind"</span><span style="color:#F0F3F6">:</span><span style="color:#ADDCFF">"invalid"</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"fields"</span><span style="color:#F0F3F6">:{</span><span style="color:#72F088">"body"</span><span style="color:#F0F3F6">:[</span><span style="color:#ADDCFF">"must have 1 character or more"</span><span style="color:#F0F3F6">]}}}</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="json"
+                  ><code><span class="line"><span style="color:#F0F3F6">{</span><span style="color:#72F088">"ok"</span><span style="color:#F0F3F6">:</span><span style="color:#91CBFF">false</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"error"</span><span style="color:#F0F3F6">:{</span><span style="color:#72F088">"kind"</span><span style="color:#F0F3F6">:</span><span style="color:#ADDCFF">"invalid"</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"fields"</span><span style="color:#F0F3F6">:{</span><span style="color:#72F088">"body"</span><span style="color:#F0F3F6">:[</span><span style="color:#ADDCFF">"must have 1 character or more"</span><span style="color:#F0F3F6">]}}}</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="4" hidden>
@@ -542,13 +1025,54 @@
                 gives the routes the new props. The list updates, and the page does not load again.
                 The request window shows the call and the props request.
               </p>
-              <pre
-                data-lang="json"
-              ><code><span class="line"><span style="color:#F0F3F6">{</span><span style="color:#72F088">"ok"</span><span style="color:#F0F3F6">:</span><span style="color:#91CBFF">true</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"value"</span><span style="color:#F0F3F6">:{</span><span style="color:#72F088">"id"</span><span style="color:#F0F3F6">:</span><span style="color:#91CBFF">3</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"body"</span><span style="color:#F0F3F6">:</span><span style="color:#ADDCFF">"Nice post"</span><span style="color:#F0F3F6">},</span><span style="color:#72F088">"refresh"</span><span style="color:#F0F3F6">:</span><span style="color:#91CBFF">true</span><span style="color:#F0F3F6">}</span></span></code></pre>
-              <pre
-                data-lang="http"
-              ><code><span class="line"><span style="color:#FF9492">GET</span><span style="color:#F0F3F6"> /fn/4 </span><span style="color:#FF9492">HTTP</span><span style="color:#F0F3F6">/</span><span style="color:#91CBFF">1.1</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="json"
+                  ><code><span class="line"><span style="color:#F0F3F6">{</span><span style="color:#72F088">"ok"</span><span style="color:#F0F3F6">:</span><span style="color:#91CBFF">true</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"value"</span><span style="color:#F0F3F6">:{</span><span style="color:#72F088">"id"</span><span style="color:#F0F3F6">:</span><span style="color:#91CBFF">3</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"body"</span><span style="color:#F0F3F6">:</span><span style="color:#ADDCFF">"Nice post"</span><span style="color:#F0F3F6">},</span><span style="color:#72F088">"refresh"</span><span style="color:#F0F3F6">:</span><span style="color:#91CBFF">true</span><span style="color:#F0F3F6">}</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="json"
+                  ><code><span class="line"><span style="color:#F0F3F6">{</span><span style="color:#72F088">"ok"</span><span style="color:#F0F3F6">:</span><span style="color:#91CBFF">true</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"value"</span><span style="color:#F0F3F6">:{</span><span style="color:#72F088">"id"</span><span style="color:#F0F3F6">:</span><span style="color:#91CBFF">3</span><span style="color:#F0F3F6">,</span><span style="color:#72F088">"body"</span><span style="color:#F0F3F6">:</span><span style="color:#ADDCFF">"Nice post"</span><span style="color:#F0F3F6">},</span><span style="color:#72F088">"refresh"</span><span style="color:#F0F3F6">:</span><span style="color:#91CBFF">true</span><span style="color:#F0F3F6">}</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="http"
+                  ><code><span class="line"><span style="color:#FF9492">GET</span><span style="color:#F0F3F6"> /fn/4 </span><span style="color:#FF9492">HTTP</span><span style="color:#F0F3F6">/</span><span style="color:#91CBFF">1.1</span></span>
 <span class="line"><span style="color:#72F088">Accept</span><span style="color:#FF9492">:</span><span style="color:#ADDCFF"> application/vnd.veneer.props+json</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="http"
+                  ><code><span class="line"><span style="color:#FF9492">GET</span><span style="color:#F0F3F6"> /fn/4 </span><span style="color:#FF9492">HTTP</span><span style="color:#F0F3F6">/</span><span style="color:#91CBFF">1.1</span></span>
+<span class="line"><span style="color:#72F088">Accept</span><span style="color:#FF9492">:</span><span style="color:#ADDCFF"> application/vnd.veneer.props+json</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
 
             <div class="demo-explain" data-step="5" hidden>
@@ -560,9 +1084,21 @@
                 back in the next render. The test of the demo also posts this form with JavaScript
                 off in the browser.
               </p>
-              <pre
-                data-lang="glimmer-js"
-              ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { ServerForm } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember/server-form'</span></span>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="glimmer-js"
+                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { ServerForm } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember/server-form'</span></span>
 <span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createComment } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'my-app/server-functions'</span></span>
 <span class="line"></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
@@ -573,6 +1109,24 @@
 <span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> type</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"submit"</span><span style="color:#F0F3F6">>Post comment&#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">  &#x3C;/</span><span style="color:#FFB757">ServerForm</span><span style="color:#F0F3F6">></span></span>
 <span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="glimmer-js"
+                  ><code><span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { ServerForm } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> '@veneer-ts/ember/server-form'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { createComment } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> 'my-app/server-functions'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;</span><span style="color:#FFB757">ServerForm</span><span style="color:#F0F3F6;font-style:italic"> @</span><span style="color:#91CBFF">fn</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">createComment</span><span style="color:#FF9492">}} as</span><span style="color:#91CBFF"> |form|</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">input</span><span style="color:#91CBFF"> type</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"hidden"</span><span style="color:#91CBFF"> name</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"post-id"</span><span style="color:#91CBFF"> value</span><span style="color:#F0F3F6">=</span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">@post.id</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">textarea</span><span style="color:#91CBFF"> name</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"body"</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">form.values.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">textarea</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#91CBFF">    {{#</span><span style="color:#FF9492">if</span><span style="color:#91CBFF"> form.error}}</span><span style="color:#F0F3F6">&#x3C;</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#FF9492">{{</span><span style="color:#91CBFF">form.error.fields.body</span><span style="color:#FF9492">}}</span><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">p</span><span style="color:#F0F3F6">></span><span style="color:#91CBFF">{{/</span><span style="color:#FF9492">if</span><span style="color:#91CBFF">}}</span></span>
+<span class="line"><span style="color:#F0F3F6">    &#x3C;</span><span style="color:#72F088">button</span><span style="color:#91CBFF"> type</span><span style="color:#F0F3F6">=</span><span style="color:#ADDCFF">"submit"</span><span style="color:#F0F3F6">>Post comment&#x3C;/</span><span style="color:#72F088">button</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">  &#x3C;/</span><span style="color:#FFB757">ServerForm</span><span style="color:#F0F3F6">></span></span>
+<span class="line"><span style="color:#F0F3F6">&#x3C;/</span><span style="color:#72F088">template</span><span style="color:#F0F3F6">></span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
             </div>
           </div>
         </div>
