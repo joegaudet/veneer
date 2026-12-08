@@ -208,6 +208,12 @@ None of these errors is an `HttpException`. So the base exception filter of Nest
   (`createSidecarClient({ token })`). Let it listen on a private address. On a host that is not
   a loopback address, the sidecar does not start with no token, unless you give
   `--allow-no-token`. See "The token" in the README of `@veneer-ts/ssr`.
+- The server functions are a middleware of the Express app. It runs before the middleware of
+  `main.ts` (`app.use`, sessions, passport, `enableCors`) and outside the pipeline of Nest. A
+  guard (also an `APP_GUARD`), an interceptor or an exception filter does not apply to a call.
+  The Origin check and the `Veneer-Function` header stop a page of a different site. They do
+  not authenticate a user. Do the authorization in `context` or in the function. In `context`,
+  a value that a later middleware sets, such as `req.user`, is `undefined`.
 
 ## Tests
 

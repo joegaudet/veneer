@@ -130,6 +130,35 @@ functionSuite('Fastify', async ({ functions, logger, allowedOrigins }) => {
 })
 
 describe('the functions option (Fastify)', () => {
+  // Fastify parses the content type before a route runs, and refuses a bad one with its own 415.
+  // The Origin check must come first, so a page of a different site gets 403.
+  it.each(['application/json; charset', 'not a type', 'application/json;;', '/'])(
+    'checks the Origin before a malformed content type (%j)',
+    async contentType => {
+      const app = await functionApp({
+        render: () => Promise.reject(new Error('no')),
+        functions: {},
+      })
+      try {
+        const response = await app.inject({
+          method: 'POST',
+          url: '/_veneer/fn/nothing',
+          headers: {
+            host: 'app.test',
+            origin: 'http://evil.test',
+            'veneer-function': '1',
+            'content-type': contentType,
+          },
+          payload: '{"args":{}}',
+        })
+        expect(response.statusCode).toBe(403)
+        expect(response.body).toBe('{"ok":false,"error":{"kind":"forbidden"}}')
+      } finally {
+        await app.close()
+      }
+    },
+  )
+
   it('leaves the body parsers of the other routes as they are', async () => {
     const app = await functionApp({ render: () => Promise.reject(new Error('no')), functions: {} })
     try {

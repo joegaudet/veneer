@@ -22,7 +22,7 @@ from wsgiref.validate import validator
 import httpx
 import pytest
 from fixture_functions import functions
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 import veneer.asgi
 import veneer.wsgi
@@ -258,3 +258,77 @@ def test_two_functions_with_one_name_are_an_error():
     registry.function(nothing)
     with pytest.raises(ValueError, match="two server functions have the name nothing"):
         registry.function(nothing)
+
+
+# ---------- an exception after the schema check ----------
+
+
+class Picky(BaseModel):
+    n: int
+
+    @field_validator("n")
+    @classmethod
+    def refuse(cls, value: int) -> int:
+        raise RuntimeError("secret: the password is hunter2")
+
+
+class Out(BaseModel):
+    id: int
+
+
+class BrokenOut:
+    @property
+    def id(self) -> int:
+        raise RuntimeError("secret: the password is hunter2")
+
+
+broken = Functions()
+
+
+@broken.function
+def picky(target, args: Picky) -> None:
+    return None
+
+
+@broken.function
+def broken_result(target) -> Out:
+    return BrokenOut()
+
+
+BROKEN = [("/_veneer/fn/picky", b'{"args":{"n":1}}'), ("/_veneer/fn/broken-result", b'{"args":{}}')]
+FAILED = b'{"ok":false,"error":{"kind":"failed"}}'
+
+
+@pytest.mark.parametrize(("path", "body"), BROKEN)
+def test_an_exception_after_the_schema_check_gives_500_on_wsgi(path, body, caplog):
+    environ: dict[str, Any] = {}
+    setup_testing_defaults(environ)
+    environ.update(
+        REQUEST_METHOD="POST",
+        PATH_INFO=path,
+        HTTP_HOST="app.test",
+        HTTP_ORIGIN="http://app.test",
+        HTTP_VENEER_FUNCTION="1",
+        CONTENT_TYPE="application/json",
+        CONTENT_LENGTH=str(len(body)),
+        **{"wsgi.input": io.BytesIO(body)},
+    )
+    status: list[str] = []
+    app = veneer.wsgi.functions(broken, not_found)
+    with caplog.at_level(logging.ERROR, logger="veneer"):
+        answer = b"".join(app(environ, lambda s, h, e=None: status.append(s)))
+    assert (status[0], answer) == ("500 Internal Server Error", FAILED)
+    assert "RuntimeError: secret: the password is hunter2" in caplog.text
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("path", "body"), BROKEN)
+async def test_an_exception_after_the_schema_check_gives_500_on_asgi(path, body, caplog):
+    transport = httpx.ASGITransport(app=veneer.asgi.functions(broken, not_found))
+    headers = {"origin": "http://app.test", "veneer-function": "1"}
+    headers["content-type"] = "application/json"
+    with caplog.at_level(logging.ERROR, logger="veneer"):
+        async with httpx.AsyncClient(transport=transport, base_url="http://app.test") as client:
+            response = await client.post(path, content=body, headers=headers)
+    assert (response.status_code, response.content) == (500, FAILED)
+    assert "RuntimeError: secret: the password is hunter2" in caplog.text

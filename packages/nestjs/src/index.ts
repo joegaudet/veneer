@@ -40,7 +40,10 @@ export type NestRequest = IncomingMessage & { originalUrl?: string }
 
 /**
  * The options of `VeneerModule`: the pages, and the server functions. With `functions`, the
- * module adds `POST /_veneer/fn/<name>` to the Express app, before the body parser of Nest.
+ * module adds `POST /_veneer/fn/<name>` to the Express app, before the body parser of Nest. The
+ * middleware runs before the middleware of `main.ts` and outside the pipeline of Nest, so no
+ * guard, interceptor or filter applies to a call: do the authorization in `context` or in the
+ * function.
  */
 export interface VeneerOptions extends VeneerHostOptions, VeneerFunctionOptions<NestRequest> {}
 

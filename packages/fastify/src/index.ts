@@ -4,9 +4,7 @@
 // - Decorators (`decorateReply`): https://fastify.dev/docs/latest/Reference/Decorators/
 // - Reply (`code`, `headers`, `redirect(url, code)`, `send`, `log`):
 //   https://fastify.dev/docs/latest/Reference/Reply/
-// - Content type parsers (`removeAllContentTypeParsers`, the catch-all `'*'`):
-//   https://fastify.dev/docs/latest/Reference/ContentTypeParser/
-import type { IncomingMessage } from 'node:http'
+// - Hooks (`onRequest`, a reply from a hook): https://fastify.dev/docs/latest/Reference/Hooks/
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify'
 import {
   createFunctionHandler,
@@ -85,27 +83,22 @@ export const veneer: FastifyPluginAsync<VeneerOptions> = async (app, options) =>
 }
 
 /**
- * The route `POST /_veneer/fn/:name`, in a scope of its own. In that scope one parser takes each
- * content type and does not read the body, so Fastify does not refuse a content type or a size
- * first: the handler reads the body with its own limit. The parsers of the app do not change.
+ * The route `POST /_veneer/fn/:name`, in a scope of its own. An `onRequest` hook of the scope
+ * answers each call, before Fastify parses the content type or reads the body: Fastify does not
+ * refuse a content type or a size first (that would come before the Origin check), and the
+ * handler reads the body with its own limit. The parsers of the app do not change. Replying from
+ * a hook: https://github.com/fastify/fastify/blob/main/docs/Reference/Hooks.md
  */
 function functionRoute(options: VeneerOptions): FastifyPluginAsync {
   const { functions = {}, allowedOrigins, logger, context } = options
   const handler = createFunctionHandler({ functions, allowedOrigins, logger })
-  const payloads = new WeakMap<FastifyRequest, IncomingMessage>()
   return async scope => {
-    scope.removeAllContentTypeParsers()
-    scope.addContentTypeParser('*', (request, payload, done) => {
-      payloads.set(request, payload)
-      done(null)
-    })
-    scope.post<{ Params: { name: string } }>(`${FUNCTION_PREFIX}:name`, async (request, reply) => {
+    scope.addHook('onRequest', async (request, reply) => {
+      const { name } = request.params as { name: string }
       const url = `${request.protocol}://${request.host}${request.url}`
-      // With no content type and no body, Fastify runs no parser: the body is empty.
-      const body = payloads.get(request) ?? request.raw
       const response = await handler(
-        nodeFunctionRequest(request.raw, url, body),
-        request.params.name,
+        nodeFunctionRequest(request.raw, url, request.raw),
+        name,
         context && (() => context(request)),
       )
       // A body that the handler did not read to the end: close the connection, as Fastify does
@@ -116,6 +109,8 @@ function functionRoute(options: VeneerOptions): FastifyPluginAsync {
         .headers(Object.fromEntries(response.headers))
         .send(await response.text())
     })
+    // The hook answers each request of the route, so this handler never runs.
+    scope.post(`${FUNCTION_PREFIX}:name`, async (_request, reply) => reply)
   }
 }
 

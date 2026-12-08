@@ -9,6 +9,7 @@ env var VENEER_ROOT sets the root of the monorepo.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from pathlib import Path
@@ -20,7 +21,8 @@ from django.core.management import call_command
 from django.middleware.csrf import get_token
 from django.test import Client
 from django.urls import path
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+from veneer.functions import Functions
 
 import veneer_django
 
@@ -145,3 +147,59 @@ def test_a_page_has_the_csrf_token_in_the_state(settings, sidecar, rf):
     state = json.loads(re.search(r'id="veneer-state">(.*?)</script>', html).group(1))
     assert list(state) == ["url", "props", "csrf"]
     assert len(state["csrf"]) == 64
+
+
+# ---------- an exception after the schema check ----------
+
+
+class Picky(BaseModel):
+    n: int
+
+    @field_validator("n")
+    @classmethod
+    def refuse(cls, value: int) -> int:
+        raise RuntimeError("secret: the password is hunter2")
+
+
+class Out(BaseModel):
+    id: int
+
+
+class BrokenOut:
+    @property
+    def id(self) -> int:
+        raise RuntimeError("secret: the password is hunter2")
+
+
+# A registry of their own, so the manifest of the command has only the six functions.
+broken = Functions()
+
+
+@broken.function
+def picky(request, args: Picky) -> None:
+    return None
+
+
+@broken.function
+def broken_result(request) -> Out:
+    return BrokenOut()
+
+
+@pytest.mark.parametrize(
+    ("name", "body"), [("picky", b'{"args":{"n":1}}'), ("broken-result", b'{"args":{}}')]
+)
+def test_an_exception_after_the_schema_check_gives_500(client, monkeypatch, caplog, name, body):
+    monkeypatch.setitem(veneer_django.functions.registry.entries, name, broken.entries[name])
+    with caplog.at_level(logging.ERROR, logger="veneer"):
+        response = client.post(
+            f"/_veneer/fn/{name}",
+            body,
+            content_type="application/json",
+            headers={"origin": "http://app.test", "x-csrf-token": client.token},
+            HTTP_HOST="app.test",
+        )
+    assert (response.status_code, response.content) == (
+        500,
+        b'{"ok":false,"error":{"kind":"failed"}}',
+    )
+    assert "RuntimeError: secret: the password is hunter2" in caplog.text

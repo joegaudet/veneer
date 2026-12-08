@@ -9,6 +9,7 @@ env var VENEER_ROOT sets the root of the monorepo.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -18,6 +19,7 @@ import fastapi_fixture_functions  # noqa: F401  (declares the functions)
 import pytest
 from fastapi import Depends, FastAPI, Request
 from fastapi.testclient import TestClient
+from pydantic import BaseModel, field_validator
 
 from veneer_fastapi import functions
 
@@ -38,6 +40,35 @@ def current_user(request: Request) -> str:
 async def whoami(user: str = Depends(current_user)) -> str:
     functions.refresh()
     return user
+
+
+class Picky(BaseModel):
+    n: int
+
+    @field_validator("n")
+    @classmethod
+    def refuse(cls, value: int) -> int:
+        raise RuntimeError("secret: the password is hunter2")
+
+
+class Out(BaseModel):
+    id: int
+
+
+class BrokenOut:
+    @property
+    def id(self) -> int:
+        raise RuntimeError("secret: the password is hunter2")
+
+
+@functions.function
+def picky(args: Picky) -> None:
+    return None
+
+
+@functions.function
+def broken_result() -> Out:
+    return BrokenOut()
 
 
 app = FastAPI()
@@ -90,3 +121,19 @@ def test_the_command_writes_the_manifest(tmp_path):
     command = [sys.executable, "-m", "veneer.functions", "fastapi_fixture_functions"]
     subprocess.run([*command, "--out", str(out)], cwd=TESTS, check=True)
     assert out.read_bytes() == MANIFEST
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [("/_veneer/fn/picky", b'{"args":{"n":1}}'), ("/_veneer/fn/broken-result", b'{"args":{}}')],
+)
+def test_an_exception_after_the_schema_check_gives_500(path, body, caplog):
+    headers = {"origin": "http://app.test", "veneer-function": "1"}
+    headers["content-type"] = "application/json"
+    with caplog.at_level(logging.ERROR, logger="veneer"):
+        response = client.post(path, content=body, headers=headers)
+    assert (response.status_code, response.content) == (
+        500,
+        b'{"ok":false,"error":{"kind":"failed"}}',
+    )
+    assert "RuntimeError: secret: the password is hunter2" in caplog.text

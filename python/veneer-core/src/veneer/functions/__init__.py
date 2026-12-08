@@ -228,18 +228,25 @@ def read_args(entry: Entry, body: bytes | None) -> Any:
         return Answer(
             422, answer_json({"ok": False, "error": {"kind": "invalid", "fields": fields}})
         )
+    except Exception:
+        # A validator raised an error that Pydantic does not convert, such as a RuntimeError.
+        logger.exception("a validator of the server function %s failed", entry.name)
+        return FAILED
 
 
 def finish(entry: Entry, value: Any, refresh: bool) -> Answer:
     """The answer of a function that returned `value`. A value that does not match the result
-    schema gives 500, and a log line.
+    schema, or an exception when the value is read or written (for example a property that
+    raises), gives 500 and a log line, with no detail in the answer.
     """
     try:
         shaped = shape_result(entry.result, value)
+        return Answer(200, answer_json({"ok": True, "value": shaped, "refresh": refresh}))
     except ValueError:
         logger.exception("the server function %s returned a value of the wrong form", entry.name)
-        return FAILED
-    return Answer(200, answer_json({"ok": True, "value": shaped, "refresh": refresh}))
+    except Exception:
+        logger.exception("the result of the server function %s failed", entry.name)
+    return FAILED
 
 
 def _arguments(entry: Entry, target: Any, args: Any) -> tuple[Any, ...]:

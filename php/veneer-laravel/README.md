@@ -412,6 +412,11 @@ not trust, put the sidecar behind HTTPS.
   `/^[A-Za-z][A-Za-z0-9_.-]*$/`, so it cannot close the attribute.
 - The package sends a redirect only to a path on this site, and it renders only a request URL
   that is a path on this site.
+- A server function answers 413 to a body over 64 KB. But for a JSON request, the global
+  `TrimStrings` middleware and the CSRF middleware of Laravel read and decode the whole body
+  before the route runs. So the limit of the memory is `post_max_size` and the limit of the web
+  server, as for each JSON route of Laravel. Set a small body limit in the web server for
+  `/_veneer/fn/`.
 
 ## Tests
 

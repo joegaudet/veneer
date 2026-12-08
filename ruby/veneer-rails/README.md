@@ -283,8 +283,12 @@ end
 ```
 
 The route goes to `Veneer::FunctionsController`, which inherits from your `ApplicationController`.
-The controller checks the `Origin` (when it is there) and the CSRF token in `X-CSRF-Token` before
-the filters of your app. `render_veneer` puts the token in the state script. The controller does
+The controller does its checks before the filters of your app. With forgery protection, it
+checks the `Origin` (when it is there) and the CSRF token in `X-CSRF-Token`. `render_veneer` puts
+the token in the state script. With no forgery protection (for example
+`config.action_controller.allow_forgery_protection = false`, or an `ActionController::API` app),
+the `Origin` must be there and be the site or an origin of `Veneer.config.allowed_origins`, and
+the header `Veneer-Function: 1` must be there. Else the answer is 403. The controller does
 not let Rails parse the body, so a filter of your app that reads `params` gets no body keys.
 
 Write the manifest for the Ember build:

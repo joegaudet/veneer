@@ -47,7 +47,7 @@ class FunctionsTest < Minitest::Test
   def call(request, cookie:, token:)
     env = Rack::MockRequest.env_for("http://app.test#{request.fetch("path")}", method: request.fetch("method"),
                                                                               input: FunctionFixtures.body(request))
-    env["HTTP_COOKIE"] = cookie
+    env["HTTP_COOKIE"] = cookie if cookie
     request.fetch("headers").each do |name, value|
       key = name == "content-type" ? "CONTENT_TYPE" : "HTTP_#{name.upcase.tr("-", "_")}"
       env[key] = value == "{csrf}" ? token : value
@@ -70,6 +70,40 @@ class FunctionsTest < Minitest::Test
       assert_match %r{\Aapplication/json(;|\z)}, headers["content-type"]
       assert_equal "no-store", headers["cache-control"]
     end
+  end
+
+  # With no forgery protection, the controller checks as an origin host: the Origin must be
+  # there, and the header Veneer-Function: 1 too. The session has no CSRF token.
+  FunctionFixtures.cases("origin").each do |entry|
+    define_method("test_no_forgery_protection_#{entry.fetch("name")}") do
+      ActionController::Base.allow_forgery_protection = false
+      status, headers, body = call(entry.fetch("request"), cookie: nil, token: "no-token")
+
+      response = entry.fetch("response")
+      assert_equal response.fetch("status"), status
+      assert_equal response.fetch("body").b, body.b
+      assert_match %r{\Aapplication/json(;|\z)}, headers["content-type"]
+      assert_equal "no-store", headers["cache-control"]
+    end
+  end
+
+  def test_no_forgery_protection_allows_an_origin_of_the_configuration
+    ActionController::Base.allow_forgery_protection = false
+    Veneer.configure { |config| config.allowed_origins = ["https://blog.example"] }
+    allowed = request("origin" => "https://blog.example", "veneer-function" => "1")
+
+    assert_equal 200, call(allowed, cookie: nil, token: "no-token").first
+    assert_equal 403, call(request("origin" => "https://evil.example", "veneer-function" => "1"),
+                           cookie: nil, token: "no-token").first
+  end
+
+  # The controller calls valid_authenticity_token?(session, token), a private method of
+  # ActionController::RequestForgeryProtection. This test fails when the installed actionpack
+  # does not have it with these two parameters.
+  def test_actionpack_has_valid_authenticity_token_with_two_parameters
+    method = ActionController::RequestForgeryProtection.instance_method(:valid_authenticity_token?)
+
+    assert_equal [[:req, :session], [:req, :encoded_masked_token]], method.parameters
   end
 
   def request(path: "/_veneer/fn/nothing", **headers)
