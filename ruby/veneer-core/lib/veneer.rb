@@ -10,7 +10,11 @@ require_relative "veneer/island"
 require_relative "veneer/headers"
 require_relative "veneer/render"
 require_relative "veneer/page_html"
+require_relative "veneer/names"
+require_relative "veneer/schema"
+require_relative "veneer/functions"
 require_relative "veneer/rack"
+require_relative "veneer/rack_functions"
 
 # The core of the Ruby adapters of Veneer: the configuration, the client of the render sidecar,
 # the state tag, the markup of an island, the forwarded headers, the page document with the

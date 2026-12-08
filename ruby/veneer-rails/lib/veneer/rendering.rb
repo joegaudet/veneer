@@ -65,9 +65,15 @@ module Veneer
         # The location is a path on this site. Rails refuses a location on a different host.
         redirect_to result.location, status: result.status, allow_other_host: false
       else
-        page = Page.new(head: result.head, body: result.body, state: result.state)
+        page = Page.new(head: result.head, body: result.body, state: veneer_state(result.state))
         veneer_render_page(page, status: status || result.status, layout:)
       end
+    end
+
+    # The state, with the CSRF token of the session after the props when the app has forgery
+    # protection. The server functions of the Ember app send it in X-CSRF-Token.
+    def veneer_state(state)
+      protect_against_forgery? ? state.merge("csrf" => form_authenticity_token) : state
     end
 
     # The page of render_veneer, for the layout helpers. nil before render_veneer.

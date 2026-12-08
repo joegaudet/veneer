@@ -33,3 +33,9 @@ module Veneer
   # ActionController::Redirecting::UnsafeRedirectError.)
   class UnsafeRedirectError < Error; end
 end
+
+module Veneer
+  # The value of a server function does not match its result schema. The caller answers 500
+  # and logs the message: it names the bad fields, not their values.
+  class FunctionResultError < Error; end
+end

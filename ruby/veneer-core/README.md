@@ -299,6 +299,74 @@ status), the method raises `Veneer::RenderError`. For example, the sidecar sends
 A template engine that escapes HTML (for example Hanami views) must write the markup as it is.
 When Active Support is loaded, the markup is `html_safe`.
 
+## Server functions
+
+A server function is a Ruby function that an Ember component calls. Declare it in a subclass of
+`Veneer::Functions`. The names are in snake case in Ruby and in kebab case on the wire.
+
+```ruby
+class CommentFunctions < Veneer::Functions
+  function :create_comment do
+    params do
+      integer :post_id, min: 1
+      string :body, min: 1, max: 2000
+    end
+    returns { integer :id; string :body }
+    run do |post_id:, body:|
+      comment = User.from_env(env).comments.create!(post_id:, body:)
+      refresh!                 # the client gets the props again
+      { id: comment.id, body: comment.body }
+    end
+  end
+end
+```
+
+The schema DSL:
+
+| Method                          | Schema                             | Options                     |
+| ------------------------------- | ---------------------------------- | --------------------------- |
+| `string :name`                  | `string`                           | `min:`, `max:` (characters) |
+| `integer :name`                 | `integer`                          | `min:`, `max:`              |
+| `number :name`                  | `number`                           | `min:`, `max:`              |
+| `boolean :name`                 | `boolean`                          |                             |
+| `null :name`                    | `null`                             |                             |
+| `enum :name, %w[a b]`           | `enum` (strings and integers)      |                             |
+| `array(:name) { string }`       | `array`, the block gives the items | `min:`, `max:` (items)      |
+| `object(:name) { string :key }` | `object`, the block gives the keys |                             |
+
+Each method also takes `null: true` (the value can be null; not on `enum`) and `optional: true`
+(the key can be absent). Each key is required by default. In `array` and in `returns`, a method
+with no name gives the one type: `returns :integer`, `returns(:array, max: 3) { string }`. With no
+`params`, the function has no args. With no `returns`, the result is null.
+
+The run block gets the checked args as keywords. An optional key that the call does not send is
+not a keyword: give it a default (`count: nil`), or use `**args`. In the block, `env` is the Rack env and
+`refresh!` asks the client to get the props again. The block returns a Hash with Symbol or String
+keys. Only the keys of the result schema go to the client.
+
+Serve the functions with the middleware. It refuses a call with no `Origin`, an `Origin` that is
+not the site or an origin of `allowed_origins`, and a call with no `Veneer-Function: 1` header.
+
+```ruby
+# config.ru
+Veneer.configure { |config| config.allowed_origins = ["https://blog.example"] }
+
+use Veneer::Rack::Functions, CommentFunctions   # POST /_veneer/fn/<name>
+run App
+```
+
+Write the manifest for the Ember build with the rake task. Require the tasks and the files of the
+functions in the `Rakefile`:
+
+```ruby
+require "veneer/tasks"
+require_relative "functions/comment_functions"
+```
+
+```sh
+bundle exec rake veneer:functions OUT=frontend/server-functions.json
+```
+
 ## The client
 
 ```ruby

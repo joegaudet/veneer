@@ -7,6 +7,28 @@ require "stringio"
 require "rails"
 require "action_controller/railtie"
 require "veneer-rails"
+require_relative "../../../veneer-core/test/support/fixture_functions"
+
+# The six functions of function-calls.json. create_comment calls current_user, a private method
+# of the controller, as an app does.
+class RailsFixtureFunctions < FixtureFunctions
+  function :create_comment do
+    params do
+      integer :post_id, min: 1
+      string :body, min: 1, max: 2000
+    end
+    returns do
+      integer :id
+      string :body
+    end
+    run do |post_id:, body:|
+      raise "no current user" unless current_user == "ann" && post_id.is_a?(Integer)
+
+      refresh!
+      { id: 3, body: }
+    end
+  end
+end
 
 # A small Rails app for the tests of Veneer::Rendering. Its views are in test/support/rails_app.
 module VeneerTestApp
@@ -21,8 +43,11 @@ module VeneerTestApp
     config.consider_all_requests_local = true
     config.action_dispatch.show_exceptions = :none
     config.active_support.deprecation = :raise
+    # As in the test environment of a new Rails app. The tests of the server functions turn it on.
+    config.action_controller.allow_forgery_protection = false
 
     routes.append do
+      veneer_functions RailsFixtureFunctions
       get "/posts/:id", to: "posts#show"
       get "/presented", to: "posts#presented"
       get "/invalid", to: "posts#invalid"
@@ -38,6 +63,16 @@ module VeneerTestApp
   end
 end
 
+# The ApplicationController of an app: Veneer::FunctionsController inherits from it.
+class ApplicationController < ActionController::Base
+  protect_from_forgery with: :exception
+  wrap_parameters format: [:json]
+
+  private
+
+  def current_user = "ann"
+end
+
 VeneerTestApp::Application.initialize!
 
 # An object that a serializer gem gives: Rails converts it with #as_json.
@@ -47,7 +82,7 @@ class PostPresenter
   def as_json(*) = { "title" => @title, "presented" => true }
 end
 
-class PostsController < ActionController::Base
+class PostsController < ApplicationController
   include Veneer::Rendering
 
   def show

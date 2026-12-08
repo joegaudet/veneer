@@ -46,6 +46,11 @@ module Veneer
     # nil: the body HTML goes directly in <body>, as in the layout of veneer-rails.
     attr_accessor :root_id
 
+    # The origins, other than the site, that can call the server functions of
+    # Veneer::Rack::Functions, for example ["https://blog.example"]. The site is the scheme and the
+    # Host of the request. The default is [].
+    attr_accessor :allowed_origins
+
     # The names of the request headers that go to the sidecar, in lower case. No other header
     # goes to the sidecar. The default is ["accept-language"].
     attr_reader :forward_headers
@@ -61,6 +66,7 @@ module Veneer
       @assets = {}
       @lang = nil
       @root_id = nil
+      @allowed_origins = []
     end
 
     def forward_headers=(names)

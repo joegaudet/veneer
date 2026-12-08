@@ -251,6 +251,48 @@ the name. Rails shows the error as an `ActionView::Template::Error`.
 To turn off the fallback, set `config.fallback = false`. `veneer_island` then raises
 `Veneer::Unavailable`.
 
+## Server functions
+
+Declare the functions in a subclass of `Veneer::Functions` (see the README of veneer-core for the
+schema DSL), for example in `app/functions/comment_functions.rb`. In the run block, each method of
+the controller is available, for example `current_user`.
+
+```ruby
+class CommentFunctions < Veneer::Functions
+  function :create_comment do
+    params do
+      integer :post_id, min: 1
+      string :body, min: 1, max: 2000
+    end
+    returns { integer :id; string :body }
+    run do |post_id:, body:|
+      comment = current_user.comments.create!(post_id:, body:)
+      refresh!                 # the client gets the props again
+      { id: comment.id, body: comment.body }
+    end
+  end
+end
+```
+
+Add the route. Call `veneer_functions` one time, with each class:
+
+```ruby
+Rails.application.routes.draw do
+  veneer_functions CommentFunctions   # POST /_veneer/fn/:name
+end
+```
+
+The route goes to `Veneer::FunctionsController`, which inherits from your `ApplicationController`.
+The controller checks the `Origin` (when it is there) and the CSRF token in `X-CSRF-Token` before
+the filters of your app. `render_veneer` puts the token in the state script. The controller does
+not let Rails parse the body, so a filter of your app that reads `params` gets no body keys.
+
+Write the manifest for the Ember build:
+
+```sh
+bin/rails veneer:functions OUT=app/frontend/server-functions.json
+```
+
 ## The client
 
 The client is in the core gem. It works without Rails:
