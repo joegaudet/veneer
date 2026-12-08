@@ -1,6 +1,6 @@
 # @veneer-ts/shims
 
-Shims on private Ember APIs, for [Veneer](https://joegaudet.com/veneer/). Each shim gives a
+Shims on private Ember APIs, for [Veneer](https://ember-workbench.dev/veneer/). Each shim gives a
 feature that stock Ember does not have yet. A shim uses private APIs, so the package supports
 only the ember-source versions that CI tests. See [The pin](#the-pin).
 

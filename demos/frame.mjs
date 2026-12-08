@@ -1,5 +1,6 @@
 // The side of a demo in the frame of its explainer page. It reads the origin of the explainer from
-// the <meta> tag that the host writes (DEMO_PARENT_ORIGIN): never from the URL or the referrer, so
+// the <meta> tag that the host writes (DEMO_PARENT_ORIGIN, one or more origins separated by
+// spaces): never from the URL or the referrer, so
 // another site cannot drive the demo. With no parent window, the demo works alone.
 import { readStep, stateMessage } from '../docs/site/demos/steps.js'
 
@@ -27,14 +28,21 @@ const browserLog = () =>
       response: `${entry.encodedBodySize || entry.transferSize} bytes`,
     }))
 
+/** The sites that can frame the demo: the content of the meta tag, separated by spaces. */
+export const parentOrigins = content => (content ?? '').split(/\s+/).filter(Boolean)
+
 /** `path(n)` is the URL of step n. The current step is the last part of the path. */
 export function frame({ demo, steps, path }) {
-  const parent = document.querySelector('meta[name="veneer-demo-parent"]')?.content
-  if (!parent || window.parent === window) return
+  const parents = parentOrigins(document.querySelector('meta[name="veneer-demo-parent"]')?.content)
+  if (!parents.length || window.parent === window) return
   const step = Number(location.pathname.split('/').pop())
   window.addEventListener('message', event => {
-    const n = readStep(event, { origin: parent, demo, steps })
+    if (!parents.includes(event.origin)) return
+    const n = readStep(event, { origin: event.origin, demo, steps })
     if (n !== null && n !== step) location.assign(path(n))
   })
-  window.parent.postMessage(stateMessage(demo, step, [...hostLog(), ...browserLog()]), parent)
+  // The demo cannot read the origin of its parent. The browser drops a message for another
+  // origin, so only the parent that is in the list gets the state.
+  const state = stateMessage(demo, step, [...hostLog(), ...browserLog()])
+  for (const parent of parents) window.parent.postMessage(state, parent)
 }

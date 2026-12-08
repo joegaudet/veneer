@@ -14,7 +14,7 @@ Gem::Specification.new do |spec|
     Roda, Hanami or a plain Rack app). The gem veneer-rails adds Rails. Load it with
     require "veneer".
   TEXT
-  spec.homepage = "https://joegaudet.com/veneer/"
+  spec.homepage = "https://ember-workbench.dev/veneer/"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.2"
 
