@@ -30,6 +30,9 @@ use Veneer\Laravel\Functions\ServerFunction;
  */
 final class Veneer
 {
+    /** The media type of the props-only answer: PROPS_MEDIA_TYPE of @veneer-ts/ssr. */
+    public const PROPS_MEDIA_TYPE = 'application/vnd.veneer.props+json';
+
     /** @var array<string, ServerFunction>|null the server functions by their names in kebab case; null before the routes file loads */
     private ?array $functions = null;
 
@@ -140,6 +143,11 @@ final class Veneer
      * "veneer.fallback" is true, the page has an empty body and the state script, and a warning
      * goes to the log: the Ember app renders the page in the browser.
      *
+     * When the Accept header asks for the props (see wantsProps()), the sidecar gets no request:
+     * the response is the state of the page as JSON (the text of the state script), with the
+     * status (default 200), "Cache-Control: no-store" and "Vary: Accept". The page also has
+     * "Vary: Accept".
+     *
      * @throws InvalidArgumentException when the props are not a JSON object, before a request
      * @throws NotFoundHttpException when the URL of the request is not a path on this site
      * @throws RenderError when the sidecar refuses the request (4xx)
@@ -156,6 +164,14 @@ final class Veneer
         $view ??= (string) $this->config->get('veneer.view');
         // The client of the server functions sends the token in the X-CSRF-Token header.
         $csrf = $request->hasSession() ? $request->session()->token() : null;
+        $state = self::state((object) ['url' => $url, 'props' => $props], $csrf);
+        if (self::wantsProps($request->headers->get('Accept'))) {
+            return new Response(Markup::scriptJson($state), $status ?? 200, [
+                'Content-Type' => 'application/json',
+                'Cache-Control' => 'no-store',
+                'Vary' => 'Accept',
+            ]);
+        }
 
         try {
             $result = $this->client()->render($url, $this->forwardedHeaders($request), $props);
@@ -165,7 +181,7 @@ final class Veneer
             }
             Log::warning("veneer: the sidecar is not available ({$error->getMessage()}). The page renders in the browser only.");
 
-            return $this->page($view, $data, '', '', (object) ['url' => $url, 'props' => $props], $status ?? 200, $csrf);
+            return $this->page($view, $data, '', '', $state, $status ?? 200)->setVary('Accept', false);
         }
 
         if ($result->isRedirect()) {
@@ -175,12 +191,16 @@ final class Veneer
             }
             $response = $this->container->make(Redirector::class)->to($location, $result->status);
         } else {
-            $response = $this->page($view, $data, $result->head, $result->body, $result->state, $status ?? $result->status, $csrf);
+            $response = $this->page($view, $data, $result->head, $result->body, self::state($result->state, $csrf), $status ?? $result->status);
         }
         foreach ($result->headers as $name => $value) {
             if ($name !== 'location') {
                 $response->headers->set($name, $value);
             }
+        }
+        if (! $result->isRedirect()) {
+            // A cache must not give the props-only answer for the page, or the reverse.
+            $response->setVary('Accept', false);
         }
 
         return $response;
@@ -283,12 +303,35 @@ final class Veneer
         return Markup::fallbackPageHtml($state, $this->assets(), $this->lang(), $this->rootId());
     }
 
-    private function page(string $view, array $data, string $head, string $body, stdClass $state, int $status, ?string $csrf): Response
+    /**
+     * True when an Accept header asks for the props-only answer: one of the types of the list,
+     * without its parameters, is PROPS_MEDIA_TYPE, in any case. It is wantsProps() of
+     * packages/ssr/src/state.ts.
+     */
+    public static function wantsProps(?string $accept): bool
+    {
+        foreach (explode(',', (string) $accept) as $type) {
+            if (strtolower(trim(explode(';', $type)[0])) === self::PROPS_MEDIA_TYPE) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The state of the page, with the CSRF token of the session when there is one. */
+    private static function state(stdClass $state, ?string $csrf): stdClass
     {
         if ($csrf !== null) {
             $state = clone $state;
             $state->csrf = $csrf;
         }
+
+        return $state;
+    }
+
+    private function page(string $view, array $data, string $head, string $body, stdClass $state, int $status): Response
+    {
         $variables = [
             'veneerHead' => new HtmlString($head),
             'veneerBody' => new HtmlString($body),
