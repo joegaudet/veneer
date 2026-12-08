@@ -1012,6 +1012,14 @@ body .site-nav :focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* At phone width, the search button of the Scribe palette takes the place of the GitHub link.
+   The footer also links to GitHub. */
+@media (max-width: 575px) {
+  .site-nav:has([data-scribe-palette]) li:has(> a[href^='https://github.com/']) {
+    display: none;
+  }
+}
+
 /*
  * The two variants of each code example, Veneer and stock Ember (docs/site/code-variants.js).
  * Veneer shows by default, also when the script does not run.
