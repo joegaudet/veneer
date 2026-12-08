@@ -85,7 +85,7 @@ it('puts the CSRF token of the session in the state script of a page', function 
 
     $html = test()->withSession(['_token' => CSRF_TOKEN])->get('/web/posts/1')->getContent();
 
-    expect($html)->toContain('{"url":"/web/posts/1","props":{},"csrf":"'.CSRF_TOKEN.'"}');
+    expect($html)->toContain('{"url":"/web/posts/1","props":{},"csrf":"'.CSRF_TOKEN.'","csrfField":"_token"}');
 });
 
 it('puts the CSRF token in the state script of the fallback page', function () {
@@ -93,5 +93,5 @@ it('puts the CSRF token in the state script of the fallback page', function () {
 
     $html = test()->withSession(['_token' => CSRF_TOKEN])->get('/web/posts/1')->getContent();
 
-    expect($html)->toContain('{"url":"/web/posts/1","props":{},"csrf":"'.CSRF_TOKEN.'"}');
+    expect($html)->toContain('{"url":"/web/posts/1","props":{},"csrf":"'.CSRF_TOKEN.'","csrfField":"_token"}');
 });

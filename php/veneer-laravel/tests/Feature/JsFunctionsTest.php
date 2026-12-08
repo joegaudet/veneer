@@ -236,3 +236,20 @@ it('reads the JS manifest when the provider boots, and refuses a bad file', func
     expect(fn () => $this->app->register(\Veneer\Laravel\VeneerServiceProvider::class, true))
         ->toThrow(InvalidArgumentException::class, 'version must be 1');
 });
+
+it('answers a form post with no JavaScript to a "js" function with a 303, and keeps the fields of a 422 of the sidecar', function () {
+    sidecar(['/function' => Http::response('{"ok":false,"error":{"kind":"invalid","fields":{"text":["is taken"]}}}', 422)]);
+
+    $answer = sendCase((object) [
+        'method' => 'POST',
+        'path' => '/_veneer/fn/echo-js',
+        'headers' => (object) ['host' => 'app.test', 'origin' => 'http://app.test', 'content-type' => 'application/x-www-form-urlencoded'],
+        'body' => '_token='.CSRF_TOKEN.'&_veneer_return=%2Fposts%2F3&text=Hi',
+    ]);
+
+    $cookie = collect($answer->headers->getCookies())->first(fn ($cookie) => $cookie->getName() === 'veneer-form');
+    expect($answer->getStatusCode())->toBe(303)
+        ->and($answer->headers->get('Location'))->toBe('/posts/3')
+        ->and(base64_decode(strtr($cookie->getValue(), '-_', '+/')))
+        ->toBe('{"name":"echo-js","error":{"kind":"invalid","fields":{"text":["is taken"]}},"values":{"text":"Hi"}}');
+});

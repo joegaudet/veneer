@@ -324,6 +324,34 @@ session carries the CSRF token, and the client sends it in the `X-CSRF-Token` he
 CSRF check gets the 403 answer of the contract, not the 419 page. An `Origin` header, when the
 call has one, must be the site or an origin of `veneer.functions.allowed_origins`.
 
+### Forms with no JavaScript
+
+A `<ServerForm>` of the Ember app posts `application/x-www-form-urlencoded` to the same
+endpoint. The CSRF field of Laravel is `_token`: `ValidateCsrfToken` reads it before the
+controller. Each page render sends `csrf` (`{"field": "_token", "token": ...}`) to the sidecar,
+so the server render writes the hidden field. The state script has `csrf` and `csrfField`.
+
+- The adapter reads the raw body, not `$request->input()`. PHP changes a `.` in a field name to
+  `_`, and keeps only the last of the repeated fields. `TrimStrings` changes the texts.
+- A field name is a kebab key path (`author.name`). The args schema converts each text, then the
+  schema check runs. The `_veneer_` fields and `_token` are not args.
+- With `Veneer-Function: 1` (the JavaScript path), the answer is the JSON of the contract.
+- With no JavaScript, the answer is a 303 to the `_veneer_return` field (a path on this site,
+  else `/`). After a 422 or a 500, the answer also sets the `veneer-form` cookie with the error
+  and the texts. The cookie has `Secure` on HTTPS.
+- `multipart/form-data` gets 415.
+- The next page render, or props-only answer, reads the cookie, puts it in the state as `form`,
+  sends it to the sidecar, and deletes it.
+
+`VeneerServiceProvider` adds `veneer-form` to the cookies that `EncryptCookies` does not encrypt,
+so the cookie has the bytes of the contract. Symfony writes each `Set-Cookie` header in its own
+form, with the same name, value and attributes.
+
+A form post from a page with `Referrer-Policy: no-referrer` sends `Origin: null`
+(https://fetch.spec.whatwg.org/#serializing-a-request-origin). The adapter refuses it with 403.
+Do not use `no-referrer` on a page with a server form. Use `strict-origin-when-cross-origin`
+(the default of the browsers) or `same-origin`.
+
 Write the manifest for the Ember app:
 
 ```sh

@@ -84,16 +84,25 @@ final class Client
      * - url: the path and the query of the page, for example "/posts/1?tab=comments".
      * - headers: the request headers for the app, with names in lower case.
      * - props: the data of the page, a JSON object (see Json::object()).
+     * - csrf: the CSRF field of the host and the token of the session, ['field' => ..., 'token' => ...].
+     * - form: the state of the last form post that failed (Form::readCookie()).
      *
      * @param  array<string, string>  $headers
+     * @param  array{field: string, token: string}|null  $csrf
      *
      * @throws RenderError when the sidecar refuses the request (4xx)
      * @throws Unavailable when the sidecar cannot render the page
      * @throws InvalidArgumentException when the props are not a JSON object
      */
-    public function render(string $url, array $headers = [], mixed $props = []): Result
+    public function render(string $url, array $headers = [], mixed $props = [], ?array $csrf = null, ?stdClass $form = null): Result
     {
         $payload = ['url' => $url, 'headers' => (object) $headers, 'props' => Json::object($props, 'the props of a page')];
+        if ($csrf !== null) {
+            $payload['csrf'] = $csrf;
+        }
+        if ($form !== null) {
+            $payload['form'] = $form;
+        }
 
         return Result::fromJson($this->post('/render', $payload));
     }

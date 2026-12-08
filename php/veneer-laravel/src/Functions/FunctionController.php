@@ -10,6 +10,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use JsonException;
 use stdClass;
+use Symfony\Component\HttpFoundation\Cookie;
 use Throwable;
 use Veneer\Laravel\Json;
 use Veneer\Laravel\Unavailable;
@@ -22,6 +23,11 @@ use Veneer\Laravel\Veneer;
  * Origin (403), a declared name (404), the content type (415), the size (413), the body (400),
  * the schema (422) and the run (500, or 200). The render sidecar runs a "js" function: the
  * controller sends it the checked call (forward()).
+ *
+ * A server form posts application/x-www-form-urlencoded, with the CSRF token in the field
+ * "_token" (ValidateCsrfToken reads it). Form::args() makes the args from the fields. With
+ * Veneer-Function: 1 (the JavaScript path), the answer is the JSON of the contract; else it is a
+ * 303 to the return path (back()).
  */
 final class FunctionController
 {
@@ -35,7 +41,8 @@ final class FunctionController
             return self::refuse(404, 'not-found');
         }
         $type = strtolower(trim(explode(';', (string) $request->headers->get('Content-Type', ''))[0]));
-        if ($type !== 'application/json') {
+        $form = $type === Form::CONTENT_TYPE;
+        if ($type !== 'application/json' && ! $form) {
             return self::refuse(415, 'invalid');
         }
         // Read one byte more than the limit, and do not trust Content-Length.
@@ -46,14 +53,27 @@ final class FunctionController
         if (strlen($text) > Schema::MAX_BODY_BYTES) {
             return self::refuse(413, 'invalid');
         }
-        $args = Schema::parseBody($text);
+        // A form body: the raw body, not $request->input(). PHP and TrimStrings change the fields.
+        $formFields = $form ? Form::parseBody($text) : null;
+        $args = $form ? ($formFields === null ? null : Form::args($function->args, $formFields, Veneer::CSRF_FIELD)) : Schema::parseBody($text);
         if ($args === null) {
             return self::refuse(400, 'invalid');
         }
         [$checked, $fields] = Schema::checkArgs($function->args, $args);
-        if ($fields !== null) {
-            return self::answer(422, ['ok' => false, 'error' => ['kind' => 'invalid', 'fields' => $fields]]);
+        $answer = $fields !== null
+            ? self::answer(422, ['ok' => false, 'error' => ['kind' => 'invalid', 'fields' => $fields]])
+            : self::call($veneer, $request, $function, $checked);
+        // The JavaScript path of a server form sends Veneer-Function: 1 and gets the JSON answer.
+        if (! $form || $request->headers->get('Veneer-Function') === '1') {
+            return $answer;
         }
+
+        return self::back($request, $function, $formFields, $answer);
+    }
+
+    /** Runs the function with the checked args: the JSON answer 200, or 500. */
+    private static function call(Veneer $veneer, Request $request, ServerFunction $function, stdClass $checked): Response
+    {
         if ($function->runtime === 'js') {
             return self::forward($veneer, $request, $function->name, $checked);
         }
@@ -70,6 +90,27 @@ final class FunctionController
         }
 
         return new Response($body, 200, self::HEADERS);
+    }
+
+    /**
+     * The answer of a form post with no JavaScript: 303 to the return path. A 422 or a 500 also
+     * sets the veneer-form cookie (Form::cookie()), so the next render shows the error and the
+     * values. A 422 keeps its fields (also a 422 of the sidecar); each other status is "failed".
+     *
+     * @param  list<array{0: string, 1: string}>  $fields
+     */
+    private static function back(Request $request, ServerFunction $function, array $fields, Response $answer): Response
+    {
+        $response = new Response('', 303, ['Location' => Form::returnPath(Form::last($fields, '_veneer_return')), 'Cache-Control' => 'no-store']);
+        $status = $answer->getStatusCode();
+        if ($status !== 200) {
+            $error = $status === 422 ? (array) json_decode((string) $answer->getContent())->error : ['kind' => 'failed'];
+            $values = Form::values($function->args, $fields, Veneer::CSRF_FIELD);
+            // Symfony writes the cookie again in its own form; the name, the value and the attributes stay.
+            $response->headers->setCookie(Cookie::fromString(Form::cookie($function->name, $error, $values, $request->isSecure())));
+        }
+
+        return $response;
     }
 
     /**

@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Veneer\Laravel\Facades\Veneer;
+use Veneer\Laravel\Functions\Form;
 
 /** The render result of the sidecar for /posts/1. */
 function propsCasePage(): array
@@ -81,15 +82,24 @@ it('answers each shared answers case', function (object $case) {
     $csrf = $case->state->csrf ?? null;
     propsCaseRoute($case->state->props, $case->status, $csrf !== null);
     $test = $csrf === null ? $this : $this->withSession(['_token' => $csrf]);
+    // The form state comes from the veneer-form cookie of the request.
+    $form = $case->state->form ?? null;
+    if ($form !== null) {
+        $setCookie = Form::cookie($form->name, (array) $form->error, $form->values, false);
+        $test = $test->withHeader('Cookie', explode('; ', $setCookie)[0]);
+    }
 
     $response = $test->get($case->state->url, ['Accept' => sharedFixture('props-answers.json')->mediaType]);
 
+    // The CSRF field of Laravel is "_token", not the field of the fixture.
     expect($response->getStatusCode())->toBe($case->status)
-        ->and($response->getContent())->toBe($case->body)
+        ->and($response->getContent())->toBe(str_replace('"csrfField":"authenticity_token"', '"csrfField":"_token"', $case->body))
         ->and($response->headers->get('Content-Type'))->toBe('application/json')
         // Symfony adds "private" to a Cache-Control with no public or private directive.
         ->and($response->headers->get('Cache-Control'))->toBe('no-store, private')
         ->and($response->headers->get('Vary'))->toBe('Accept');
+    $deleted = collect($response->headers->getCookies())->first(fn ($cookie) => $cookie->getName() === Form::COOKIE);
+    expect($deleted?->isCleared() ?? false)->toBe($form !== null);
     Http::assertNothingSent();
 })->with(fn () => answerCases());
 

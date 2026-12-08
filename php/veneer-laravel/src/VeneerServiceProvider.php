@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Veneer\Laravel;
 
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Http\Request;
 use Illuminate\Routing\ResponseFactory;
 use Illuminate\Session\TokenMismatchException;
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Veneer\Laravel\Functions\Form;
 use Veneer\Laravel\Functions\FunctionController;
 use Veneer\Laravel\Functions\FunctionsCommand;
 
@@ -43,6 +45,11 @@ final class VeneerServiceProvider extends ServiceProvider
         // current request. https://laravel.com/docs/12.x/responses#response-macros
         $app = $this->app;
         ResponseFactory::macro('veneer', fn (mixed $props = [], ?int $status = null, ?string $view = null, array $data = []) => $app->make(Veneer::class)->render($app->make(Request::class), $props, $status, $view, $data));
+
+        // The veneer-form cookie keeps the contract bytes (base64url JSON), so EncryptCookies of
+        // the "web" group must not encrypt it. It holds only the error and the texts of a form.
+        // https://laravel.com/docs/12.x/responses#cookies-and-encryption
+        EncryptCookies::except(Form::COOKIE);
 
         $this->bootFunctions();
     }

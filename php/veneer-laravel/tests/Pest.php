@@ -106,9 +106,15 @@ function sendCase(object $request): Illuminate\Testing\TestResponse
     if (! array_key_exists('content-type', $headers)) {
         $server['CONTENT_TYPE'] = '';
     }
+    // PHP fills $_POST from a form body, and ValidateCsrfToken reads "_token" from it. The test
+    // request of Symfony does not parse its content, so the test does what PHP does.
+    $parameters = [];
+    if (str_starts_with((string) ($headers['content-type'] ?? ''), 'application/x-www-form-urlencoded')) {
+        parse_str($body, $parameters);
+    }
 
     return test()->withSession(['_token' => CSRF_TOKEN])
-        ->call($request->method, 'http://'.$request->headers->host.$request->path, [], [], [], $server, $body);
+        ->call($request->method, 'http://'.$request->headers->host.$request->path, $parameters, [], [], $server, $body);
 }
 
 /** A port with no server: a connection to it is refused. */

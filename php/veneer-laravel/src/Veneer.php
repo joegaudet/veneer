@@ -17,6 +17,8 @@ use Illuminate\Support\HtmlString;
 use InvalidArgumentException;
 use stdClass;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpFoundation\Cookie;
+use Veneer\Laravel\Functions\Form;
 use Veneer\Laravel\Functions\Manifest;
 use Veneer\Laravel\Functions\Names;
 use Veneer\Laravel\Functions\Rules;
@@ -33,6 +35,9 @@ final class Veneer
 {
     /** The media type of the props-only answer: PROPS_MEDIA_TYPE of @veneer-ts/ssr. */
     public const PROPS_MEDIA_TYPE = 'application/vnd.veneer.props+json';
+
+    /** The CSRF field of Laravel: ValidateCsrfToken reads it. A server form writes it as a hidden field. */
+    public const CSRF_FIELD = '_token';
 
     /** @var array<string, ServerFunction>|null the server functions by their names in kebab case; null before the routes file loads */
     private ?array $functions = null;
@@ -175,7 +180,9 @@ final class Veneer
      *   and $veneerRootId (see pageHtml()). These names replace the same names in data.
      *
      * The sidecar gets the path and the query of the request, the request headers of the config
-     * "veneer.forward_headers" and the props. When the app redirects, the response is a
+     * "veneer.forward_headers" and the props, the CSRF field and token when the request has a
+     * session, and the form state of the veneer-form cookie (Form::readCookie()). The page and the
+     * props-only answer put them in the state, and delete the cookie. When the app redirects, the response is a
      * redirect to the same path. When the sidecar is not available and the config
      * "veneer.fallback" is true, the page has an empty body and the state script, and a warning
      * goes to the log: the Ember app renders the page in the browser.
@@ -199,26 +206,29 @@ final class Veneer
             throw new NotFoundHttpException('the URL is not a path on this site');
         }
         $view ??= (string) $this->config->get('veneer.view');
-        // The client of the server functions sends the token in the X-CSRF-Token header.
+        // The client of the server functions sends the token in the X-CSRF-Token header, and a
+        // server form in the field CSRF_FIELD.
         $csrf = $request->hasSession() ? $request->session()->token() : null;
-        $state = self::state((object) ['url' => $url, 'props' => $props], $csrf);
+        // The raw Cookie header: the first veneer-form cookie, as the contract reads it.
+        $form = Form::readCookie($request->headers->get('Cookie'));
+        $state = self::state((object) ['url' => $url, 'props' => $props], $csrf, $form);
         if (self::wantsProps($request->headers->get('Accept'))) {
-            return new Response(Markup::scriptJson($state), $status ?? 200, [
+            return self::shown($request, new Response(Markup::scriptJson($state), $status ?? 200, [
                 'Content-Type' => 'application/json',
                 'Cache-Control' => 'no-store',
                 'Vary' => 'Accept',
-            ]);
+            ]));
         }
 
         try {
-            $result = $this->client()->render($url, $this->forwardedHeaders($request), $props);
+            $result = $this->client()->render($url, $this->forwardedHeaders($request), $props, $csrf === null ? null : ['field' => self::CSRF_FIELD, 'token' => $csrf], $form);
         } catch (Unavailable $error) {
             if (! $this->config->get('veneer.fallback')) {
                 throw $error;
             }
             Log::warning("veneer: the sidecar is not available ({$error->getMessage()}). The page renders in the browser only.");
 
-            return $this->page($view, $data, '', '', $state, $status ?? 200)->setVary('Accept', false);
+            return self::shown($request, $this->page($view, $data, '', '', $state, $status ?? 200)->setVary('Accept', false));
         }
 
         if ($result->isRedirect()) {
@@ -228,7 +238,7 @@ final class Veneer
             }
             $response = $this->container->make(Redirector::class)->to($location, $result->status);
         } else {
-            $response = $this->page($view, $data, $result->head, $result->body, self::state($result->state, $csrf), $status ?? $result->status);
+            $response = self::shown($request, $this->page($view, $data, $result->head, $result->body, self::state($result->state, $csrf, $form), $status ?? $result->status));
         }
         foreach ($result->headers as $name => $value) {
             if ($name !== 'location') {
@@ -367,15 +377,35 @@ final class Veneer
         return false;
     }
 
-    /** The state of the page, with the CSRF token of the session when there is one. */
-    private static function state(stdClass $state, ?string $csrf): stdClass
+    /**
+     * The state of the page, after props: the CSRF token of the session and the CSRF field when
+     * there is a session, then the form state of the veneer-form cookie when there is one.
+     */
+    private static function state(stdClass $state, ?string $csrf, ?stdClass $form): stdClass
     {
+        $state = clone $state;
         if ($csrf !== null) {
-            $state = clone $state;
             $state->csrf = $csrf;
+            $state->csrfField = self::CSRF_FIELD;
+        }
+        if ($form !== null) {
+            $state->form = $form;
         }
 
         return $state;
+    }
+
+    /**
+     * A page or a props-only answer shows the form state, so it deletes the veneer-form cookie
+     * of the request, also a cookie with a bad value.
+     */
+    private static function shown(Request $request, Response $response): Response
+    {
+        if (Form::hasCookie($request->headers->get('Cookie'))) {
+            $response->headers->setCookie(Cookie::fromString(Form::COOKIE_DELETE));
+        }
+
+        return $response;
     }
 
     private function page(string $view, array $data, string $head, string $body, stdClass $state, int $status): Response
