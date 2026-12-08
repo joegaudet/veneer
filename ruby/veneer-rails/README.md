@@ -1,6 +1,6 @@
 # veneer-rails
 
-The Rails adapter of [Veneer](https://joegaudet.com/veneer/). A Rails controller loads the data
+The Rails adapter of [Veneer](https://ember-workbench.dev/veneer/). A Rails controller loads the data
 for a page and sends it to the Veneer render sidecar as props. The sidecar renders the Ember app
 in Node. The gem writes the HTML and the state of the page into a Rails layout. The Ember app in
 the browser reads the props from the page, so it does not fetch the data again.

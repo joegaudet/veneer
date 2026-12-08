@@ -1,9 +1,9 @@
 name: pages
 
-# Publishes docs/site to GitHub Pages at joegaudet.com/veneer/.
+# Publishes docs/site to GitHub Pages at ember-workbench.dev/veneer/.
 #
 # docs/site/index.html is the landing page. `pnpm site:build` copies the knowledge base (the
-# skillsaw pages in docs/) into docs/site/docs, so the plan is at joegaudet.com/veneer/docs/.
+# skillsaw pages in docs/) into docs/site/docs, so the plan is at ember-workbench.dev/veneer/docs/.
 # `pnpm site:check` then checks that each local link of the landing page resolves, before the
 # upload.
 #

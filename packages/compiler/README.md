@@ -1,7 +1,7 @@
 # @veneer-ts/compiler
 
 Array literals, object literals, hash literals, template strings and private names
-(`this.#name`) in Ember templates, for [Veneer](https://joegaudet.com/veneer/). The compiler
+(`this.#name`) in Ember templates, for [Veneer](https://ember-workbench.dev/veneer/). The compiler
 changes each one to stock Glimmer before Ember compiles the template: a call of a stock Ember
 helper (`(array)`, `(hash)`, `(concat)` or `(get)`), or a call of an accessor function. The app
 runs on stock `ember-source`.
