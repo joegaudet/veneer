@@ -49,9 +49,18 @@ module Veneer
     # and the props. When the app redirects, the action redirects to the same path. When the
     # sidecar is not available and Veneer.config.fallback is true, the action renders the layout
     # with an empty body and the state tag: the Ember app renders the page in the browser.
+    #
+    # When the Accept header asks for the props-only answer (Veneer.wants_props?), no request goes
+    # to the sidecar: the action answers Veneer.props_answer with the state of the page (the URL,
+    # the props and the CSRF token) and the status argument, or 200. Rails adds the charset to the
+    # content type and X-Requested-With to the Vary header.
     def render_veneer(props: {}, status: nil, layout: Veneer.config.layout)
       props = props.as_json
       raise ArgumentError, "render_veneer: props must be a Hash" unless props.is_a?(Hash)
+
+      if Veneer.wants_props?(request.headers["Accept"])
+        return veneer_render_props(veneer_state({ "url" => request.fullpath, "props" => props }), status || 200)
+      end
 
       # Veneer.render_page (the core gem) gives the result of the sidecar, or the result of the
       # fallback (Veneer::Result.fallback: status 200, an empty body and the props).
@@ -79,6 +88,14 @@ module Veneer
     # The page of render_veneer, for the layout helpers. nil before render_veneer.
     def veneer_page
       @veneer_page
+    end
+
+    # The props-only answer, as Veneer::FunctionsController#veneer_json renders JSON.
+    def veneer_render_props(state, status)
+      answer_status, headers, json = Veneer.props_answer(state, status)
+      response.cache_control.replace(no_store: true)
+      response.headers["Vary"] = headers.fetch("vary")
+      render body: json, status: answer_status, content_type: headers.fetch("content-type")
     end
 
     def veneer_render_page(page, status:, layout:)

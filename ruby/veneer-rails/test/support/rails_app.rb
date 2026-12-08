@@ -8,6 +8,7 @@ require "rails"
 require "action_controller/railtie"
 require "veneer-rails"
 require_relative "../../../veneer-core/test/support/fixture_functions"
+require_relative "../../../veneer-core/test/support/function_fixtures"
 
 # The six functions of function-calls.json. create_comment calls current_user, a private method
 # of the controller, as an app does.
@@ -48,6 +49,8 @@ module VeneerTestApp
 
     routes.append do
       veneer_functions RailsFixtureFunctions
+      # The cases of props-answers.json (props_test.rb): the header X-Props-Case selects a case.
+      get "/posts/:id", to: "props#show", constraints: ->(request) { request.headers["X-Props-Case"] }
       get "/posts/:id", to: "posts#show"
       get "/presented", to: "posts#presented"
       get "/invalid", to: "posts#invalid"
@@ -108,6 +111,31 @@ class PostsController < ApplicationController
   def bare
     render_veneer(layout: false)
   end
+end
+
+# The page action of each case of props-answers.json. The case gives the props, the status and the
+# CSRF token of the state.
+class PropsController < ApplicationController
+  include Veneer::Rendering
+
+  def show
+    entry = PropsCases::ALL.fetch(Integer(request.headers["X-Props-Case"]))
+    status = entry.fetch("status") == 200 ? nil : entry.fetch("status")
+    render_veneer(props: entry.fetch("state").fetch("props"), status:)
+  end
+
+  private
+
+  def props_csrf = PropsCases::ALL.fetch(Integer(request.headers["X-Props-Case"])).fetch("state")["csrf"]
+
+  # A case with a token is a page of an app with forgery protection, with that token.
+  def protect_against_forgery? = !props_csrf.nil?
+
+  def form_authenticity_token(**) = props_csrf
+end
+
+module PropsCases
+  ALL = FunctionFixtures.json("props-answers.json").fetch("answers")
 end
 
 # A controller with no Veneer::Rendering: veneer_island is a helper of each view.

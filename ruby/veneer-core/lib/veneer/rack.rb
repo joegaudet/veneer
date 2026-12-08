@@ -46,6 +46,10 @@ module Veneer
     # env["rack.errors"]. When the fallback is false, the method raises Veneer::Unavailable.
     # When the sidecar refuses the request (4xx), the method raises Veneer::RenderError.
     #
+    # When the Accept header asks for the props-only answer (Veneer.wants_props?), no request goes
+    # to the sidecar: the response is Veneer.props_answer with the state of the page (the URL and
+    # the props) and the status argument, or 200. The HTML page has the header Vary: Accept.
+    #
     # When the URL of the request is not a path on this site (for example "//host/x"), the
     # response is 404 and no request goes to the sidecar. The response to a HEAD request has no
     # body.
@@ -56,6 +60,11 @@ module Veneer
       url = fullpath(env)
       return not_found(env) unless Veneer.site_path?(url)
 
+      if Veneer.wants_props?(env["HTTP_ACCEPT"])
+        answer_status, headers, json = Veneer.props_answer({ "url" => url, "props" => props }, status || 200)
+        return [answer_status, headers, body(env) { json }]
+      end
+
       result = Veneer.render_page(url:, headers: Veneer.forwarded_headers(env), props:) do |error|
         warn_log(env, "veneer: the sidecar is not available (#{error.message}). " \
                       "The page renders in the browser only.")
@@ -64,6 +73,8 @@ module Veneer
       return redirect(result, headers) if result.redirect?
 
       headers["content-type"] = HTML
+      # The same URL gives the props-only answer for another Accept header.
+      headers["vary"] = [headers["vary"], "Accept"].compact.join(", ")
       [status || result.status, headers, body(env) { Veneer.page_html(result, assets:, lang:, root_id:) }]
     end
 
