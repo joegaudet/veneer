@@ -22,7 +22,16 @@ from typing import Any
 from urllib.parse import quote
 
 from .config import Config, forwarded_headers
-from .pages import is_path, render_island, render_page, response_headers
+from .pages import (
+    _props,
+    is_path,
+    props_answer,
+    render_island,
+    render_page,
+    response_headers,
+    vary_accept,
+    wants_props,
+)
 
 #: The logger of the fallback warnings.
 logger = logging.getLogger("veneer")
@@ -90,7 +99,10 @@ def render(
 
     The response is the HTML document of `veneer.document()` with the options of the config
     (`assets`, `lang`, `root_id`), and the headers of the render result. A redirect of the app
-    gives a 302 answer with the location. A request URL that is not a path on this site, such as
+    gives a 302 answer with the location. A request with
+    `Accept: application/vnd.veneer.props+json` gets the state of the page as JSON
+    (`veneer.props_answer()`), with no render: the status is `status` or 200. The HTML answer has
+    `Vary: Accept`. A request URL that is not a path on this site, such as
     `//host/x`, gives 404. When the sidecar is not available and `config.fallback` is true, the
     page has no server HTML: the app renders in the browser from the props. A warning goes to
     the logger `veneer`.
@@ -104,6 +116,12 @@ def render(
     if not is_path(url):
         start_response(status_line(404), [("content-type", "text/plain; charset=utf-8")])
         return [b"Not Found"]
+    if wants_props(environ.get("HTTP_ACCEPT")):
+        state = {"url": url, "props": _props(props)}
+        answer = props_answer(state, status, config.encoder)
+        length = ("content-length", str(len(answer.body)))
+        start_response(status_line(answer.status), [*answer.headers.items(), length])
+        return [answer.body]
     page = render_page(
         config.client(),
         url,
@@ -123,7 +141,7 @@ def render(
         [
             ("content-type", "text/html; charset=utf-8"),
             ("content-length", str(len(html))),
-            *headers,
+            *vary_accept(response_headers(page)).items(),
         ],
     )
     return [html]

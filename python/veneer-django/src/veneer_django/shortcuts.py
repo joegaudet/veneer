@@ -14,8 +14,10 @@ from typing import Any
 import veneer
 from django import shortcuts
 from django.core.exceptions import DisallowedRedirect
+from django.core.serializers.json import DjangoJSONEncoder
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.middleware.csrf import get_token
+from django.utils.cache import patch_vary_headers
 from django.utils.safestring import SafeString, mark_safe
 
 from . import client
@@ -44,7 +46,11 @@ def render(
 
     A redirect of the app (status 302) gives an `HttpResponseRedirect`. When the sidecar is not
     available and `FALLBACK` is true, the page has no server HTML: the app renders in the
-    browser from the props in the state script.
+    browser from the props in the state script. The HTML answer has `Vary: Accept`.
+
+    A request with `Accept: application/vnd.veneer.props+json` gets the state of the page as
+    JSON (`veneer.props_answer()`), with the CSRF token and no render: the status is `status` or
+    200.
     """
     config = veneer_settings()
     if props is None:
@@ -55,6 +61,14 @@ def render(
     if not veneer.is_path(url):
         raise Http404("the URL is not a path on this site")
     template = template_name or config["TEMPLATE"]
+
+    if veneer.wants_props(request.headers.get("Accept")):
+        state = _state(request, {"url": url, "props": dict(props)})
+        answer = veneer.props_answer(state, status, DjangoJSONEncoder)
+        response = HttpResponse(answer.body, status=answer.status)
+        for name, value in answer.headers.items():
+            response[name] = value
+        return response
 
     try:
         page = veneer.render_page(
@@ -75,6 +89,9 @@ def render(
         response = _page(request, template, context, page.head, page.body, page.state, page_status)
     for name, value in page.headers.items():
         response[name] = value
+    if page.location is None:
+        # https://docs.djangoproject.com/en/stable/ref/utils/#django.utils.cache.patch_vary_headers
+        patch_vary_headers(response, ("Accept",))
     return response
 
 
@@ -120,7 +137,11 @@ def _page(
         **(context or {}),
         "veneer_head": mark_safe(head),
         "veneer_body": mark_safe(body),
-        # The client sends the CSRF token in the X-CSRF-Token header of a server function call.
-        "veneer_state": state_script({**state, "csrf": get_token(request)}),
+        "veneer_state": state_script(_state(request, state)),
     }
     return shortcuts.render(request, template_name, values, status=status)
+
+
+def _state(request: HttpRequest, state: Mapping[str, Any]) -> dict[str, Any]:
+    # The client sends the CSRF token in the X-CSRF-Token header of a server function call.
+    return {**state, "csrf": get_token(request)}

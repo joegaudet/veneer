@@ -74,6 +74,10 @@ async def render(
     `config.fallback` is true, the page has no server HTML: the app renders in the browser from
     the props in the state script, and a warning goes to the logger `veneer_fastapi`.
 
+    A request with `Accept: application/vnd.veneer.props+json` gets the state of the page as
+    JSON (`veneer.props_answer()`), with no render: the status is `status` or 200. The HTML answer
+    has `Vary: Accept`.
+
     Raises `RenderError` when the sidecar refuses the request, `Unavailable` when the sidecar is
     not available and the fallback is off, and `UnsafeRedirect` for a redirect that is not a
     path.
@@ -83,6 +87,10 @@ async def render(
     url = veneer.asgi.request_url(request.scope)
     if not veneer.is_path(url):
         raise HTTPException(status_code=404, detail="the URL is not a path on this site")
+    if veneer.wants_props(request.headers.get("accept")):
+        # A content-type in `headers` stays (`Response.init_headers`, starlette/responses.py).
+        answer = veneer.props_answer({"url": url, "props": props}, status, config.encoder)
+        return Response(answer.body, status_code=answer.status, headers=answer.headers)
     page = await veneer.render_page_async(
         config.async_client(),
         url,
@@ -97,7 +105,7 @@ async def render(
     return HTMLResponse(
         config.document(page),
         status_code=page.status if status is None else status,
-        headers=headers,
+        headers=veneer.vary_accept(headers),
     )
 
 

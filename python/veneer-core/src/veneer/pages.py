@@ -15,13 +15,68 @@ from typing import TYPE_CHECKING, Any
 from .client import Client, Result
 from .errors import Unavailable, UnsafeRedirect
 from .islands import island_markup, island_name, island_props
-from .state import Encoder, state_script
+from .state import Encoder, script_json, state_script
 
 if TYPE_CHECKING:
     from .aio import AsyncClient
 
 #: The logger of the fallback warnings when the adapter gives no logger.
 LOGGER = logging.getLogger("veneer")
+
+#: The media type of the props-only answer (`PROPS_MEDIA_TYPE` of `@veneer-ts/ssr`). After a
+#: server function asks for a refresh, the client sends GET for the URL of the page with this
+#: type in the Accept header.
+PROPS_MEDIA_TYPE = "application/vnd.veneer.props+json"
+
+
+def wants_props(accept: str | None) -> bool:
+    """True when an Accept header asks for the props-only answer: one of the types of the list,
+    without its parameters, is `PROPS_MEDIA_TYPE`, in any case (`wantsProps` of
+    `@veneer-ts/ssr`).
+    """
+    if not accept:
+        return False
+    return any(part.split(";")[0].strip().lower() == PROPS_MEDIA_TYPE for part in accept.split(","))
+
+
+@dataclass(frozen=True)
+class PropsAnswer:
+    """The props-only answer (`propsAnswer` of `@veneer-ts/ssr`): the state of the page as JSON,
+    with no render. The body has the bytes of the text of the state script.
+    """
+
+    status: int
+    #: The JSON of the state, encoded as UTF-8.
+    body: bytes
+    headers: dict[str, str] = field(
+        default_factory=lambda: {
+            "content-type": "application/json",
+            "cache-control": "no-store",
+            "vary": "Accept",
+        }
+    )
+
+
+def props_answer(
+    state: Mapping[str, Any], status: int | None = None, encoder: Encoder = None
+) -> PropsAnswer:
+    """The props-only answer of a page with this state. `status` is the status that the page
+    action gives, default 200. See `to_json()` for `encoder`.
+    """
+    return PropsAnswer(200 if status is None else status, script_json(state, encoder).encode())
+
+
+def vary_accept(headers: Mapping[str, str]) -> dict[str, str]:
+    """`headers` with `Accept` added to `vary`, so a cache does not give the props-only answer
+    for the HTML of the page, or the reverse. A `vary` of `*` stays `*`, as in
+    `patch_vary_headers()` of Django.
+    """
+    result = dict(headers)
+    vary = result.get("vary", "")
+    names = {name.strip().lower() for name in vary.split(",")}
+    if not names & {"accept", "*"}:
+        result["vary"] = f"{vary}, Accept" if vary.strip() else "Accept"
+    return result
 
 
 @dataclass(frozen=True)

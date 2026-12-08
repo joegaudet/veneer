@@ -22,7 +22,16 @@ from typing import Any
 from urllib.parse import quote
 
 from .config import Config, forwarded_headers
-from .pages import is_path, render_island_async, render_page_async, response_headers
+from .pages import (
+    _props,
+    is_path,
+    props_answer,
+    render_island_async,
+    render_page_async,
+    response_headers,
+    vary_accept,
+    wants_props,
+)
 from .wsgi import PATH_SAFE, QUERY_SAFE
 
 #: The logger of the fallback warnings.
@@ -84,6 +93,11 @@ async def render(
     if not is_path(url):
         await _send(send, 404, [("content-type", "text/plain; charset=utf-8")], b"Not Found")
         return
+    if wants_props(request_headers(scope).get("accept")):
+        answer = props_answer({"url": url, "props": _props(props)}, status, config.encoder)
+        length = ("content-length", str(len(answer.body)))
+        await _send(send, answer.status, [*answer.headers.items(), length], answer.body)
+        return
     page = await render_page_async(
         config.async_client(),
         url,
@@ -99,6 +113,7 @@ async def render(
         return
     html = config.document(page).encode("utf-8")
     content = [("content-type", "text/html; charset=utf-8"), ("content-length", str(len(html)))]
+    headers = list(vary_accept(response_headers(page)).items())
     await _send(send, page.status if status is None else status, content + headers, html)
 
 
