@@ -15,41 +15,10 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Veneer\Laravel\Tests\TestCase;
 
-const CSRF_TOKEN = 'the-csrf-token-of-the-session';
-
-/** The CSRF check of Laravel, also in a test: Laravel skips it when the app runs unit tests. */
-final class CsrfCheckInTests extends ValidateCsrfToken
-{
-    protected function runningUnitTests()
-    {
-        return false;
-    }
-}
-
 beforeEach(function () {
     $this->app->bind(ValidateCsrfToken::class, CsrfCheckInTests::class);
     $this->app->bind(VerifyCsrfToken::class, CsrfCheckInTests::class);
 });
-
-/** Sends a request of a case through the app, with the CSRF token of the session. */
-function sendCase(object $request): Illuminate\Testing\TestResponse
-{
-    $headers = [];
-    foreach ((array) $request->headers as $name => $value) {
-        if ($name !== 'host') {
-            $headers[$name] = $value === '{csrf}' ? CSRF_TOKEN : $value;
-        }
-    }
-    $body = isset($request->padTo) ? str_pad($request->body, $request->padTo, ' ') : $request->body;
-    $server = test()->transformHeadersToServerVars($headers);
-    // Without a content type, Symfony gives a POST the type of a form. The case has none.
-    if (! array_key_exists('content-type', $headers)) {
-        $server['CONTENT_TYPE'] = '';
-    }
-
-    return test()->withSession(['_token' => CSRF_TOKEN])
-        ->call($request->method, 'http://'.$request->headers->host.$request->path, [], [], [], $server, $body);
-}
 
 /** The cases of function-calls.json for a host that checks the CSRF token. */
 function csrfCallCases(): array

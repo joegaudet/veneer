@@ -56,6 +56,11 @@ final class VeneerServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([FunctionsCommand::class]);
         }
+        // A bad JS manifest stops the app when it boots, not at the first call.
+        // https://laravel.com/docs/12.x/lifecycle
+        if ($this->app['config']->get('veneer.functions.js_manifest') !== null) {
+            $this->app->booted(fn () => $this->app->make(Veneer::class)->functions());
+        }
         $prefix = $this->app['config']->get('veneer.functions.prefix');
         if ($prefix === null) {
             return;

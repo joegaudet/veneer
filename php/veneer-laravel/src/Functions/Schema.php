@@ -128,7 +128,7 @@ final class Schema
         usort($functions, fn (ServerFunction $a, ServerFunction $b) => strcmp($a->name, $b->name));
         $list = array_map(fn (ServerFunction $function) => [
             'name' => $function->name,
-            'runtime' => 'host',
+            'runtime' => $function->runtime,
             'args' => $function->args,
             'result' => $function->result,
         ], $functions);

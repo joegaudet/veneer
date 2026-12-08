@@ -17,6 +17,7 @@ use Illuminate\Support\HtmlString;
 use InvalidArgumentException;
 use stdClass;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Veneer\Laravel\Functions\Manifest;
 use Veneer\Laravel\Functions\Names;
 use Veneer\Laravel\Functions\Rules;
 use Veneer\Laravel\Functions\Schema;
@@ -38,6 +39,9 @@ final class Veneer
 
     /** True when the function that runs now called refresh(). */
     private bool $refresh = false;
+
+    /** fn (Request $request): mixed, the context of a call of a "js" function; null gives {} */
+    private ?Closure $context = null;
 
     public function __construct(private readonly Container $container, private readonly Repository $config) {}
 
@@ -70,6 +74,27 @@ final class Veneer
         return $this->functions[$wire] = new ServerFunction($wire, $schema, $run);
     }
 
+    /**
+     * Sets the context of each call of a "js" function: fn (Request $request): mixed. The render
+     * sidecar gives it to the function. It must give a JSON object (see Json::object()), for
+     * example ['user' => $request->user()?->only('id', 'name')]. With no callback, the context
+     * is {}. The context goes to the sidecar only: send only data that the function needs.
+     */
+    public function functionContext(Closure $context): void
+    {
+        $this->context = $context;
+    }
+
+    /**
+     * The context of a call of a "js" function for the request.
+     *
+     * @throws InvalidArgumentException when the callback gives a value that is not a JSON object
+     */
+    public function contextFor(Request $request): array|stdClass
+    {
+        return Json::object($this->context === null ? [] : ($this->context)($request), 'the context of a JS server function');
+    }
+
     /** In a server function: the client gets the props of the page again after the call. */
     public function refresh(): void
     {
@@ -77,10 +102,13 @@ final class Veneer
     }
 
     /**
-     * The declared server functions, by their names in kebab case. The first call loads the file
-     * of the config "veneer.functions.routes", when it exists.
+     * The server functions, by their names in kebab case. The first call loads the file of the
+     * config "veneer.functions.routes", when it exists, then the "js" functions of the JS manifest
+     * of the config "veneer.functions.js_manifest", when it is set.
      *
      * @return array<string, ServerFunction>
+     *
+     * @throws InvalidArgumentException for a bad JS manifest, or a name in the JS manifest and in the host
      */
     public function functions(): array
     {
@@ -92,6 +120,15 @@ final class Veneer
                 (static function (string $path): void {
                     require $path;
                 })($path);
+            }
+            $manifest = $this->config->get('veneer.functions.js_manifest');
+            if (is_string($manifest) && $manifest !== '') {
+                foreach (Manifest::readJs($manifest) as $function) {
+                    if (isset($this->functions[$function->name])) {
+                        throw new InvalidArgumentException("the server function {$function->name} is in the JS manifest {$manifest} and in the host");
+                    }
+                    $this->functions[$function->name] = $function;
+                }
             }
         }
 
@@ -239,6 +276,17 @@ final class Veneer
 
             return Markup::island($name, $props, '');
         }
+    }
+
+    /**
+     * A client of the sidecar for the calls of "js" functions: the URL and the token of the
+     * config, with the time limit "veneer.functions.timeout", not the render timeout.
+     */
+    public function functionClient(): Client
+    {
+        $token = $this->config->get('veneer.token');
+
+        return new Client((string) $this->config->get('veneer.sidecar_url'), (float) $this->config->get('veneer.functions.timeout', 12), $token === null ? null : (string) $token);
     }
 
     /** A client of the sidecar with the URL, the timeout and the token of the config. */

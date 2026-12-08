@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Promise\Create;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Veneer\Laravel\Tests\TestCase;
@@ -77,4 +78,57 @@ function setEnv(string $name, string $value): Closure
     putenv("{$name}={$value}");
 
     return fn () => putenv($saved === false ? $name : "{$name}={$saved}");
+}
+
+const CSRF_TOKEN = 'the-csrf-token-of-the-session';
+
+/** The CSRF check of Laravel, also in a test: Laravel skips it when the app runs unit tests. */
+final class CsrfCheckInTests extends ValidateCsrfToken
+{
+    protected function runningUnitTests()
+    {
+        return false;
+    }
+}
+
+/** Sends a request of a case through the app, with the CSRF token of the session. */
+function sendCase(object $request): Illuminate\Testing\TestResponse
+{
+    $headers = [];
+    foreach ((array) $request->headers as $name => $value) {
+        if ($name !== 'host') {
+            $headers[$name] = $value === '{csrf}' ? CSRF_TOKEN : $value;
+        }
+    }
+    $body = isset($request->padTo) ? str_pad($request->body, $request->padTo, ' ') : $request->body;
+    $server = test()->transformHeadersToServerVars($headers);
+    // Without a content type, Symfony gives a POST the type of a form. The case has none.
+    if (! array_key_exists('content-type', $headers)) {
+        $server['CONTENT_TYPE'] = '';
+    }
+
+    return test()->withSession(['_token' => CSRF_TOKEN])
+        ->call($request->method, 'http://'.$request->headers->host.$request->path, [], [], [], $server, $body);
+}
+
+/** A port with no server: a connection to it is refused. */
+function closedPort(): int
+{
+    $server = stream_socket_server('tcp://127.0.0.1:0');
+    $port = (int) substr(strrchr(stream_socket_get_name($server, false), ':'), 1);
+    fclose($server);
+
+    return $port;
+}
+
+/**
+ * A server that never answers: the system accepts each connection, and nobody reads it.
+ *
+ * @return array{0: resource, 1: string} the server and its URL
+ */
+function silentServer(): array
+{
+    $server = stream_socket_server('tcp://127.0.0.1:0');
+
+    return [$server, 'http://'.stream_socket_get_name($server, false)];
 }

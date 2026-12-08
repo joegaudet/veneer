@@ -131,6 +131,23 @@ final class Client
         return $value->html;
     }
 
+    /**
+     * Calls a "js" server function in the sidecar: `POST /function` with the name, the checked
+     * args (keys in kebab case) and the context. Returns the status and the body bytes as they
+     * are: the caller checks them against the contract.
+     *
+     * @return array{0: int, 1: string}
+     *
+     * @throws Unavailable when there is no answer, for example a refused connection or the time limit
+     */
+    public function callFunction(string $name, stdClass $args, array|stdClass $context): array
+    {
+        $body = Json::stringify(['name' => $name, 'args' => $args, 'context' => $context]);
+        $response = $this->send(fn (PendingRequest $request) => $request->withBody($body, 'application/json')->post($this->sidecarUrl.'/function'));
+
+        return [$response->status(), $response->body()];
+    }
+
     /** True when `GET /health` of the sidecar answers 200. It does not throw. */
     public function healthy(): bool
     {

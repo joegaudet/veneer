@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Facade;
  * @method static string fallbackPageHtml(array|object $state)
  * @method static \Veneer\Laravel\Functions\ServerFunction function(string $name, array $args, \Closure $run)
  * @method static void refresh()
+ * @method static void functionContext(\Closure $context)
+ * @method static \Veneer\Laravel\Client functionClient()
  * @method static array<string, \Veneer\Laravel\Functions\ServerFunction> functions()
  * @method static string manifestJson()
  *

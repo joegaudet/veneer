@@ -64,9 +64,17 @@ return [
     // - prefix: the path prefix of the endpoint. With null, Veneer adds no route.
     // - allowed_origins: the origins, other than the site, that can call the functions, for
     //   example ['https://blog.example']. A call with no Origin header is permitted.
+    // - js_manifest: the JS manifest of the functions that the render sidecar runs (veneer
+    //   manifest <module> --runtime js --out FILE), for example base_path('js-functions.json').
+    //   Veneer checks a call of a "js" function as a call of a PHP function, then sends it to the
+    //   sidecar (POST /function). With null, there are no "js" functions.
+    // - timeout: the time limit, in seconds, of one call of a "js" function in the sidecar. It is
+    //   not "timeout" above. The default is the time limit of the sidecar (10 s) and a margin.
     'functions' => [
         'routes' => base_path('routes/veneer.php'),
         'prefix' => '_veneer/fn',
         'allowed_origins' => [],
+        'js_manifest' => null,
+        'timeout' => 12,
     ],
 ];

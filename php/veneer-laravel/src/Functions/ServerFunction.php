@@ -8,8 +8,10 @@ use Closure;
 use InvalidArgumentException;
 
 /**
- * A server function that Veneer::function() declared: its name in kebab case, the JSON Schema of
- * its args and of its result, and the code that runs it.
+ * A server function: its name in kebab case, the JSON Schema of its args and of its result, and
+ * where it runs. Veneer::function() declares a "host" function, with the code that runs it. A
+ * "js" function comes from the JS manifest (Manifest::readJs()): the render sidecar runs it, so
+ * it has no code here.
  */
 final class ServerFunction
 {
@@ -19,9 +21,15 @@ final class ServerFunction
     /**
      * @param  string  $name  the name in kebab case, for example "create-comment"
      * @param  array  $args  the JSON Schema of the args: an object schema
-     * @param  Closure  $run  fn (Request $request, array $args): mixed
+     * @param  Closure|null  $run  fn (Request $request, array $args): mixed; null for a "js" function
+     * @param  'host'|'js'  $runtime  where the function runs: in Laravel, or in the render sidecar
      */
-    public function __construct(public readonly string $name, public readonly array $args, public readonly Closure $run) {}
+    public function __construct(
+        public readonly string $name,
+        public readonly array $args,
+        public readonly ?Closure $run,
+        public readonly string $runtime = 'host',
+    ) {}
 
     /**
      * The rules of the result. An array of rules (['id' => 'required|integer']) gives an object;

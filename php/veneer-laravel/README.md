@@ -330,6 +330,53 @@ Write the manifest for the Ember app:
 php artisan veneer:functions --out resources/js/server-functions.json
 ```
 
+### JS functions in the sidecar
+
+The render sidecar can also run server functions that are written in JS. Write their manifest
+with the `veneer` CLI, and start the sidecar with the same module:
+
+```sh
+npx veneer manifest app/js-functions.ts --runtime js --out js-functions.json
+npx veneer-sidecar dist/ssr/ssr.js --functions app/js-functions.ts --port 4300 --host 127.0.0.1
+```
+
+The sidecar runs functions only with a token (`--token-file <path>` or
+`VENEER_SIDECAR_TOKEN`), because a function trusts the context that the host sends.
+
+Then set the config `veneer.functions.js_manifest` to the path of that file, for example
+`base_path('js-functions.json')`:
+
+- Veneer reads the JS manifest when the app boots. A bad file, or a name that is in the JS
+  manifest and in `routes/veneer.php`, stops the app with an `InvalidArgumentException`.
+- `veneer:functions` writes one manifest with the PHP functions and the JS functions.
+- A call of a JS function gets each check of a call of a PHP function: the CSRF token, the
+  `Origin`, the name, the content type, the size, the body and the schema of the JS manifest
+  (422). Then Veneer sends `POST /function` to the sidecar with the name, the checked args, the
+  context and the token of the sidecar.
+- The client gets the status and the body of the sidecar when they are an answer of the contract
+  (200, 404, 422 or 500). Each other answer (for example 401, 503, a refused connection or the
+  time limit) gives `500 {"ok":false,"error":{"kind":"failed"}}`, and one error line goes to the
+  log. The log line does not contain the token.
+- The config `veneer.functions.timeout` is the time limit of one call, in seconds. The default
+  is 12: the time limit of the sidecar (10 seconds) and a margin. It is not the render timeout
+  `veneer.timeout`.
+
+The context is the data that the JS function gets from Laravel, for example the user. Give it
+with a callback, in `routes/veneer.php` or in the `boot()` method of a service provider:
+
+```php
+use Illuminate\Http\Request;
+use Veneer\Laravel\Facades\Veneer;
+
+Veneer::functionContext(fn (Request $request) => [
+    'user' => $request->user()?->only('id', 'name'),
+]);
+```
+
+The callback must give a JSON object (an array with string keys, a `stdClass` or an `Arrayable`
+object). With no callback, the context is `{}`. Another value, or an exception, gives 500
+`failed` and a log line, and Veneer sends no request to the sidecar.
+
 ## The client
 
 `Veneer::client()` gives a client with the config. You can also make one:
