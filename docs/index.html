@@ -271,7 +271,7 @@ img{max-width:100%;height:auto}
 .kb-row .kb-rungs li:last-child a{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
 </style><!-- /skillsaw:style -->
   </head>
-  <body class="kb"><!-- skillsaw:crumbs --><nav class="sk-crumbs" aria-label="Breadcrumb"><ol><li><a href="https://ember-workbench.dev/knowledge-base/">Ember Workbench</a></li></ol></nav><style>.sk-crumbs{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 0;font-size:13px;color:var(--muted)}.sk-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}.sk-crumbs li+li::before{content:"\203A";margin-right:4px;color:var(--muted)}.sk-crumbs a{color:var(--accent);text-decoration:none}.sk-crumbs a:hover{text-decoration:underline}.sk-crumbs [aria-current]{color:var(--muted)}</style><script type="application/json" class="sk-nav">{"here":"tree","kb":"#","groups":[{"title":"Plan","projects":[{"title":"Veneer: a downstream distribution of Ember","href":"#p-one-pager-2026-12-05-veneer","docs":[{"key":"one-pager/2026-12-05-veneer","label":"One-pager","title":"Veneer: a downstream distribution of Ember","href":"https://claude.ai/artifact/VoWY8yECQRVuKBomZBTpKF"}]},{"title":"Live demos with step-through explainers","href":"#p-one-pager-2026-12-06-veneer-demos","docs":[{"key":"one-pager/2026-12-06-veneer-demos","label":"One-pager","title":"Live demos with step-through explainers","href":"https://claude.ai/artifact/ETQDKK14FYy62PmvyWUANF"}]}]}]}</script><script type="application/json" class="sk-share">{"key":"tree","title":"Veneer knowledge base","publicBase":"https://ember-workbench.dev/veneer","links":[{"kind":"public","url":"https://ember-workbench.dev/veneer/docs/index.html"}]}</script><!-- /skillsaw:crumbs -->
+  <body class="kb"><!-- skillsaw:crumbs --><nav class="sk-crumbs" aria-label="Breadcrumb"><ol><li><a href="https://ember-workbench.dev/knowledge-base/">Ember Workbench</a></li></ol></nav><style>.sk-crumbs{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 0;font-size:13px;color:var(--muted)}.sk-crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}.sk-crumbs li+li::before{content:"\203A";margin-right:4px;color:var(--muted)}.sk-crumbs a{color:var(--accent);text-decoration:none}.sk-crumbs a:hover{text-decoration:underline}.sk-crumbs [aria-current]{color:var(--muted)}</style><script type="application/json" class="sk-nav">{"here":"tree","kb":"#","groups":[{"title":"Plan","projects":[{"title":"Veneer: a downstream distribution of Ember","href":"#p-one-pager-2026-12-05-veneer","docs":[{"key":"one-pager/2026-12-05-veneer","label":"One-pager","title":"Veneer: a downstream distribution of Ember","href":"https://claude.ai/artifact/VoWY8yECQRVuKBomZBTpKF"}]},{"title":"Live demos with step-through explainers","href":"#p-one-pager-2026-12-06-veneer-demos","docs":[{"key":"one-pager/2026-12-06-veneer-demos","label":"One-pager","title":"Live demos with step-through explainers","href":"https://claude.ai/artifact/ETQDKK14FYy62PmvyWUANF"}]},{"title":"Server functions","href":"#p-one-pager-2026-12-07-server-functions","docs":[{"key":"one-pager/2026-12-07-server-functions","label":"One-pager","title":"Server functions","href":"https://claude.ai/artifact/1gypC6jBH57yAfRMC4a8bY"}]}]}]}</script><script type="application/json" class="sk-share">{"key":"tree","title":"Veneer knowledge base","publicBase":"https://ember-workbench.dev/veneer","links":[{"kind":"public","url":"https://ember-workbench.dev/veneer/docs/index.html"}]}</script><!-- /skillsaw:crumbs -->
     <!-- `skillsaw tree build` writes this page from the pages and tree.json. Do not edit it: edit tree.json, then build. -->
     <div class="shell">
       <nav class="toc" aria-label="Pages"></nav>
@@ -279,7 +279,7 @@ img{max-width:100%;height:auto}
         <!-- For the readers of the index: the title, the summary and the meta of the page. -->
         <header hidden>
           <h1>Veneer knowledge base</h1>
-          <p class="lead">2 pages in 1 group.</p>
+          <p class="lead">3 pages in 1 group.</p>
           <dl class="meta">
             <div>
               <dt>Status</dt>
@@ -291,7 +291,7 @@ img{max-width:100%;height:auto}
             </div>
             <div>
               <dt>Last change</dt>
-              <dd data-meta="date">2026-12-06</dd>
+              <dd data-meta="date">2026-12-07</dd>
             </div>
           </dl>
         </header>
@@ -315,6 +315,16 @@ img{max-width:100%;height:auto}
 <div class="kb-row" data-kind="adr"><h3>Architecture decision records</h3><p class="kb-none">None yet</p></div>
 <div class="kb-row" data-kind="walkthrough"><h3>Walkthroughs</h3><p class="kb-none">None yet</p></div>
 </section>
+<section class="kb-pane" id="p-one-pager-2026-12-07-server-functions" aria-labelledby="p-one-pager-2026-12-07-server-functions-h">
+<p class="kb-path">Plan</p>
+<h2 id="p-one-pager-2026-12-07-server-functions-h">Server functions</h2>
+<p class="kb-tags"><span class="tag">In review</span><span>Joe Gaudet</span><span>Changed 2026-12-07</span></p>
+<p class="kb-lead">An Ember component calls a typed function that the host defines, as a React component calls a &quot;use server&quot; function.</p>
+<div class="kb-row" data-kind="one-pager"><h3>Feature one-pagers</h3><ul><li><a href="https://claude.ai/artifact/1gypC6jBH57yAfRMC4a8bY">Server functions</a> <span class="tag">In review</span><p>6 changes · 7 release steps · 6 risks · changed 2026-12-07.</p></li></ul></div>
+<div class="kb-row" data-kind="prd"><h3>Product requirements</h3><p class="kb-none">None yet</p></div>
+<div class="kb-row" data-kind="adr"><h3>Architecture decision records</h3><p class="kb-none">None yet</p></div>
+<div class="kb-row" data-kind="walkthrough"><h3>Walkthroughs</h3><p class="kb-none">None yet</p></div>
+</section>
         <section class="kb-pane" id="whats-new" aria-labelledby="whats-new-h">
           <h2 id="whats-new-h">What's new</h2>
           <p class="kb-note">The changes of the 30 days up to the newest change, newest first.</p>
@@ -329,7 +339,9 @@ img{max-width:100%;height:auto}
                 </tr>
               </thead>
               <tbody>
-                <tr><td>2026-12-06</td><td><a href="https://claude.ai/artifact/VoWY8yECQRVuKBomZBTpKF">Veneer: a downstream distribution of Ember</a></td><td>Joe Gaudet</td><td>Added islands, Head, rehydration, template strings, the typed router, withArgs, the codemod and the Workbench adoption table.</td></tr>
+                <tr><td>2026-12-07</td><td><a href="https://claude.ai/artifact/1gypC6jBH57yAfRMC4a8bY">Server functions</a></td><td>Joe Gaudet (agent)</td><td>Draft.</td></tr>
+<tr><td>2026-12-07</td><td><a href="https://claude.ai/artifact/1gypC6jBH57yAfRMC4a8bY">Server functions</a></td><td>Joe Gaudet (agent)</td><td>In review: the interview answers, 7 steps, and the demo 5 mock-up.</td></tr>
+<tr><td>2026-12-06</td><td><a href="https://claude.ai/artifact/VoWY8yECQRVuKBomZBTpKF">Veneer: a downstream distribution of Ember</a></td><td>Joe Gaudet</td><td>Added islands, Head, rehydration, template strings, the typed router, withArgs, the codemod and the Workbench adoption table.</td></tr>
 <tr><td>2026-12-06</td><td><a href="https://claude.ai/artifact/VoWY8yECQRVuKBomZBTpKF">Veneer: a downstream distribution of Ember</a></td><td>Joe Gaudet</td><td>Added the server support table, and an adapter for each server target of the Workbench projects. The gate tests each adapter against the real render sidecar.</td></tr>
 <tr><td>2026-12-06</td><td><a href="https://claude.ai/artifact/VoWY8yECQRVuKBomZBTpKF">Veneer: a downstream distribution of Ember</a></td><td>Joe Gaudet</td><td>Added the template syntax of the Polaris post: hash literals, the upstream array form and this.#private. Islands show their names in Ember Inspector.</td></tr>
 <tr><td>2026-12-06</td><td><a href="https://claude.ai/artifact/VoWY8yECQRVuKBomZBTpKF">Veneer: a downstream distribution of Ember</a></td><td>Joe Gaudet</td><td>Added token auth on the render sidecar, the benchmark against FastBoot 6, and the tooling spike. The spike has a hook for each tool, the risks and a release step.</td></tr>
@@ -348,7 +360,7 @@ img{max-width:100%;height:auto}
             </table>
           </div>
         </section>
-        <p class="foot">Built by skillsaw from 2 pages and tree.json.</p>
+        <p class="foot">Built by skillsaw from 3 pages and tree.json.</p>
       </main>
     </div>
     <!-- skillsaw:script --><script>

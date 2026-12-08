@@ -1,0 +1,29 @@
+{
+  "issues": {},
+  "items": {},
+  "pages": {
+    "one-pager/2026-12-05-veneer": {
+      "kind": "one-pager",
+      "onePager": null,
+      "path": "docs/one-pagers/2026-12-05-veneer/index.html",
+      "title": "Veneer: a downstream distribution of Ember",
+      "tracker": null
+    },
+    "one-pager/2026-12-06-veneer-demos": {
+      "kind": "one-pager",
+      "onePager": null,
+      "path": "docs/one-pagers/2026-12-06-veneer-demos/index.html",
+      "title": "Live demos with step-through explainers",
+      "tracker": null
+    },
+    "one-pager/2026-12-07-server-functions": {
+      "kind": "one-pager",
+      "onePager": null,
+      "path": "docs/one-pagers/2026-12-07-server-functions/index.html",
+      "title": "Server functions",
+      "tracker": null
+    }
+  },
+  "tracker": null,
+  "version": 1
+}

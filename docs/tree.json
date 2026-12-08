@@ -14,6 +14,9 @@
     },
     "one-pager/2026-12-06-veneer-demos": {
       "group": "plan"
+    },
+    "one-pager/2026-12-07-server-functions": {
+      "group": "plan"
     }
   },
   "published": {
@@ -32,6 +35,10 @@
     "tree": {
       "url": "https://claude.ai/artifact/2hUS897QQJTNF5qVgHWJS7",
       "hash": "c0da6f6a7b863b8f44824ca4353799639435a8750fa432e1fa13f9e753173334"
+    },
+    "one-pager/2026-12-07-server-functions": {
+      "url": "https://claude.ai/artifact/1gypC6jBH57yAfRMC4a8bY",
+      "hash": "3b995866ed850ee987b065a53cad354c2aafa511038e959a80559a5c04bc7df6"
     }
   },
   "up": {
