@@ -6,6 +6,8 @@ import { template } from '@ember/template-compiler/runtime'
 import { islandMarkup } from '@veneer-ts/ssr'
 import { bootIslands } from '@veneer-ts/ember'
 import { openPage, type Page } from './support/dom'
+import { harnessEnv } from './support/harness-env'
+import { IslandHarness } from './support/harnesses'
 import { componentTree, node } from './support/render-tree'
 
 // A version of Ember that the island name shim does not support.
@@ -42,9 +44,8 @@ describe('bootIslands on a version that the island name shim does not support', 
     await app.boot()
     owner = app.buildInstance()
     const handle = bootIslands({ islands: { Card }, owner })
-    expect(page.document.querySelector('[data-veneer-root]')!.innerHTML).toBe(
-      '<article>Hi</article>',
-    )
+    const card = await new IslandHarness(harnessEnv(page)).named('Card')
+    await card.content.should.equal('Hi')
     // The name of ember-source 7.4.2 without the shim: see src/island-names.ts.
     expect(componentTree(owner)).toEqual([node('{ROOT}')])
     handle.destroy()
