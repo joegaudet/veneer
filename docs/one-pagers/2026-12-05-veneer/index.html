@@ -477,6 +477,7 @@ img{max-width:100%;height:auto}
 <section id="infrastructure">
   <h2>Infrastructure changes</h2>
   <p>Each host app runs one render sidecar: a Node or Bun process next to the Rails or Django server. A small app can embed the renderer with mini_racer (Ruby) or py_mini_racer (Python).</p>
+  <p>The host can send its trace context to the sidecar with the W3C headers <code>traceparent</code> and <code>tracestate</code>. Each client (Node, Ruby, Python, PHP) writes them from the active OpenTelemetry context when the app has the OpenTelemetry API of its language. The sidecar runs each render, island and function call in one span (<code>veneer.render</code>, <code>veneer.island</code>, <code>veneer.function</code>), a child of the span of the host. The packages use the API only: no SDK, no exporter and no new runtime dependency. <code>@opentelemetry/api</code> is an optional peer dependency of <code>@veneer-ts/ssr</code>, and only the entry <code>@veneer-ts/ssr/otel</code> imports it. Two parts are not built yet for the sidecar: a tracer provider for the <code>veneer-sidecar</code> CLI, and the context of each app instance in concurrent renders. Two parts are not built yet for the page: a <code>traceparent</code> meta tag, and the trace context in the <code>RenderRequest</code>.</p>
   <h3 id="servers">Server support</h3>
   <p>Veneer supports each server target that another Workbench project supports. A Ruby, Python or PHP host calls the render sidecar over HTTP. A Node host renders in its own process with <code>createEmberRenderer</code>, or calls a sidecar. Each adapter renders pages and islands, and falls back to the client render when the sidecar is down.</p>
   <div class="table-wrap"><table>
@@ -539,6 +540,7 @@ img{max-width:100%;height:auto}
       <tr><td>2026-12-06</td><td>Joe Gaudet</td><td>Added the server support table, and an adapter for each server target of the Workbench projects. The gate tests each adapter against the real render sidecar.</td></tr>
       <tr><td>2026-12-06</td><td>Joe Gaudet</td><td>Added the template syntax of the Polaris post: hash literals, the upstream array form and <code>this.#private</code>. Islands show their names in Ember Inspector.</td></tr>
       <tr><td>2026-12-06</td><td>Joe Gaudet</td><td>Added token auth on the render sidecar, the benchmark against FastBoot 6, and the tooling spike. The spike has a hook for each tool, the risks and a release step.</td></tr>
+      <tr><td>2026-12-11</td><td>Joe Gaudet (agent)</td><td>Added the trace context of the hop from the host to the sidecar. Each client sends the W3C headers, and the sidecar makes one OpenTelemetry span for each request.</td></tr>
     </tbody>
   </table></div>
 </section>

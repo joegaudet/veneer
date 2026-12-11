@@ -344,6 +344,11 @@ With a `token`, each request of the two clients (also `healthy()`) has the heade
 character that is not visible ASCII raises `ValueError`. The clients do not read `VENEER_TOKEN`:
 `config.client()` and `config.async_client()` give them the token of the config.
 
+When the environment has the OpenTelemetry API (the package `opentelemetry-api`), each POST of
+the two clients has the W3C headers `traceparent` and `tracestate` of the active context. The
+sidecar then makes its span a child of the span of the host. The package has no dependency on
+OpenTelemetry: with no OpenTelemetry, or with no active span, the clients send no trace header.
+
 ## The token
 
 Give the same token to the sidecar and to the Python app. Use a token of 32 or more visible ASCII

@@ -80,6 +80,7 @@ export {
   type SidecarClient,
   type SidecarClientOptions,
 } from './client.js'
+export type { Telemetry, TelemetrySpan } from './telemetry.js'
 export {
   isRendererUnavailable,
   RendererUnavailableError,

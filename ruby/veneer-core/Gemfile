@@ -10,4 +10,7 @@ group :development, :test do
   gem "rack", ENV.fetch("RACK_VERSION", ">= 2.2")
   gem "minitest", "~> 5.20"
   gem "rake", "~> 13.0"
+  # The tests of Veneer::TraceContext. The gem itself does not load OpenTelemetry: it uses the
+  # API only when the app has loaded it.
+  gem "opentelemetry-api", "~> 1.0", require: false
 end

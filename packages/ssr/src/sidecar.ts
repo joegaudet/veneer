@@ -4,6 +4,7 @@ import type { Render, RenderIsland } from './contract.js'
 import { FunctionCallError, functionResultJson, parseForwardedCall } from './functions.js'
 import { parseIslandRequest, parseRenderRequest, RenderRequestError } from './parse.js'
 import { functionCaller, type FunctionCaller } from './server-function.js'
+import { traceHeaders, type Telemetry, type TelemetrySpan } from './telemetry.js'
 
 export interface SidecarOptions {
   /** The renderer, for example `createEmberRenderer({ app })`. */
@@ -44,6 +45,21 @@ export interface SidecarOptions {
    * token, each host that can connect can render. `functions` needs a token.
    */
   token?: string
+  /**
+   * The telemetry: `otelTelemetry()` of `@veneer-ts/ssr/otel`. Each request of `/render`,
+   * `/island` and `/function` then runs in one span (`veneer.render`, `veneer.island`,
+   * `veneer.function`), a child of the `traceparent` header of the host. The span has the path
+   * of the page, or the name of the island or of the function: no props, no args and no HTML.
+   * Without it, the sidecar makes no span.
+   */
+  telemetry?: Telemetry
+}
+
+/** The name of the span of each path. A name has no id and no URL. */
+const SPAN_NAMES: Record<string, string> = {
+  '/render': 'veneer.render',
+  '/island': 'veneer.island',
+  '/function': 'veneer.function',
 }
 
 class BodyTooLarge extends Error {}
@@ -101,7 +117,7 @@ function functionRoute(
   timeoutMs: number,
   maxRunning: number,
   onError: (error: unknown) => void,
-): (json: unknown) => Promise<FunctionAnswer> {
+): (json: unknown, span?: TelemetrySpan) => Promise<FunctionAnswer> {
   let running = 0
   // The place of a call is free when its run ends, not when the answer goes out.
   const limit = (name: string, aborter: AbortController) => (run: Promise<unknown>) => {
@@ -120,7 +136,7 @@ function functionRoute(
     })
     return Promise.race([run, late]).finally(() => clearTimeout(timer))
   }
-  return async json => {
+  return async (json, span) => {
     let call
     try {
       call = parseForwardedCall(json)
@@ -129,6 +145,7 @@ function functionRoute(
       throw error
     }
     const { name, args, context } = call
+    span?.setAttribute('veneer.function.name', name)
     if (running >= maxRunning) {
       onError(
         new Error(
@@ -179,11 +196,21 @@ export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
   const authorized = options.token === undefined ? () => true : tokenCheck(options.token)
   const limit = options.maxBodyBytes ?? 1_000_000
   const onError = options.onError ?? ((error: unknown) => console.error('veneer-sidecar:', error))
-  const { render, renderIsland } = options
-  const routes: Record<string, (json: unknown) => Promise<unknown>> = {
-    '/render': json => render(parseRenderRequest(json)),
+  const { render, renderIsland, telemetry } = options
+  const routes: Record<string, (json: unknown, span?: TelemetrySpan) => Promise<unknown>> = {
+    '/render': (json, span) => {
+      const request = parseRenderRequest(json)
+      // The path only: the query can have data of the user.
+      span?.setAttribute('url.path', request.url.split(/[?#]/)[0]!)
+      return render(request)
+    },
   }
-  if (renderIsland) routes['/island'] = json => renderIsland(parseIslandRequest(json))
+  if (renderIsland)
+    routes['/island'] = (json, span) => {
+      const request = parseIslandRequest(json)
+      span?.setAttribute('veneer.island.name', request.name)
+      return renderIsland(request)
+    }
   const callFunction =
     options.functions &&
     functionRoute(
@@ -209,30 +236,42 @@ export function createSidecarHandler(options: SidecarOptions): SidecarHandler {
       return send(response, 404, { error: 'not found' })
     if (request.method !== 'POST') return send(response, 405, { error: 'use POST' })
 
-    let text: string
-    try {
-      text = await readBody(request, limit)
-    } catch (error) {
-      if (error instanceof BodyTooLarge)
-        return send(response, 413, { error: 'the body is too large' })
-      throw error
+    /** Reads the body and sends the answer of the route. */
+    const answer = async (span?: TelemetrySpan): Promise<void> => {
+      span?.setAttribute('http.request.method', 'POST')
+      span?.setAttribute('http.route', path)
+      let text: string
+      try {
+        text = await readBody(request, limit)
+      } catch (error) {
+        if (error instanceof BodyTooLarge)
+          return send(response, 413, { error: 'the body is too large' })
+        throw error
+      }
+      let json: unknown
+      try {
+        json = JSON.parse(text)
+      } catch {
+        return send(response, 400, { error: 'the body is not JSON' })
+      }
+      if (!route) return sendText(response, ...(await callFunction!(json, span)))
+      try {
+        send(response, 200, await route(json, span))
+      } catch (error) {
+        if (error instanceof RenderRequestError)
+          return send(response, 400, { error: error.message })
+        if (path === '/island' && isIslandNotFound(error))
+          return send(response, 404, { error: error.message })
+        onError(error)
+        send(response, 500, { error: 'the render failed' })
+      }
     }
-    let json: unknown
-    try {
-      json = JSON.parse(text)
-    } catch {
-      return send(response, 400, { error: 'the body is not JSON' })
-    }
-    if (!route) return sendText(response, ...(await callFunction!(json)))
-    try {
-      send(response, 200, await route(json))
-    } catch (error) {
-      if (error instanceof RenderRequestError) return send(response, 400, { error: error.message })
-      if (path === '/island' && isIslandNotFound(error))
-        return send(response, 404, { error: error.message })
-      onError(error)
-      send(response, 500, { error: 'the render failed' })
-    }
+    if (!telemetry) return answer()
+    // The telemetry gets the trace headers only: not the token and not a header of the app.
+    await telemetry.serverSpan(SPAN_NAMES[path]!, traceHeaders(request.headers), async span => {
+      await answer(span)
+      return response.statusCode
+    })
   }
 }
 

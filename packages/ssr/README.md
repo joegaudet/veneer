@@ -157,8 +157,44 @@ curl -X POST http://127.0.0.1:4300/island \
 ```
 
 `VENEER_PORT` and `VENEER_HOST` set the defaults of `--port` and `--host`.
-`createSidecar({ render, renderIsland?, functions?, token? })` gives the same server, for a Node
-host.
+`createSidecar({ render, renderIsland?, functions?, token?, telemetry? })` gives the same server,
+for a Node host.
+
+### The trace context (OpenTelemetry)
+
+The host can send its trace context to the sidecar with the W3C headers `traceparent` and
+`tracestate`. The sidecar then runs each render, island and function call in one span, a child of
+the span of the host. `@opentelemetry/api` is an optional peer dependency: only
+`@veneer-ts/ssr/otel` imports it. The package has no SDK and no exporter, so with no SDK in the
+process each call does nothing.
+
+```js
+import { createSidecar, createSidecarClient } from '@veneer-ts/ssr'
+import { otelTelemetry } from '@veneer-ts/ssr/otel'
+
+// The host: each request of the client has the trace headers of the active context.
+const client = createSidecarClient({ url, token, telemetry: otelTelemetry() })
+// The sidecar: one span for each request.
+const server = createSidecar({ render, token, telemetry: otelTelemetry() })
+```
+
+| Path        | Span              | Attribute of the span                 |
+| ----------- | ----------------- | ------------------------------------- |
+| `/render`   | `veneer.render`   | `url.path`: the path, with no query   |
+| `/island`   | `veneer.island`   | `veneer.island.name`                  |
+| `/function` | `veneer.function` | `veneer.function.name`, in kebab case |
+
+- Each span is a server span of the tracer `@veneer-ts/ssr` (`TRACER_NAME`). It also has
+  `http.request.method`, `http.route` and `http.response.status_code`. A 5xx answer makes it an
+  error span with `error.type`. No span has the props, the args, the context, the HTML or the
+  message of an error.
+- The sidecar gives OpenTelemetry the two trace headers only: not the `Authorization` header.
+  The client takes only the two trace headers from OpenTelemetry.
+- `/health`, a 401, a 404 and a 405 make no span.
+- The `veneer-sidecar` CLI uses `otelTelemetry()` when the app has `@opentelemetry/api`. The CLI
+  starts no SDK: load one before it, for example with `node --import ./otel-setup.js`.
+- The Ruby, Python and Laravel clients send the same headers when the app has the OpenTelemetry
+  API of its language. `tests/fixtures/trace-context.json` has the cases that each client runs.
 
 ### JS server functions for a Ruby, Python or PHP host
 
@@ -307,16 +343,17 @@ const { render, renderIsland } = createSidecarClient({ url: 'http://127.0.0.1:43
 
 ### The sidecar client
 
-`createSidecarClient({ url?, timeout?, fetch?, token? })` gives
+`createSidecarClient({ url?, timeout?, fetch?, token?, telemetry? })` gives
 `{ render, renderIsland, healthy }`.
 It is the Node form of `Veneer::Client` (Rails) and `veneer_django.client` (Django).
 
-| Option    | Default                 | Description                                                           |
-| --------- | ----------------------- | --------------------------------------------------------------------- |
-| `url`     | `http://127.0.0.1:4300` | The URL of the sidecar (`DEFAULT_SIDECAR_URL`). An http or https URL. |
-| `timeout` | `2000`                  | The time limit of each request, in milliseconds.                      |
-| `fetch`   | the global `fetch`      | The fetch function.                                                   |
-| `token`   | none                    | The token of the sidecar. The client sends `Authorization: Bearer`.   |
+| Option      | Default                 | Description                                                           |
+| ----------- | ----------------------- | --------------------------------------------------------------------- |
+| `url`       | `http://127.0.0.1:4300` | The URL of the sidecar (`DEFAULT_SIDECAR_URL`). An http or https URL. |
+| `timeout`   | `2000`                  | The time limit of each request, in milliseconds.                      |
+| `fetch`     | the global `fetch`      | The fetch function.                                                   |
+| `token`     | none                    | The token of the sidecar. The client sends `Authorization: Bearer`.   |
+| `telemetry` | none                    | `otelTelemetry()`: see "The trace context (OpenTelemetry)".           |
 
 - `render(request)` posts to `POST /render`. `renderIsland(request)` posts to `POST /island`.
   `healthy()` is true when `GET /health` answers 200. It does not throw.

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -71,6 +71,39 @@ describe('veneer-sidecar', () => {
     expect(result.body).toBe(
       '<main><article><h1>From Rails</h1><ul class="tags"><li>a</li><li>b</li></ul></article></main>',
     )
+  }, 20_000)
+
+  it('makes a span for a render, a child of the traceparent header, with an SDK from --import', async () => {
+    // The CLI uses `@opentelemetry/api` when the app has it. The fixture is the SDK of the
+    // process: it writes each span that ends to stderr.
+    const preload = new URL('./fixtures/otel-preload.mjs', import.meta.url).href
+    const { url, output } = await start([app, '--port', '0'], {
+      NODE_OPTIONS: `--import ${preload}`,
+    })
+    const response = await fetch(`${url}/render`, {
+      method: 'POST',
+      headers: { traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01' },
+      body: JSON.stringify({ url: '/posts/3?draft=1', props: { post: { title: 'T', tags: [] } } }),
+    })
+    expect(response.status).toBe(200)
+    // The span ends after the answer goes out.
+    const line = await vi.waitFor(() => {
+      const match = /^span (.*)$/m.exec(output())
+      if (!match) throw new Error(`no span in the output: ${output()}`)
+      return match[1]!
+    })
+    expect(JSON.parse(line)).toEqual({
+      name: 'veneer.render',
+      scope: '@veneer-ts/ssr',
+      traceId: '0af7651916cd43dd8448eb211c80319c',
+      parentSpanId: 'b7ad6b7169203331',
+      attributes: {
+        'http.request.method': 'POST',
+        'http.route': '/render',
+        'http.response.status_code': 200,
+        'url.path': '/posts/3',
+      },
+    })
   }, 20_000)
 
   it('answers 500 when a route template throws, and keeps running', async () => {

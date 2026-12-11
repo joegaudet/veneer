@@ -1,6 +1,7 @@
 import type { IslandResult, Render, RenderIsland, RenderResult } from './contract.js'
 import { RendererUnavailableError, RenderRefusedError } from './errors.js'
 import { badIslandName, ISLAND_NAME, isPlainObject } from './island.js'
+import { traceHeaders, type Telemetry } from './telemetry.js'
 
 /** The URL of the sidecar when the options have none: the default of Rails and Django. */
 export const DEFAULT_SIDECAR_URL = 'http://127.0.0.1:4300'
@@ -19,6 +20,13 @@ export interface SidecarClientOptions {
    * give it the token, for example `process.env.VENEER_TOKEN` or a secret of the Worker.
    */
   token?: string
+  /**
+   * The telemetry: `otelTelemetry()` of `@veneer-ts/ssr/otel`. Each request of `/render` and
+   * `/island` then has the W3C headers `traceparent` and `tracestate` of the active
+   * OpenTelemetry context, so the span of the sidecar is a child of the span of the host.
+   * Without it, and with no active span, the requests have no trace header.
+   */
+  telemetry?: Telemetry
 }
 
 /** A renderer and an island renderer that call a sidecar over HTTP. */
@@ -53,6 +61,15 @@ export function createSidecarClient(options: SidecarClientOptions = {}): Sidecar
   const fetch = options.fetch ?? globalThis.fetch
   const token = clientToken(options.token)
   const authorization: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {}
+  const { telemetry } = options
+
+  /** The trace headers of the active context. Only these two headers come from the telemetry. */
+  function trace(): Record<string, string> {
+    if (!telemetry) return {}
+    const carrier: Record<string, string> = {}
+    telemetry.inject(carrier)
+    return traceHeaders(carrier)
+  }
 
   /** Sends one request. A failure with no answer throws a `RendererUnavailableError`. */
   async function send(path: string, init: RequestInit): Promise<{ status: number; text: string }> {
@@ -83,7 +100,12 @@ export function createSidecarClient(options: SidecarClientOptions = {}): Sidecar
   async function post(path: string, payload: unknown): Promise<unknown> {
     const { status, text } = await send(path, {
       method: 'POST',
-      headers: { ...authorization, 'content-type': 'application/json', accept: 'application/json' },
+      headers: {
+        ...trace(),
+        ...authorization,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
       body: JSON.stringify(payload),
     })
     if (status >= 200 && status < 300) {

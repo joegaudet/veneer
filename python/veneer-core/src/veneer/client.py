@@ -21,6 +21,7 @@ from typing import Any
 from .errors import RenderError, Unavailable
 from .islands import island_name, island_props
 from .state import Encoder, to_json
+from .tracecontext import trace_headers
 
 #: The default URL of the render sidecar. The env var `VENEER_URL` replaces it in `Config`.
 DEFAULT_SIDECAR_URL = "http://127.0.0.1:4300"
@@ -65,6 +66,9 @@ class Client:
 
     The client does not use the proxy of the env vars (`HTTP_PROXY`): the sidecar is on a
     private address next to the host, so a proxy must not get the props.
+
+    When the environment has the OpenTelemetry API, each POST has the headers `traceparent` and
+    `tracestate` of the active context (`veneer.tracecontext`).
     """
 
     def __init__(
@@ -151,6 +155,7 @@ class Client:
             endpoint(self.url, path),
             data=data.encode("utf-8") if isinstance(data, str) else data,
             headers={
+                **trace_headers(),
                 **self._headers,
                 "content-type": "application/json",
                 "accept": "application/json",

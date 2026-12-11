@@ -26,6 +26,7 @@ from .client import (
 )
 from .errors import Unavailable
 from .state import Encoder, to_json
+from .tracecontext import trace_headers
 
 
 class AsyncClient:
@@ -96,6 +97,8 @@ class AsyncClient:
         url = endpoint(self.url, path)
         headers = dict(self._headers)
         if data is not None:
+            # The trace context of the host, for each render, island and function call.
+            headers = {**trace_headers(), **headers}
             headers.update({"content-type": "application/json", "accept": "application/json"})
         try:
             async with httpx.AsyncClient(timeout=self.timeout, trust_env=False) as http:

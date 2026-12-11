@@ -21,7 +21,9 @@ classifiers = [
 async = ["httpx>=0.27"]
 # The server functions (`veneer.functions`): Pydantic makes the JSON Schema of the manifest.
 functions = ["pydantic>=2.7"]
-test = ["httpx>=0.27", "pydantic>=2.7", "pytest>=8", "ruff>=0.6"]
+# opentelemetry-api is for the tests of `veneer.tracecontext`. The package has no dependency on
+# it: it uses the API only when the environment has it.
+test = ["httpx>=0.27", "opentelemetry-api>=1.0", "pydantic>=2.7", "pytest>=8", "ruff>=0.6"]
 
 [project.urls]
 Homepage = "https://ember-workbench.dev/veneer/"

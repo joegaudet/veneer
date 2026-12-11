@@ -21,6 +21,7 @@ import { parseArgs } from 'node:util'
 import { checkToken, isLoopbackHost, TOKEN_ENV } from './auth.js'
 import type { HookData } from './hooks.js'
 import { createSidecar, functionManifest, type Render, type RenderIsland } from './index.js'
+import type { Telemetry } from './telemetry.js'
 
 const usage =
   'usage: veneer-sidecar <module> [--port 4300] [--host 127.0.0.1] [--token-file <path>] [--allow-no-token]\n' +
@@ -161,8 +162,25 @@ async function loadFunctions(path: string): Promise<Record<string, unknown>> {
 }
 const functions = values.functions === undefined ? undefined : await loadFunctions(values.functions)
 
+/**
+ * The telemetry of the sidecar, when the app has `@opentelemetry/api` (an optional peer
+ * dependency of this package). The spans go nowhere until the process has an OpenTelemetry SDK,
+ * for example from `node --import`.
+ */
+async function loadTelemetry(): Promise<Telemetry | undefined> {
+  try {
+    return (await import('./otel.js')).otelTelemetry()
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ERR_MODULE_NOT_FOUND')
+      return undefined
+    throw error
+  }
+}
+const telemetry = await loadTelemetry()
+
 const server = createSidecar({
   render: module.render as Render,
+  ...(telemetry ? { telemetry } : {}),
   ...(module.renderIsland ? { renderIsland: module.renderIsland as RenderIsland } : {}),
   ...(functions ? { functions, functionTimeoutMs, maxRunningFunctions } : {}),
   ...(token === undefined ? {} : { token }),

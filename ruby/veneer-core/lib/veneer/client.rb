@@ -3,6 +3,7 @@
 require "json"
 require "net/http"
 require "uri"
+require_relative "trace_context"
 
 module Veneer
   # Sends render requests to the render sidecar (packages/ssr/src/sidecar.ts) over HTTP. The
@@ -18,6 +19,9 @@ module Veneer
   #
   # With a token, each request has the header "Authorization: Bearer TOKEN". No error message
   # and no log line has the token, and #inspect does not show it.
+  #
+  # When the app has loaded the OpenTelemetry API, each POST has the headers "traceparent" and
+  # "tracestate" of the active context (Veneer::TraceContext).
   class Client
     # The errors of a connection. Each one makes the sidecar unavailable.
     # Net::OpenTimeout, Net::ReadTimeout and Net::WriteTimeout are kinds of Timeout::Error.
@@ -136,6 +140,8 @@ module Veneer
       if body
         request["content-type"] = "application/json"
         request.body = body
+        # The trace context of the host, for each render, island and function call.
+        TraceContext.headers.each { |name, value| request[name] = value }
       end
       connection(uri).start { |http| http.request(request) }
     rescue Timeout::Error => error

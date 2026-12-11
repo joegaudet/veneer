@@ -445,6 +445,11 @@ With a token, each request (also `healthy()`) has the header `Authorization: Bea
 token with a character that is not visible ASCII throws `InvalidArgumentException`, and the
 message does not show it.
 
+When the app has the OpenTelemetry API (the package `open-telemetry/api`), each POST of the
+client has the W3C headers `traceparent` and `tracestate` of the active context. The sidecar then
+makes its span a child of the span of the host. The package has no dependency on OpenTelemetry:
+with no OpenTelemetry, or with no SDK, the client sends no trace header.
+
 ## The token
 
 Give the same token to the sidecar and to Laravel. Use a token of 32 or more visible ASCII

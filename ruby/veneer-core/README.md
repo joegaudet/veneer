@@ -461,6 +461,11 @@ The default of `token:` is `Veneer.config.token`. With a token, each request (al
 `healthy?`) has the header `Authorization: Bearer TOKEN`. A token that is not a String of
 visible ASCII characters raises `ArgumentError`, and the message does not show it.
 
+When the app has loaded the OpenTelemetry API (the gem `opentelemetry-api`), each POST of the
+client has the W3C headers `traceparent` and `tracestate` of the active context. The sidecar then
+makes its span a child of the span of the host. The gem has no dependency on OpenTelemetry: with
+no OpenTelemetry, or with no SDK, the client sends no trace header.
+
 ## The token
 
 Give the same token to the sidecar and to the Ruby app. Use a token of 32 or more visible ASCII

@@ -1,0 +1,36 @@
+[
+  {
+    "name": "a sampled span",
+    "span": {
+      "traceId": "0af7651916cd43dd8448eb211c80319c",
+      "spanId": "b7ad6b7169203331",
+      "sampled": true,
+      "tracestate": ""
+    },
+    "headers": { "traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01" }
+  },
+  {
+    "name": "a span that is not sampled",
+    "span": {
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "spanId": "00f067aa0ba902b7",
+      "sampled": false,
+      "tracestate": ""
+    },
+    "headers": { "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00" }
+  },
+  {
+    "name": "a span with a trace state",
+    "span": {
+      "traceId": "0af7651916cd43dd8448eb211c80319c",
+      "spanId": "00f067aa0ba902b7",
+      "sampled": true,
+      "tracestate": "congo=t61rcWkgMzE,rojo=00f067aa0ba902b7"
+    },
+    "headers": {
+      "traceparent": "00-0af7651916cd43dd8448eb211c80319c-00f067aa0ba902b7-01",
+      "tracestate": "congo=t61rcWkgMzE,rojo=00f067aa0ba902b7"
+    }
+  },
+  { "name": "no active span", "span": null, "headers": {} }
+]

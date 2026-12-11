@@ -24,6 +24,9 @@ use stdClass;
  * The client does not use the HTTP proxy of the environment (http_proxy, HTTP_PROXY): the
  * sidecar is on a private address.
  *
+ * When the app has the OpenTelemetry API, each POST has the headers "traceparent" and
+ * "tracestate" of the active context (TraceContext).
+ *
  * With a token, each request has the header "Authorization: Bearer TOKEN". No message of an
  * error and no log line has the token. A stack trace does not show it (#[\SensitiveParameter]),
  * and print_r() and var_dump() do not show it (__debugInfo()).
@@ -152,7 +155,7 @@ final class Client
     public function callFunction(string $name, stdClass $args, array|stdClass $context): array
     {
         $body = Json::stringify(['name' => $name, 'args' => $args, 'context' => $context]);
-        $response = $this->send(fn (PendingRequest $request) => $request->withBody($body, 'application/json')->post($this->sidecarUrl.'/function'));
+        $response = $this->send(fn (PendingRequest $request) => $request->withHeaders(TraceContext::headers())->withBody($body, 'application/json')->post($this->sidecarUrl.'/function'));
 
         return [$response->status(), $response->body()];
     }
@@ -177,7 +180,7 @@ final class Client
     private function post(string $path, array $payload): mixed
     {
         $body = Json::stringify($payload);
-        $response = $this->send(fn (PendingRequest $request) => $request->withBody($body, 'application/json')->post($this->sidecarUrl.$path));
+        $response = $this->send(fn (PendingRequest $request) => $request->withHeaders(TraceContext::headers())->withBody($body, 'application/json')->post($this->sidecarUrl.$path));
         $status = $response->status();
         if ($status === 200) {
             try {
