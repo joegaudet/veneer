@@ -81,3 +81,43 @@ test('add head islands copies the files into app/veneer and records them in vene
   assert.match(out.join(''), /Created app\/veneer\/ember\/head\.ts/)
 })
 
+// The docs name the items of this registry: each `add` command in the site, the guide page and
+// the READMEs names an item, and the guide page lists each item.
+const repo = join(pkg, '../..')
+const DOCS = [
+  'docs/site/index.html',
+  'docs/site/guide/copy/index.html',
+  'README.md',
+  'packages/codemod/README.md',
+]
+/**
+ * The text of a page. The site highlights each code block with a span for each token, so the
+ * tags go. The end of an inline code ends a command.
+ */
+const textOf = file =>
+  readFileSync(join(repo, file), 'utf8')
+    .replace(/<\/code\s*>/g, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&#x3C;|&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+
+/** The items of each `npx @veneer-ts/codemod add <items>` command of a text. */
+const addCommands = text =>
+  [...text.matchAll(/@veneer-ts\/codemod(?:@[\w.-]+)? add((?:[ \t]+[a-z][\w-]*)+)/g)].map(match =>
+    match[1].trim().split(/\s+/),
+  )
+
+test('each add command of the docs names an item of the registry', () => {
+  for (const file of DOCS) {
+    const commands = addCommands(textOf(file))
+    assert.ok(commands.length > 0, `${file} has no add command`)
+    for (const names of commands)
+      for (const name of names) assert.ok(manifest.items[name], `${file}: add ${names.join(' ')}`)
+  }
+})
+
+test('the guide page has an add command for each item of the registry', () => {
+  const named = addCommands(textOf('docs/site/guide/copy/index.html')).flat()
+  for (const name of Object.keys(manifest.items))
+    assert.ok(named.includes(name), `the guide has no "add ${name}"`)
+})

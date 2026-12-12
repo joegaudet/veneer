@@ -107,10 +107,16 @@
             <a class="button" href="docs/index.html">Read the plan</a>
             <a class="button ghost" href="https://github.com/joegaudet/veneer">GitHub</a>
           </div>
-          <p class="install">
-            <span aria-hidden="true">$</span><code>pnpm add @veneer-ts/ssr</code
-            ><span class="note">Not on npm yet</span>
-          </p>
+          <div class="installs">
+            <p class="install">
+              <span aria-hidden="true">$</span><code>pnpm add @veneer-ts/ssr</code
+              ><span class="note">Not on npm yet</span>
+            </p>
+            <p class="install">
+              <span aria-hidden="true">$</span><code>npx @veneer-ts/codemod add head</code
+              ><span class="note">Or copy the source in, and own it</span>
+            </p>
+          </div>
         </div>
 
         <figure class="hero-art">
@@ -528,6 +534,170 @@
               <a class="demo-link" href="demos/args-context/index.html">See the live demo</a>
             </li>
           </ul>
+          <h3 id="copy">Or copy the source in</h3>
+          <p>
+            As with shadcn/ui, you can own the code.
+            <code>npx @veneer-ts/codemod add islands</code> copies the source of
+            <code>bootIslands</code> into your app, so that you can change how the islands boot. It
+            also copies the shim that gives each island root its name in Ember Inspector. The copy
+            imports only Ember, and it reads the island markup that each host adapter writes.
+          </p>
+          <ul class="cards">
+            <li class="card">
+              <h3>Copy it in</h3>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="bash"
+                  ><code><span class="line"><span style="color:#FFB757">$</span><span style="color:#ADDCFF"> npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span></span>
+<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/islands.ts</span></span>
+<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/island-names.ts</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="bash"
+                  ><code><span class="line"><span style="color:#FFB757">$</span><span style="color:#ADDCFF"> npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span></span>
+<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/islands.ts</span></span>
+<span class="line"><span style="color:#FFB757">Created</span><span style="color:#ADDCFF"> app/veneer/ember/island-names.ts</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
+            </li>
+            <li class="card">
+              <h3>Your copy, in your app</h3>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#BDC4CC">// app/islands.ts: the script of the page</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { bootIslands } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './veneer/ember/islands'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> PostCard </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './components/post-card'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#DBB7FF">bootIslands</span><span style="color:#F0F3F6">({ islands: { PostCard } })</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="ts"
+                  ><code><span class="line"><span style="color:#BDC4CC">// app/islands.ts: the script of the page</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> { bootIslands } </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './veneer/ember/islands'</span></span>
+<span class="line"><span style="color:#FF9492">import</span><span style="color:#F0F3F6"> PostCard </span><span style="color:#FF9492">from</span><span style="color:#ADDCFF"> './components/post-card'</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#DBB7FF">bootIslands</span><span style="color:#F0F3F6">({ islands: { PostCard } })</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
+            </li>
+          </ul>
+          <p>
+            The <code>veneer</code> CLI has the <code>add</code> command of shadcn/ui, with its
+            options. It copies four items: <code>head</code> (<code>&lt;Head&gt;</code>),
+            <code>islands</code>, <code>with-args</code> (<code>withArgs</code>) and
+            <code>query-params</code>. Each item imports only Ember, so the CLI installs no npm
+            package. To update a copy, run <code>add</code> again. It shows what changed, and it
+            updates the copies that you did not change. It does not overwrite a change of yours
+            without a question.
+          </p>
+          <ul class="cards">
+            <li class="card">
+              <h3>Update a copy</h3>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="bash"
+                  ><code><span class="line"><span style="color:#BDC4CC"># Copy it in</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span></span>
+<span class="line"><span style="color:#BDC4CC"># Later: what changed</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span><span style="color:#91CBFF"> --diff</span></span>
+<span class="line"><span style="color:#BDC4CC"># Take the new version</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span><span style="color:#91CBFF"> --overwrite</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="bash"
+                  ><code><span class="line"><span style="color:#BDC4CC"># Copy it in</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span></span>
+<span class="line"><span style="color:#BDC4CC"># Later: what changed</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span><span style="color:#91CBFF"> --diff</span></span>
+<span class="line"><span style="color:#BDC4CC"># Take the new version</span></span>
+<span class="line"><span style="color:#FFB757">npx</span><span style="color:#ADDCFF"> @veneer-ts/codemod</span><span style="color:#ADDCFF"> add</span><span style="color:#ADDCFF"> islands</span><span style="color:#91CBFF"> --overwrite</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
+            </li>
+            <li class="card">
+              <h3>The record of the copies</h3>
+              <div class="code-variants">
+                <!-- code-variants -->
+                <div class="code-variants-toggle" role="group" aria-label="Code variant">
+                  <button type="button" data-code-variant="veneer" aria-pressed="true">
+                    Veneer</button
+                  ><button type="button" data-code-variant="stock" aria-pressed="false">
+                    Stock Ember
+                  </button>
+                </div>
+                <div class="code-variant" data-variant="veneer" data-source="codemod">
+                  <p class="code-variant-note">Veneer is not released yet.</p>
+                  <p class="code-variant-note">No change on Veneer.</p>
+                  <pre
+                    data-lang="jsonc"
+                  ><code><span class="line"><span style="color:#BDC4CC">// veneer.json: the folder of the copies,</span></span>
+<span class="line"><span style="color:#BDC4CC">// and a hash of each file that add wrote</span></span>
+<span class="line"><span style="color:#F0F3F6">{</span></span>
+<span class="line"><span style="color:#72F088">  "path"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"app/veneer"</span><span style="color:#F0F3F6">,</span></span>
+<span class="line"><span style="color:#72F088">  "files"</span><span style="color:#F0F3F6">: {</span></span>
+<span class="line"><span style="color:#72F088">    "ember/islands.ts"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"52302f08…"</span></span>
+<span class="line"><span style="color:#F0F3F6">  }</span></span>
+<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+                </div>
+                <div class="code-variant" data-variant="stock">
+                  <pre
+                    data-lang="jsonc"
+                  ><code><span class="line"><span style="color:#BDC4CC">// veneer.json: the folder of the copies,</span></span>
+<span class="line"><span style="color:#BDC4CC">// and a hash of each file that add wrote</span></span>
+<span class="line"><span style="color:#F0F3F6">{</span></span>
+<span class="line"><span style="color:#72F088">  "path"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"app/veneer"</span><span style="color:#F0F3F6">,</span></span>
+<span class="line"><span style="color:#72F088">  "files"</span><span style="color:#F0F3F6">: {</span></span>
+<span class="line"><span style="color:#72F088">    "ember/islands.ts"</span><span style="color:#F0F3F6">: </span><span style="color:#ADDCFF">"52302f08…"</span></span>
+<span class="line"><span style="color:#F0F3F6">  }</span></span>
+<span class="line"><span style="color:#F0F3F6">}</span></span></code></pre>
+                </div>
+                <!-- /code-variants -->
+              </div>
+            </li>
+          </ul>
+          <p>
+            <a class="demo-link" href="guide/copy/index.html">Read the guide: copy the source</a>
+          </p>
         </div>
       </section>
 
