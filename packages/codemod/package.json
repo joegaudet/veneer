@@ -31,6 +31,8 @@
   },
   "files": [
     "dist",
+    "lib",
+    "registry",
     "README.md",
     "LICENSE"
   ],
@@ -38,8 +40,8 @@
     "./dist/cli.js"
   ],
   "scripts": {
-    "build": "tsc --build --force && tsup",
-    "prepack": "node ../../scripts/legal-files.mjs . && tsup"
+    "build": "tsc --build --force && tsup && node lib/build-registry.mjs",
+    "prepack": "node ../../scripts/legal-files.mjs . && tsup && node lib/build-registry.mjs"
   },
   "dependencies": {
     "@glimmer/syntax": "^0.97.0",
