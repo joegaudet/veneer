@@ -2,10 +2,13 @@
 // veneer <adopt|eject> [path] [--features <list>] [--no-tests] [--dry-run]
 // veneer manifest <module> [--runtime host|js] --out <file>
 // veneer functions <manifest> --out <file> [--check]
+// veneer add [items...] [options]
+// veneer list
 //
 // `adopt` moves an Ember app to Veneer and writes a test for each file that it changes. `eject`
 // moves the app back to stock Ember. `manifest` writes the manifest of the server functions of
 // a Node host. `functions` writes the typed module of the server functions for the Ember app.
+// `add` copies the source of a Veneer item into the app, and `list` shows the items.
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
@@ -23,10 +26,35 @@ import { writeFunctionsModule } from './functions.js'
 import { writeFunctionManifest } from './manifest.js'
 import { TEST_SCRIPT } from './written-tests.js'
 
+/** The copy engine (lib/copy.mjs): the same file in each Ember Workbench library. */
+interface CopyEngine {
+  run(argv: string[]): Promise<number>
+}
+
+// `add`, `list` and the version go to the copy engine, with its own flags. The engine is not in
+// the bundle: it reads registry/ next to lib/, which the build of this package writes.
+const argv = process.argv.slice(2)
+if (['add', 'list', '--version', '-v'].includes(argv[0] ?? '')) {
+  const engine = new URL('../lib/copy.mjs', import.meta.url).href
+  let code = 1
+  try {
+    const { run } = (await import(engine)) as CopyEngine
+    code = await run(argv)
+  } catch (error) {
+    console.error(`veneer: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  // Exit after the output is written: a pipe can take it later than the write call.
+  await new Promise(done => process.stdout.write('', done))
+  process.exit(code)
+}
+
 const usage = `usage: veneer adopt [path] [--features <list>] [--no-tests] [--dry-run]
        veneer eject [path] [--dry-run]
        veneer manifest <module> [--runtime host|js] --out <file>
        veneer functions <manifest> --out <file> [--check]
+       veneer add [items...] [options]
+       veneer list
+       veneer --version
 
   adopt         Move the Ember app in path (default: the current folder) to Veneer. For each
                 file that changes, write a test in tests/veneer/ that shows that the change is
@@ -39,6 +67,11 @@ const usage = `usage: veneer adopt [path] [--features <list>] [--no-tests] [--dr
                 manifest that the host wrote: one export for each function, with the types
                 of its args and of its value. The app imports it, for example from
                 app/server-functions.ts.
+  add           Copy the source of a Veneer item into the app (default: app/veneer), and
+                record each file in veneer.json. Run add again to update a copy. add does not
+                overwrite a copy that you changed without a question. veneer add --help shows
+                the options.
+  list          Show the items that add can copy.
 
   --features    adopt: the parts of Veneer, with commas (default: ${DEFAULT_FEATURES.join(',')}):
                   literals      (array a b) becomes [a, b], (hash k=v) becomes { k: v }
